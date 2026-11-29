@@ -748,8 +748,12 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         const newIndex = currentIndex + 1;
         LOGGER.debug(`Switching to newIndex: ${newIndex}`);
         if (newIndex >= playlist.items.length) {
-          // Fetch next playlist items?
-          const contData = await fetchMorePlaylistData();
+          // youtubei.js throws when the queue has no continuation; that only
+          // means the end is reached, and automix or Repeat All may follow.
+          const contData = await fetchMorePlaylistData().catch(error => {
+            LOGGER.debug(`No queue continuation: ${error}`);
+            return undefined;
+          });
           if (contData) {
             await selectResolvedTrack(videoExtractor(contData.items[0]));
             return; // Return to skip Repeat All
