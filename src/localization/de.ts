@@ -384,6 +384,10 @@ export const de = {
   "watchLibrary.swipe.stop": "Stoppen",
   "sponsorBlock.skipping": "{category} wird übersprungen",
   "menu.channel": "Kanal öffnen",
+  "menu.addToPlaylist": "In Playlist speichern",
+  "menu.addToWatchLater": "In „Später ansehen“ speichern",
+  "menu.watchLaterAdded": "In „Später ansehen“ gespeichert",
+  "menu.watchLaterError": "Konnte nicht in „Später ansehen“ gespeichert werden",
   "search.empty.title": "YouTube durchsuchen",
   "search.empty.message":
     "Gib einen Suchbegriff ein, um Videos, Kanäle und Playlists zu sehen.",

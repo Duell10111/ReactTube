@@ -374,6 +374,10 @@ export const en = {
   "watchLibrary.swipe.stop": "Stop",
   "sponsorBlock.skipping": "Skipping {category}",
   "menu.channel": "Open channel",
+  "menu.addToPlaylist": "Save to playlist",
+  "menu.addToWatchLater": "Save to Watch later",
+  "menu.watchLaterAdded": "Saved to Watch later",
+  "menu.watchLaterError": "Could not save to Watch later",
   "search.empty.title": "Search YouTube",
   "search.empty.message":
     "Enter a search term to see videos, channels, and playlists.",

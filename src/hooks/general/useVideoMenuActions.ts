@@ -1,16 +1,24 @@
 import {useCallback, useMemo} from "react";
 
-import {getVideoMenuEntries, resolveVideoMenuChannelId} from "./videoMenuModel";
+import {
+  getVideoMenuActions,
+  resolveVideoMenuChannelId,
+  type VideoMenuAction,
+} from "./videoMenuModel";
 
-import type {ContextMenu, ElementData} from "@/extraction/Types";
+import {useAccountContext} from "@/context/AccountContext";
+import type {ElementData} from "@/extraction/Types";
+import {watchLaterPlaylistId} from "@/extraction/libraryShelf";
 import useElementData from "@/hooks/general/useElementData";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
+import {useTranslation} from "@/localization";
 import Logger from "@/utils/Logger";
+import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 const LOGGER = Logger.extend("VIDEOMENU");
 
-interface VideoMenuEntryHandlers {
-  /** Called once a YouTube action of the entry went through. */
+interface VideoMenuActionHandlers {
+  /** Called once the action went through and the menu can close. */
   onDone: () => void;
   /** Opens the playlist picker; TV and phone show it differently. */
   onAddToPlaylist: (videoId: string) => void;
@@ -22,19 +30,55 @@ interface VideoMenuEntryHandlers {
  */
 export default function useVideoMenuActions(element: ElementData) {
   const data = useElementData(element);
-  const {executeNavEndpoint} = usePlaylistManager();
+  const {executeNavEndpoint, saveVideoToPlaylist} = usePlaylistManager();
+  const {loginData} = useAccountContext();
+  const {t} = useTranslation();
+  const signedIn = loginData.accounts.length > 0;
 
-  const entries = useMemo(() => getVideoMenuEntries(data), [data]);
+  const actions = useMemo(
+    () => getVideoMenuActions(data, {signedIn}),
+    [data, signedIn],
+  );
   const channelId = useMemo(() => resolveVideoMenuChannelId(data), [data]);
 
-  const runEntry = useCallback(
-    (entry: ContextMenu, handlers: VideoMenuEntryHandlers) => {
-      if (entry.type === "addToPlaylist") {
+  const actionTitle = useCallback(
+    (action: VideoMenuAction) => {
+      switch (action.kind) {
+        case "addToPlaylist":
+          return t("menu.addToPlaylist");
+        case "addToWatchLater":
+          return t("menu.addToWatchLater");
+        case "youtube":
+          return action.entry.text;
+      }
+    },
+    [t],
+  );
+
+  const runAction = useCallback(
+    (action: VideoMenuAction, handlers: VideoMenuActionHandlers) => {
+      if (action.kind === "addToPlaylist") {
         handlers.onAddToPlaylist(data.id);
-      } else if (entry.navEndpoint) {
-        executeNavEndpoint(entry.navEndpoint)
+      } else if (action.kind === "addToWatchLater") {
+        saveVideoToPlaylist([data.id], watchLaterPlaylistId)
           .then(() => {
-            LOGGER.debug("Executed nav endpoint for menu", entry.type);
+            handlers.onDone();
+            showMessage({type: "success", message: t("menu.watchLaterAdded")});
+          })
+          .catch(error => {
+            LOGGER.warn("Saving to Watch later failed", error);
+            showMessage({
+              type: "warning",
+              message: t("menu.watchLaterError"),
+              description: error,
+            });
+          });
+      } else if (action.entry.type === "addToPlaylist") {
+        handlers.onAddToPlaylist(data.id);
+      } else if (action.entry.navEndpoint) {
+        executeNavEndpoint(action.entry.navEndpoint)
+          .then(() => {
+            LOGGER.debug("Executed nav endpoint for menu", action.entry.type);
             handlers.onDone();
           })
           .catch(LOGGER.warn);
@@ -42,8 +86,8 @@ export default function useVideoMenuActions(element: ElementData) {
         LOGGER.warn("No supported type");
       }
     },
-    [data.id, executeNavEndpoint],
+    [data.id, executeNavEndpoint, saveVideoToPlaylist, t],
   );
 
-  return {data, entries, channelId, runEntry};
+  return {data, actions, channelId, actionTitle, runAction};
 }

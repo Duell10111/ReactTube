@@ -5,19 +5,26 @@ import React from "react";
 import {StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
-import type {ContextMenu, ElementData} from "@/extraction/Types";
+import type {ElementData} from "@/extraction/Types";
 import useVideoMenuActions from "@/hooks/general/useVideoMenuActions";
+import type {VideoMenuAction} from "@/hooks/general/videoMenuModel";
 import {useTranslation} from "@/localization";
 import {AppListItem, AppText, Divider} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
-const entryIcons: Partial<Record<NonNullable<ContextMenu["type"]>, IconName>> =
-  {
-    addToPlaylist: "playlist-add",
-    addToWatchLater: "watch-later",
-  };
+function actionIcon(action: VideoMenuAction): IconName | undefined {
+  const type = action.kind === "youtube" ? action.entry.type : action.kind;
+  switch (type) {
+    case "addToPlaylist":
+      return "playlist-add";
+    case "addToWatchLater":
+      return "watch-later";
+    default:
+      return undefined;
+  }
+}
 
 interface PhoneVideoMenuContentProps {
   element: ElementData;
@@ -36,7 +43,8 @@ export function PhoneVideoMenuContent({
   onAddToPlaylist,
   onClose,
 }: PhoneVideoMenuContentProps) {
-  const {data, entries, channelId, runEntry} = useVideoMenuActions(element);
+  const {data, actions, channelId, actionTitle, runAction} =
+    useVideoMenuActions(element);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -92,12 +100,12 @@ export function PhoneVideoMenuContent({
           title={t("menu.channel")}
         />
       ) : null}
-      {entries.map((entry, index) => (
+      {actions.map((action, index) => (
         <AppListItem
-          icon={entry.type ? entryIcons[entry.type] : undefined}
-          key={entry.text + index}
-          onPress={() => runEntry(entry, {onDone: onClose, onAddToPlaylist})}
-          title={entry.text}
+          icon={actionIcon(action)}
+          key={action.kind + index}
+          onPress={() => runAction(action, {onDone: onClose, onAddToPlaylist})}
+          title={actionTitle(action)}
         />
       ))}
     </BottomSheetView>

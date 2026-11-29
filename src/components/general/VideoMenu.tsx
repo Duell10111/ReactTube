@@ -25,7 +25,8 @@ export function VideoMenuScreen({
 
 function VideoMenuContent({data: orgData}: {data: ElementData}) {
   const navigation = useNavigation<NativeStackProp>();
-  const {data, entries, channelId, runEntry} = useVideoMenuActions(orgData);
+  const {data, actions, channelId, actionTitle, runAction} =
+    useVideoMenuActions(orgData);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
@@ -50,12 +51,12 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
           }}
         />
       ) : null}
-      {entries.map((menu, index) => (
+      {actions.map((action, index) => (
         <VideoMenuItem
-          key={menu.text + index}
-          title={menu.text}
+          key={action.kind + index}
+          title={actionTitle(action)}
           onPress={() =>
-            runEntry(menu, {
+            runAction(action, {
               onDone: () => navigation.goBack(),
               onAddToPlaylist: videoId =>
                 navigation.replace("PlaylistManagerContextMenu", {videoId}),
