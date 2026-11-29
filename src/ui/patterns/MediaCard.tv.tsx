@@ -2,7 +2,6 @@ import {useNavigation} from "@react-navigation/native";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   Animated,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -122,13 +121,12 @@ function MediaCardTV({
   );
 
   // Android TV does not hand focus back to the card once the menu it opened
-  // closes, which left the remote with nothing to move; tvOS does on its own.
-  // The focus event arrives while the modal is still on screen and owns focus,
-  // so the request waits for its dismissal animation.
+  // closes, which left the remote with nothing to move. tvOS does, but only
+  // when that same modal dismisses: once the menu has been replaced by the
+  // playlist picker, focus fell back to the navigation rail. The focus event
+  // arrives while the modal is still on screen and owns focus, so the request
+  // waits for its dismissal animation.
   useEffect(() => {
-    if (Platform.OS !== "android") {
-      return;
-    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = navigation.addListener("focus", () => {
       if (restoreFocus.current) {
