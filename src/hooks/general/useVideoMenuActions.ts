@@ -1,4 +1,4 @@
-import {useCallback, useMemo} from "react";
+import {useCallback, useEffect, useMemo, useRef} from "react";
 
 import {
   getVideoMenuActions,
@@ -29,7 +29,7 @@ interface VideoMenuActionHandlers {
  * phone bottom sheet so both offer the same entries.
  */
 export default function useVideoMenuActions(element: ElementData) {
-  const data = useElementData(element);
+  const {data, loading} = useElementData(element);
   const {executeNavEndpoint, saveVideoToPlaylist} = usePlaylistManager();
   const {loginData} = useAccountContext();
   const {t} = useTranslation();
@@ -40,6 +40,30 @@ export default function useVideoMenuActions(element: ElementData) {
     [data, signedIn],
   );
   const channelId = useMemo(() => resolveVideoMenuChannelId(data), [data]);
+  // The channel entry keeps its place while the author is looked up, so the
+  // entries below it do not shift and TV focus starts on the first entry.
+  const showChannel = channelId !== undefined || loading;
+  const pendingOpenChannel = useRef<(channelId: string) => void>(undefined);
+
+  useEffect(() => {
+    const open = pendingOpenChannel.current;
+    if (channelId && open) {
+      pendingOpenChannel.current = undefined;
+      open(channelId);
+    }
+  }, [channelId]);
+
+  /** Opens the channel now, or once the author lookup has found it. */
+  const openChannel = useCallback(
+    (onOpen: (channelId: string) => void) => {
+      if (channelId) {
+        onOpen(channelId);
+      } else {
+        pendingOpenChannel.current = onOpen;
+      }
+    },
+    [channelId],
+  );
 
   const actionTitle = useCallback(
     (action: VideoMenuAction) => {
@@ -89,5 +113,5 @@ export default function useVideoMenuActions(element: ElementData) {
     [data.id, executeNavEndpoint, saveVideoToPlaylist, t],
   );
 
-  return {data, actions, channelId, actionTitle, runAction};
+  return {data, actions, showChannel, openChannel, actionTitle, runAction};
 }

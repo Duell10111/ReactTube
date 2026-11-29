@@ -5,6 +5,7 @@ import {
   getVideoMenuActions,
   getVideoMenuEntries,
   isAddToWatchLaterEntry,
+  needsVideoMenuAuthorLookup,
   resolveVideoMenuChannelId,
 } from "../src/hooks/general/videoMenuModel.ts";
 import {resolveMediaCardAuthorRoute} from "../src/ui/patterns/mediaCardRouting.ts";
@@ -159,6 +160,28 @@ test("adds no save entries to elements that are not videos", () => {
   assert.deepEqual(kinds(getVideoMenuActions(playlist, {signedIn: true})), [
     "youtube:Share",
   ]);
+});
+
+test("looks up the author only when no channel is known", () => {
+  assert.equal(needsVideoMenuAuthorLookup(video()), false);
+  assert.equal(
+    needsVideoMenuAuthorLookup(video({author: {id: "", name: "Author"}})),
+    true,
+  );
+  assert.equal(
+    needsVideoMenuAuthorLookup(video({type: "reel", author: undefined})),
+    true,
+  );
+  assert.equal(
+    needsVideoMenuAuthorLookup(
+      video({author: undefined, contextMenu: [channelEntry("UC-context")]}),
+    ),
+    false,
+  );
+  assert.equal(
+    needsVideoMenuAuthorLookup({type: "playlist", id: "PL-1", title: "List"}),
+    false,
+  );
 });
 
 test("links the card avatar to the author's channel", () => {

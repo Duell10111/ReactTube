@@ -43,7 +43,7 @@ export function PhoneVideoMenuContent({
   onAddToPlaylist,
   onClose,
 }: PhoneVideoMenuContentProps) {
-  const {data, actions, channelId, actionTitle, runAction} =
+  const {data, actions, showChannel, openChannel, actionTitle, runAction} =
     useVideoMenuActions(element);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -93,10 +93,10 @@ export function PhoneVideoMenuContent({
         </View>
       </View>
       <Divider />
-      {channelId ? (
+      {showChannel ? (
         <AppListItem
           icon={"account-circle"}
-          onPress={() => onOpenChannel(channelId)}
+          onPress={() => openChannel(onOpenChannel)}
           title={t("menu.channel")}
         />
       ) : null}

@@ -91,6 +91,18 @@ export function getVideoMenuActions(
 }
 
 /**
+ * Whether the menu has to look up the author of a video or short before it
+ * can offer the channel: the element names no author browse ID, and YouTube's
+ * own menu brings no channel entry either.
+ */
+export function needsVideoMenuAuthorLookup(data: ElementData): boolean {
+  if (data.type !== "video" && data.type !== "reel") {
+    return false;
+  }
+  return !resolveVideoMenuChannelId(data);
+}
+
+/**
  * Channel the menu's channel entry opens. YouTube's own channel entry wins
  * because it also covers elements whose author carries no browse ID.
  */

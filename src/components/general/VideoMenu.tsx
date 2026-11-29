@@ -12,6 +12,7 @@ import {RootStackParamList} from "@/navigation/RootStackNavigator";
 import {NativeStackProp} from "@/navigation/types";
 import {AppListItem, AppText} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
+import {TVFocusRegion} from "@/ui/tv/TVFocusRegion";
 
 export function VideoMenuScreen({
   route,
@@ -25,7 +26,7 @@ export function VideoMenuScreen({
 
 function VideoMenuContent({data: orgData}: {data: ElementData}) {
   const navigation = useNavigation<NativeStackProp>();
-  const {data, actions, channelId, actionTitle, runAction} =
+  const {data, actions, showChannel, openChannel, actionTitle, runAction} =
     useVideoMenuActions(orgData);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -43,27 +44,33 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
         <AppText variant={"titleMedium"}>{data?.title}</AppText>
         <AppText color={"textSecondary"}>{data?.author?.name}</AppText>
       </View>
-      {channelId ? (
-        <VideoMenuItem
-          title={t("menu.channel")}
-          onPress={() => {
-            navigation.replace("ChannelScreen", {channelId});
-          }}
-        />
-      ) : null}
-      {actions.map((action, index) => (
-        <VideoMenuItem
-          key={action.kind + index}
-          title={actionTitle(action)}
-          onPress={() =>
-            runAction(action, {
-              onDone: () => navigation.goBack(),
-              onAddToPlaylist: videoId =>
-                navigation.replace("PlaylistManagerContextMenu", {videoId}),
-            })
-          }
-        />
-      ))}
+      {/* The guide gives the first entry the initial focus; on its own the
+          focus engine starts the panel on the second one. */}
+      <TVFocusRegion>
+        {showChannel ? (
+          <VideoMenuItem
+            title={t("menu.channel")}
+            onPress={() =>
+              openChannel(channelId =>
+                navigation.replace("ChannelScreen", {channelId}),
+              )
+            }
+          />
+        ) : null}
+        {actions.map((action, index) => (
+          <VideoMenuItem
+            key={action.kind + index}
+            title={actionTitle(action)}
+            onPress={() =>
+              runAction(action, {
+                onDone: () => navigation.goBack(),
+                onAddToPlaylist: videoId =>
+                  navigation.replace("PlaylistManagerContextMenu", {videoId}),
+              })
+            }
+          />
+        ))}
+      </TVFocusRegion>
     </>
   );
 }
