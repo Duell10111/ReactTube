@@ -1,4 +1,5 @@
-import React, {useMemo, useRef, useState} from "react";
+import {useNavigation} from "@react-navigation/native";
+import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   Animated,
   Pressable,
@@ -45,6 +46,9 @@ export interface MediaCardProps {
    */
   thumbnailAspectRatio?: number;
 }
+
+/** Long enough for a modal's dismissal animation to finish. */
+const focusRestoreDelay = 400;
 
 /**
  * TV media card. Selection and focus are rendered as an outline plus a scale
@@ -100,7 +104,53 @@ function MediaCardTV({
     typeof width === "number" ? Math.ceil((width * growth) / 2) : 0;
   const insetY = Math.ceil((cardHeight * growth) / 2);
 
-  const openMenu = onLongPress ?? (() => setSelectedVideo(element));
+  const navigation = useNavigation();
+  const pressableRef = useRef<PressableInstance>(null);
+  const restoreFocus = useRef(false);
+  const setPressableRef = useCallback(
+    (instance: PressableInstance | null) => {
+      pressableRef.current = instance;
+      if (typeof focusRef === "function") {
+        focusRef(instance);
+      } else if (focusRef) {
+        (focusRef as React.RefObject<PressableInstance | null>).current =
+          instance;
+      }
+    },
+    [focusRef],
+  );
+
+  // Android TV does not hand focus back to the card once the menu it opened
+  // closes, which left the remote with nothing to move. tvOS does, but only
+  // when that same modal dismisses: once the menu has been replaced by the
+  // playlist picker, focus fell back to the navigation rail. The focus event
+  // arrives while the modal is still on screen and owns focus, so the request
+  // waits for its dismissal animation.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = navigation.addListener("focus", () => {
+      if (restoreFocus.current) {
+        restoreFocus.current = false;
+        timer = setTimeout(
+          () => pressableRef.current?.requestTVFocus(),
+          focusRestoreDelay,
+        );
+      }
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [navigation]);
+
+  const openMenu = () => {
+    restoreFocus.current = true;
+    if (onLongPress) {
+      onLongPress();
+    } else {
+      setSelectedVideo(element);
+    }
+  };
 
   // The remote reports a long select as a TV event, not as a press gesture.
   // Only the focused card listens: a feed keeps dozens of cards mounted, and
@@ -147,7 +197,7 @@ function MediaCardTV({
       }}
       onLongPress={openMenu}
       onPress={onPress ?? defaultPress}
-      ref={focusRef}
+      ref={setPressableRef}
       style={[
         styles.container,
         {width, paddingHorizontal: insetX, paddingVertical: insetY},
