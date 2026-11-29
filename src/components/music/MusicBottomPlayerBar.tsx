@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 
+import {MusicMiniPlayerProgress} from "./MusicMiniPlayerProgress";
 import {useMusikPlayerContext} from "../../context/MusicPlayerContext";
 import {RootStackParamList} from "../../navigation/RootStackNavigator";
 
@@ -97,6 +98,7 @@ export function MusicBottomPlayerBar({
             />
           )}
         </View>
+        <MusicMiniPlayerProgress />
       </View>
     </TouchableHighlight>
   );
