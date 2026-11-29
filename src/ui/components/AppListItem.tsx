@@ -19,6 +19,8 @@ interface AppListItemProps {
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   style?: ViewStyle;
+  /** Asks for the initial TV focus when the row mounts. */
+  hasTVPreferredFocus?: boolean;
 }
 
 /** Shared row for settings, libraries, transfers, and modal action lists. */
@@ -35,6 +37,7 @@ export function AppListItem({
   leading,
   trailing,
   style,
+  hasTVPreferredFocus,
 }: AppListItemProps) {
   const {theme} = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -50,6 +53,7 @@ export function AppListItem({
       accessibilityRole={onPress ? "button" : "text"}
       accessibilityState={{disabled, selected}}
       disabled={disabled || !onPress}
+      hasTVPreferredFocus={hasTVPreferredFocus}
       onBlur={() => setFocused(false)}
       onFocus={() => setFocused(true)}
       onLongPress={onLongPress}

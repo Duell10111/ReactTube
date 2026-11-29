@@ -2,7 +2,7 @@ import {useNavigation} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import {Image} from "expo-image";
 import React from "react";
-import {StyleSheet, View} from "react-native";
+import {StyleSheet, TVFocusGuideView, View} from "react-native";
 
 import {VideoMenuContainer} from "@/components/general/VideoMenuContainer";
 import {ElementData} from "@/extraction/Types";
@@ -12,7 +12,6 @@ import {RootStackParamList} from "@/navigation/RootStackNavigator";
 import {NativeStackProp} from "@/navigation/types";
 import {AppListItem, AppText} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
-import {TVFocusRegion} from "@/ui/tv/TVFocusRegion";
 
 export function VideoMenuScreen({
   route,
@@ -44,11 +43,19 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
         <AppText variant={"titleMedium"}>{data?.title}</AppText>
         <AppText color={"textSecondary"}>{data?.author?.name}</AppText>
       </View>
-      {/* The guide gives the first entry the initial focus; on its own the
-          focus engine starts the panel on the second one. */}
-      <TVFocusRegion>
+      {/* tvOS starts the panel on the second entry without the guide, and
+          Android TV only moves focus into it through the preferred entry.
+          The traps keep Android TV from losing focus to the screen behind
+          the panel, where it could not find its way back. */}
+      <TVFocusGuideView
+        autoFocus
+        trapFocusDown
+        trapFocusLeft
+        trapFocusRight
+        trapFocusUp>
         {showChannel ? (
           <VideoMenuItem
+            preferredFocus
             title={t("menu.channel")}
             onPress={() =>
               openChannel(channelId =>
@@ -70,7 +77,7 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
             }
           />
         ))}
-      </TVFocusRegion>
+      </TVFocusGuideView>
     </>
   );
 }
@@ -78,10 +85,17 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
 interface ItemProps {
   title: string;
   onPress: () => void;
+  preferredFocus?: boolean;
 }
 
-function VideoMenuItem({title, onPress}: ItemProps) {
-  return <AppListItem onPress={onPress} title={title} />;
+function VideoMenuItem({title, onPress, preferredFocus}: ItemProps) {
+  return (
+    <AppListItem
+      hasTVPreferredFocus={preferredFocus}
+      onPress={onPress}
+      title={title}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
