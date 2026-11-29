@@ -145,6 +145,12 @@ export const de = {
   "music.author": "Interpret",
   "music.queue": "Als Nächstes",
   "music.lyrics": "Songtext",
+  "music.lyrics.loading": "Songtext wird geladen",
+  "music.lyrics.error": "Der Songtext konnte nicht geladen werden.",
+  "music.lyrics.seekHint": "Springt im Song zu dieser Zeile",
+  "music.lyrics.unavailable.title": "Kein Songtext verfügbar",
+  "music.lyrics.unavailable.message":
+    "YouTube Music hat keinen Songtext für diesen Titel.",
   "music.related": "Ähnlich",
   "music.downloadStarted": "Download gestartet",
   "music.downloadComplete": "Download abgeschlossen",
