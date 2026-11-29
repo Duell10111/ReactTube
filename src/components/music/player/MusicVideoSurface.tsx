@@ -10,9 +10,13 @@ import type {YTTrackInfo} from "@/extraction/Types";
 import useVideoDetails from "@/hooks/useVideoDetails";
 import {useTranslation} from "@/localization";
 import {useAppTheme} from "@/ui/theme";
+import {clampPlaybackPosition} from "@/utils/music/MusicVideoMode";
 
 interface Props {
   track: YTTrackInfo;
+  /** The track's own id for a music video, the found video for a song. */
+  videoId: string;
+  videoDurationSeconds?: number;
 }
 
 /**
@@ -22,7 +26,7 @@ interface Props {
  * would stop, so the surface unmounts and hands playback back to the song,
  * which keeps running with lock screen controls. Coming back claims it again.
  */
-export function MusicVideoSurface({track}: Props) {
+export function MusicVideoSurface(props: Props) {
   const [foreground, setForeground] = useState(
     AppState.currentState !== "background",
   );
@@ -37,12 +41,12 @@ export function MusicVideoSurface({track}: Props) {
 
   return (
     <View style={styles.frame}>
-      {foreground ? <MusicVideoPlayback track={track} /> : null}
+      {foreground ? <MusicVideoPlayback {...props} /> : null}
     </View>
   );
 }
 
-function MusicVideoPlayback({track}: Props) {
+function MusicVideoPlayback({track, videoId, videoDurationSeconds}: Props) {
   const {videoBridge} = useMusikPlayerContext();
   const {appSettings} = useAppData();
   const {theme} = useAppTheme();
@@ -58,8 +62,11 @@ function MusicVideoPlayback({track}: Props) {
     onUnavailable,
   } = videoBridge;
 
-  // The song and its video share the id, so the video starts where the song is.
-  const [startSeconds] = useState(() => getAudioPosition(track.id));
+  // The video continues at the song's second: exact for a music video, which
+  // is the same id, and close for a song's separately found video.
+  const [startSeconds] = useState(() =>
+    clampPlaybackPosition(getAudioPosition(track.id), videoDurationSeconds),
+  );
   const position = useRef(startSeconds);
   const playerRef = useRef<VideoComponentRefType>(null);
 
@@ -75,7 +82,7 @@ function MusicVideoPlayback({track}: Props) {
     onPlaybackAdvanced,
     playbackAttemptKey,
     reportProgress,
-  } = useVideoDetails(track.id, undefined, startSeconds);
+  } = useVideoDetails(videoId, undefined, startSeconds);
 
   useEffect(() => {
     const claimed = claim(track.id, {

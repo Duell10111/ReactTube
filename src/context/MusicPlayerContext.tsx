@@ -48,7 +48,7 @@ import {
 } from "@/utils/music/LoudnessNormalization";
 import {
   type MusicPlaybackOwner,
-  hasMusicVideo,
+  clampPlaybackPosition,
   shouldResumeAudioAfterVideo,
 } from "@/utils/music/MusicVideoMode";
 import {
@@ -140,9 +140,7 @@ interface MusicPlayerContextType {
   fetchMoreAutomixPlaylistData: () => void;
   addAsNextItem: (item: VideoData) => void;
   // Video mode
-  /** The current track is a music video that can be shown. */
-  videoAvailable: boolean;
-  /** The song/video choice; it only applies while `videoAvailable`. */
+  /** The song/video choice; it applies while the track has a video. */
   videoMode: boolean;
   setVideoMode: (enabled: boolean) => void;
   videoBridge: MusicVideoBridge;
@@ -248,7 +246,6 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   const [videoPaused, setVideoPausedState] = useState(true);
   const videoPausedRef = useRef(true);
   const videoController = useRef<MusicVideoController | undefined>(undefined);
-  const videoAvailable = hasMusicVideo(currentVideoData?.musicVideoType);
   const playing = videoActive ? !videoPaused : audioPlaying;
 
   const setVideoPaused = useCallback((paused: boolean) => {
@@ -1071,8 +1068,13 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         // A track change released the surface; loading the new track starts it.
         return;
       }
-      if (positionSeconds > 0) {
-        TrackPlayer.seekTo(positionSeconds);
+      // A separately found video may run longer than the song.
+      const position = clampPlaybackPosition(
+        positionSeconds,
+        selectedTrack.current?.durationSeconds,
+      );
+      if (position > 0) {
+        TrackPlayer.seekTo(position);
       }
       const resume = !videoPausedRef.current;
       playbackIntent.current = resume;
@@ -1249,7 +1251,6 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         automixPlaylist,
         addAsNextItem,
         // Video mode
-        videoAvailable,
         videoMode,
         setVideoMode,
         videoBridge: {

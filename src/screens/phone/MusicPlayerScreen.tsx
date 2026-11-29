@@ -20,6 +20,7 @@ import {
 import {useDownloaderContext} from "@/context/DownloaderContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import useMusicVideoSource from "@/hooks/music/useMusicVideoSource";
 import usePhoneOrientationLocker from "@/hooks/ui/usePhoneOrientationLocker";
 import {useTranslation} from "@/localization";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
@@ -35,8 +36,9 @@ type Props = NativeStackScreenProps<RootStackParamList, "MusicPlayerScreen">;
 
 export function MusicPlayerScreen({navigation}: Props) {
   const {bottom} = useSafeAreaInsets();
-  const {currentItem, playbackError, videoAvailable, videoMode, setVideoMode} =
+  const {currentItem, playbackError, videoMode, setVideoMode} =
     useMusikPlayerContext();
+  const videoSource = useMusicVideoSource(currentItem);
   const {download} = useDownloaderContext();
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -49,7 +51,7 @@ export function MusicPlayerScreen({navigation}: Props) {
   );
 
   const {save} = usePlaylistManagerContext();
-  const showVideo = Boolean(currentItem && videoAvailable && videoMode);
+  const showVideo = Boolean(currentItem && videoSource.videoId && videoMode);
   // Music videos are 16:9; the player letterboxes anything else inside.
   const videoSize = fitCover(coverArea, VIDEO_ASPECT_RATIO);
 
@@ -91,7 +93,7 @@ export function MusicPlayerScreen({navigation}: Props) {
           selected={!showVideo}
         />
         <Chip
-          disabled={!videoAvailable}
+          disabled={!videoSource.videoId}
           label={t("music.video")}
           onPress={() => setVideoMode(true)}
           selected={showVideo}
@@ -113,7 +115,7 @@ export function MusicPlayerScreen({navigation}: Props) {
             marginVertical: theme.spacing.xl,
           },
         ]}>
-        {showVideo && currentItem && videoSize ? (
+        {showVideo && currentItem && videoSource.videoId && videoSize ? (
           <View
             style={[
               videoSize,
@@ -121,7 +123,12 @@ export function MusicPlayerScreen({navigation}: Props) {
               {borderRadius: theme.radii.card},
             ]}>
             {/* One surface per track: a new track starts a fresh video session. */}
-            <MusicVideoSurface key={currentItem.id} track={currentItem} />
+            <MusicVideoSurface
+              key={`${currentItem.id}:${videoSource.videoId}`}
+              track={currentItem}
+              videoDurationSeconds={videoSource.durationSeconds}
+              videoId={videoSource.videoId}
+            />
           </View>
         ) : coverSize ? (
           <Image

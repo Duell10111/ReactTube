@@ -13,7 +13,7 @@ const VIDEO_TYPES: ReadonlySet<string> = new Set([
 /**
  * Whether the track itself is a video worth showing. Its audio stream then
  * belongs to the very same video id, so switching between song and video keeps
- * the position exactly.
+ * the position exactly. Songs get their video from a search instead.
  */
 export function hasMusicVideo(musicVideoType: string | undefined): boolean {
   return musicVideoType !== undefined && VIDEO_TYPES.has(musicVideoType);
@@ -31,4 +31,19 @@ export function shouldResumeAudioAfterVideo(
   selectedTrackId: string | undefined,
 ): boolean {
   return releasedTrackId === selectedTrackId;
+}
+
+/**
+ * A song and its separately found video are not equally long. The other
+ * rendition continues at the same second, but a second before its end at most,
+ * so switching near the end does not end the track at once.
+ */
+export function clampPlaybackPosition(
+  seconds: number,
+  durationSeconds: number | undefined,
+): number {
+  const position = Math.max(0, seconds);
+  return durationSeconds && durationSeconds > 1
+    ? Math.min(position, durationSeconds - 1)
+    : position;
 }
