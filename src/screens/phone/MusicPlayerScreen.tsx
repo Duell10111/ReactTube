@@ -11,6 +11,7 @@ import {MusicPlayerPlaylistList} from "@/components/music/player/MusicPlayerPlay
 import {MusicPlayerRelatedTab} from "@/components/music/player/MusicPlayerRelatedTab";
 import {MusicPlayerSlider} from "@/components/music/player/MusicPlayerSlider";
 import {MusicPlayerTitle} from "@/components/music/player/MusicPlayerTitle";
+import {MusicVideoSurface} from "@/components/music/player/MusicVideoSurface";
 import {
   type CoverSize,
   fitCover,
@@ -28,11 +29,14 @@ import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 type Tab = "Playlist" | "Lyrics" | "Related";
 
+const VIDEO_ASPECT_RATIO = 16 / 9;
+
 type Props = NativeStackScreenProps<RootStackParamList, "MusicPlayerScreen">;
 
 export function MusicPlayerScreen({navigation}: Props) {
   const {bottom} = useSafeAreaInsets();
-  const {currentItem, playbackError} = useMusikPlayerContext();
+  const {currentItem, playbackError, videoAvailable, videoMode, setVideoMode} =
+    useMusikPlayerContext();
   const {download} = useDownloaderContext();
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -45,6 +49,9 @@ export function MusicPlayerScreen({navigation}: Props) {
   );
 
   const {save} = usePlaylistManagerContext();
+  const showVideo = Boolean(currentItem && videoAvailable && videoMode);
+  // Music videos are 16:9; the player letterboxes anything else inside.
+  const videoSize = fitCover(coverArea, VIDEO_ASPECT_RATIO);
 
   usePhoneOrientationLocker();
 
@@ -78,8 +85,17 @@ export function MusicPlayerScreen({navigation}: Props) {
           styles.modePicker,
           {gap: theme.spacing.sm, marginTop: theme.spacing.lg},
         ]}>
-        <Chip label={t("music.song")} selected />
-        <Chip disabled label={t("music.video")} />
+        <Chip
+          label={t("music.song")}
+          onPress={() => setVideoMode(false)}
+          selected={!showVideo}
+        />
+        <Chip
+          disabled={!videoAvailable}
+          label={t("music.video")}
+          onPress={() => setVideoMode(true)}
+          selected={showVideo}
+        />
       </View>
       <View
         onLayout={event => {
@@ -97,7 +113,17 @@ export function MusicPlayerScreen({navigation}: Props) {
             marginVertical: theme.spacing.xl,
           },
         ]}>
-        {coverSize ? (
+        {showVideo && currentItem && videoSize ? (
+          <View
+            style={[
+              videoSize,
+              styles.videoFrame,
+              {borderRadius: theme.radii.card},
+            ]}>
+            {/* One surface per track: a new track starts a fresh video session. */}
+            <MusicVideoSurface key={currentItem.id} track={currentItem} />
+          </View>
+        ) : coverSize ? (
           <Image
             style={[coverSize, {borderRadius: theme.radii.card}]}
             source={{uri: currentItem?.thumbnailImage.url}}
@@ -215,6 +241,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+  },
+  videoFrame: {
+    overflow: "hidden",
   },
   bottomContainer: {
     marginHorizontal: 5,

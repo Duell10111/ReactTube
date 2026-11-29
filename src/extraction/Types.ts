@@ -248,6 +248,8 @@ export interface YTTrackInfo {
   localLoudnessDb?: number;
   /** Already resolved, playable audio source for RNTP. */
   audioSource?: AudioPlaybackSource;
+  /** YouTube Music video kind, e.g. MUSIC_VIDEO_TYPE_OMV for a music video. */
+  musicVideoType?: string;
 }
 
 export interface YTPlaylistPanel {

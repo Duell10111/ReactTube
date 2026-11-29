@@ -138,6 +138,9 @@ export const en = {
   "music.unsave": "Remove from library",
   "music.song": "Song",
   "music.video": "Video",
+  "music.video.loading": "Loading video",
+  "music.video.unavailable":
+    "The video could not be loaded. The song plays instead.",
   "music.author": "Artist",
   "music.queue": "Up next",
   "music.lyrics": "Lyrics",
