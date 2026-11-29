@@ -141,6 +141,12 @@ export const en = {
   "music.author": "Artist",
   "music.queue": "Up next",
   "music.lyrics": "Lyrics",
+  "music.lyrics.loading": "Loading lyrics",
+  "music.lyrics.error": "Lyrics could not be loaded.",
+  "music.lyrics.seekHint": "Jumps to this line in the song",
+  "music.lyrics.unavailable.title": "No lyrics available",
+  "music.lyrics.unavailable.message":
+    "YouTube Music has no lyrics for this song.",
   "music.related": "Related",
   "music.downloadStarted": "Download started",
   "music.downloadComplete": "Download complete",

@@ -6,25 +6,26 @@ import {HorizontalData} from "@/extraction/ShelfExtraction";
 import {YTNodes} from "@/utils/Youtube";
 
 export default function useMusicRelatedInfo(videoId: string) {
+  // Depend on the Innertube instance: its `music` getter returns a new client on
+  // every access, which would re-run the effect on every render.
   const youtube = useYoutubeContext();
-  const music = youtube?.music;
   const [result, setResult] = useState<{
     videoId: string;
-    source: typeof music;
+    source: typeof youtube;
     relatedSections?: HorizontalData[];
     message?: string;
     loading: boolean;
     error?: unknown;
-  }>({videoId, source: music, loading: Boolean(music && videoId)});
+  }>({videoId, source: youtube, loading: Boolean(youtube && videoId)});
 
   useEffect(() => {
     let active = true;
-    setResult({videoId, source: music, loading: Boolean(music && videoId)});
+    setResult({videoId, source: youtube, loading: Boolean(youtube && videoId)});
 
-    if (music && videoId) {
+    if (youtube && videoId) {
       const load = async () => {
         try {
-          const data = await music.getRelated(videoId);
+          const data = await youtube.music.getRelated(videoId);
           if (!active) {
             return;
           }
@@ -32,23 +33,23 @@ export default function useMusicRelatedInfo(videoId: string) {
           if (data.is(YTNodes.Message)) {
             setResult({
               videoId,
-              source: music,
+              source: youtube,
               message: data.text.text,
               loading: false,
             });
           } else if (data.is(YTNodes.SectionList)) {
             setResult({
               videoId,
-              source: music,
+              source: youtube,
               relatedSections: parseObservedArrayHorizontalData(data.contents),
               loading: false,
             });
           } else {
-            setResult({videoId, source: music, loading: false});
+            setResult({videoId, source: youtube, loading: false});
           }
         } catch (error) {
           if (active) {
-            setResult({videoId, source: music, error, loading: false});
+            setResult({videoId, source: youtube, error, loading: false});
           }
         }
       };
@@ -59,14 +60,14 @@ export default function useMusicRelatedInfo(videoId: string) {
     return () => {
       active = false;
     };
-  }, [music, videoId]);
+  }, [youtube, videoId]);
 
-  const isCurrent = result.videoId === videoId && result.source === music;
+  const isCurrent = result.videoId === videoId && result.source === youtube;
 
   return {
     relatedSections: isCurrent ? result.relatedSections : undefined,
     message: isCurrent ? result.message : undefined,
-    loading: isCurrent ? result.loading : Boolean(music && videoId),
+    loading: isCurrent ? result.loading : Boolean(youtube && videoId),
     error: isCurrent ? result.error : undefined,
   };
 }

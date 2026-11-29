@@ -5,6 +5,7 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import {MusicBottomPlayerBar} from "@/components/music/MusicBottomPlayerBar";
 import {MusicPlayerActionButton} from "@/components/music/player/MusicPlayerActionButton";
+import {MusicPlayerLyricsTab} from "@/components/music/player/MusicPlayerLyricsTab";
 import {MusicPlayerPlayerButtons} from "@/components/music/player/MusicPlayerPlayerButtons";
 import {MusicPlayerPlaylistList} from "@/components/music/player/MusicPlayerPlaylistList";
 import {MusicPlayerRelatedTab} from "@/components/music/player/MusicPlayerRelatedTab";
@@ -47,6 +48,8 @@ export function MusicPlayerScreen({navigation}: Props) {
         <MusicBottomPlayerBar onPressOverride={() => setOpenTab(undefined)} />
         {openTab === "Playlist" ? (
           <MusicPlayerPlaylistList />
+        ) : openTab === "Lyrics" ? (
+          <MusicPlayerLyricsTab />
         ) : (
           <MusicPlayerRelatedTab />
         )}
@@ -146,7 +149,10 @@ export function MusicPlayerScreen({navigation}: Props) {
             onPress={() => setOpenTab("Playlist")}>
             {t("music.queue")}
           </AppText>
-          <AppText color={"textDisabled"} style={styles.bottomActionTextStyle}>
+          <AppText
+            accessibilityRole={"button"}
+            style={styles.bottomActionTextStyle}
+            onPress={() => setOpenTab("Lyrics")}>
             {t("music.lyrics")}
           </AppText>
           <AppText
