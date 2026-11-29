@@ -97,6 +97,8 @@ interface MusicPlayerContextType {
   // Play Functions
   currentTime: SharedValue<number>;
   duration: SharedValue<number>;
+  /** Seconds of the current track that are loaded ahead (network or disk). */
+  bufferedTime: SharedValue<number>;
   playing: boolean;
   playbackStatus: MusicPlaybackStatus;
   playbackError?: MusicPlaybackError;
@@ -123,6 +125,7 @@ interface MusicPlayerProgressBridgeProps {
   activeTrack: React.RefObject<YTTrackInfo | undefined>;
   currentTime: SharedValue<number>;
   duration: SharedValue<number>;
+  bufferedTime: SharedValue<number>;
 }
 
 /**
@@ -134,6 +137,7 @@ function MusicPlayerProgressBridge({
   activeTrack,
   currentTime,
   duration,
+  bufferedTime,
 }: MusicPlayerProgressBridgeProps) {
   const progress = useProgress(0.25);
 
@@ -141,10 +145,15 @@ function MusicPlayerProgressBridge({
     currentTime.value = progress.position;
     duration.value =
       progress.duration || activeTrack.current?.durationSeconds || 0;
+    // Disk-cached data counts as loaded too, e.g. for a replayed track.
+    bufferedTime.value = Math.max(progress.buffered, progress.cached);
   }, [
     activeTrack,
+    bufferedTime,
     currentTime,
     duration,
+    progress.buffered,
+    progress.cached,
     progress.duration,
     progress.position,
   ]);
@@ -167,6 +176,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   const [playbackError, setPlaybackError] = useState<MusicPlaybackError>();
   const duration = useSharedValue(0);
   const currentTime = useSharedValue(0);
+  const bufferedTime = useSharedValue(0);
   const [playlist, setPlaylist] = useState<YTPlaylistPanel>();
   const playlistContinuation = useRef<YTPlaylistPanelContinuation>(undefined);
   const [currentVideoData, setCurrentVideoData] = useState<YTTrackInfo>();
@@ -654,6 +664,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     activeTrack.current = currentVideoData;
     setPlaybackStatus("loading");
     currentTime.value = 0;
+    bufferedTime.value = 0;
     duration.value = currentVideoData.durationSeconds ?? 0;
 
     if (!currentVideoData.audioSource) {
@@ -697,7 +708,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         trackId: currentVideoData.id,
       });
     }
-  }, [currentTime, currentVideoData, duration]);
+  }, [bufferedTime, currentTime, currentVideoData, duration]);
 
   useEffect(() => {
     if (!sourceExpiresAt) {
@@ -1012,6 +1023,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         setPlaylistViaLocalDownload,
         duration,
         currentTime,
+        bufferedTime,
         playlist,
         playing,
         playbackStatus,
@@ -1038,6 +1050,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       }}>
       <MusicPlayerProgressBridge
         activeTrack={activeTrack}
+        bufferedTime={bufferedTime}
         currentTime={currentTime}
         duration={duration}
       />
