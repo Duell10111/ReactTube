@@ -11,6 +11,11 @@ import {MusicPlayerPlaylistList} from "@/components/music/player/MusicPlayerPlay
 import {MusicPlayerRelatedTab} from "@/components/music/player/MusicPlayerRelatedTab";
 import {MusicPlayerSlider} from "@/components/music/player/MusicPlayerSlider";
 import {MusicPlayerTitle} from "@/components/music/player/MusicPlayerTitle";
+import {
+  type CoverSize,
+  fitCover,
+  getCoverAspectRatio,
+} from "@/components/music/player/musicPlayerCoverModel";
 import {useDownloaderContext} from "@/context/DownloaderContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
@@ -33,6 +38,11 @@ export function MusicPlayerScreen({navigation}: Props) {
   const {theme} = useAppTheme();
 
   const [openTab, setOpenTab] = useState<Tab>();
+  const [coverArea, setCoverArea] = useState<CoverSize>({width: 0, height: 0});
+  const coverSize = fitCover(
+    coverArea,
+    getCoverAspectRatio(currentItem?.thumbnailImage),
+  );
 
   const {save} = usePlaylistManagerContext();
 
@@ -63,21 +73,46 @@ export function MusicPlayerScreen({navigation}: Props) {
         styles.container,
         {backgroundColor: theme.colors.background, paddingBottom: bottom},
       ]}>
-      <View style={[styles.modePicker, {gap: theme.spacing.sm}]}>
+      <View
+        style={[
+          styles.modePicker,
+          {gap: theme.spacing.sm, marginTop: theme.spacing.lg},
+        ]}>
         <Chip label={t("music.song")} selected />
         <Chip disabled label={t("music.video")} />
       </View>
-      <View style={styles.coverContainer}>
-        <Image
-          style={{width: "100%", height: "100%"}}
-          source={{uri: currentItem?.thumbnailImage.url}}
-          resizeMode={"contain"}
-        />
+      <View
+        onLayout={event => {
+          const {width, height} = event.nativeEvent.layout;
+          setCoverArea(previous =>
+            previous.width === width && previous.height === height
+              ? previous
+              : {width, height},
+          );
+        }}
+        style={[
+          styles.coverContainer,
+          {
+            marginHorizontal: theme.spacing.lg,
+            marginVertical: theme.spacing.xl,
+          },
+        ]}>
+        {coverSize ? (
+          <Image
+            style={[coverSize, {borderRadius: theme.radii.card}]}
+            source={{uri: currentItem?.thumbnailImage.url}}
+            resizeMode={"cover"}
+          />
+        ) : null}
       </View>
       <View
         style={[
           styles.bottomContainer,
-          {gap: theme.spacing.sm, paddingHorizontal: theme.spacing.sm},
+          {
+            gap: theme.spacing.sm,
+            paddingHorizontal: theme.spacing.sm,
+            paddingBottom: theme.spacing.sm,
+          },
         ]}>
         <MusicPlayerTitle />
         {playbackError ? <ErrorState message={playbackError.message} /> : null}
@@ -176,13 +211,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   coverContainer: {
-    width: "100%",
-    flex: 0.7,
+    // Takes whatever height the controls leave; the cover is fitted inside.
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
   },
   bottomContainer: {
-    flex: 0.55,
     marginHorizontal: 5,
   },
   buttonScroller: {

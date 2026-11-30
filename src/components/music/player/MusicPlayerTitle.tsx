@@ -23,6 +23,5 @@ const styles = StyleSheet.create({
   textContainer: {
     justifyContent: "center",
     alignItems: "center",
-    flex: 1,
   },
 });
