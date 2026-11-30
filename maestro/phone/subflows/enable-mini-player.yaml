@@ -1,0 +1,49 @@
+# Switches the video player to the overlay player, which the mini player
+# needs, and comes back to the home screen. Expects the home tab.
+appId: com.duell10111.reacttube
+---
+# A tap right after the launch can land before the tab bar reacts.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "You(, tab.*)?"
+      - extendedWaitUntil:
+          visible: "Settings"
+          timeout: 10000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Video player.*"
+    timeout: 15000
+- tapOn: "Video player.*"
+- extendedWaitUntil:
+    visible: "Native overlay.*"
+    timeout: 15000
+- tapOn: "Native overlay.*"
+# Back through the player list and the settings to the home tab. A
+# relaunch would keep the setting too, but the iOS driver often fails to read
+# the view tree while the app starts up.
+- waitForAnimationToEnd
+# Back on Home would close the app on Android, so stop as soon as the home
+# header is there.
+- repeat:
+    while:
+      notVisible: "Search"
+    times: 3
+    commands:
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - back
+      # The native header back button: labelled with the previous screen's
+      # title, so it is easiest to hit by place.
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                point: "12%,9%"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 15000

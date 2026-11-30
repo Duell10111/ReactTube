@@ -1,0 +1,17 @@
+# Minimizes the expanded overlay player by dragging the video down. A swipe
+# does not depend on the auto-hiding controls being shown.
+appId: com.duell10111.reacttube
+---
+- retry:
+    maxRetries: 3
+    commands:
+      # The player sits at the top, below the status bar.
+      - swipe:
+          start: "50%,18%"
+          end: "50%,65%"
+          duration: 400
+      - extendedWaitUntil:
+          visible:
+            id: "video-mini-player"
+          timeout: 5000
+- waitForAnimationToEnd
