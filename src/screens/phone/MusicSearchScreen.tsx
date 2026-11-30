@@ -107,6 +107,10 @@ export function MusicSearchScreen() {
         headerIconColor: theme.colors.textPrimary,
         hintTextColor: theme.colors.textSecondary,
         hideWhenScrolling: false,
+        // From iOS 26 on, iPhone moves the bar into a floating bottom toolbar,
+        // which covers the mini player at the bottom of this screen. Keeping
+        // it in the navigation bar leaves the bottom edge to the mini player.
+        allowToolbarIntegration: false,
         // A focused bar shows suggestions instead of the results that were
         // already requested.
         autoFocus: !initialQuery,
