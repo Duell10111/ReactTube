@@ -96,8 +96,8 @@ interface PhoneOverlayPlayerProps<T> {
   fullscreen: boolean;
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
-  /** The chevron in the top left; left out hides it. */
-  onClose?: () => void;
+  /** The chevron in the top left shrinks the player; left out hides it. */
+  onMinimize?: () => void;
   onProgress?: (data: OnProgressData) => void;
   onEnd?: () => void;
   /** What autoplay starts after the video; missing when nothing is known. */
@@ -105,6 +105,24 @@ interface PhoneOverlayPlayerProps<T> {
   autoplay: boolean;
   onToggleAutoplay: () => void;
   onPlayNext: (upNext: UpNextVideo) => void;
+  /**
+   * The player is shown as the mini player: only the video remains, without
+   * controls, gestures, captions, or end cards.
+   */
+  minimized?: boolean;
+  /** Reports play and pause, for the controls of the mini player. */
+  onPausedChange?: (paused: boolean) => void;
+  /**
+   * A downward drag outside full screen, which shrinks the player towards the
+   * mini player. Left out, the drag does nothing.
+   */
+  onDragDown?: (translationY: number) => void;
+  onDragDownEnd?: (translationY: number, velocityY: number) => void;
+}
+
+/** What the watch view can do with the player from outside. */
+export interface PhoneOverlayPlayerRef extends VideoPlayerRefs {
+  togglePlay: () => void;
 }
 
 interface SeekIndicator {
@@ -125,7 +143,7 @@ interface SeekIndicator {
  * buttons and toggle the overlay on every button press.
  */
 const PhoneOverlayPlayer = forwardRef<
-  VideoPlayerRefs,
+  PhoneOverlayPlayerRef,
   PhoneOverlayPlayerProps<any>
 >(
   (
@@ -141,13 +159,17 @@ const PhoneOverlayPlayer = forwardRef<
       fullscreen,
       onToggleFullscreen,
       onOpenSettings,
-      onClose,
+      onMinimize,
       onProgress,
       onEnd,
       upNext,
       autoplay,
       onToggleAutoplay,
       onPlayNext,
+      minimized = false,
+      onPausedChange,
+      onDragDown,
+      onDragDownEnd,
     },
     ref,
   ) => {
@@ -180,6 +202,12 @@ const PhoneOverlayPlayer = forwardRef<
     const singleTapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const indicatorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const chainOrigin = useRef(0);
+    // Whether the running pan is the downward drag to the mini player.
+    const draggingDown = useRef(false);
+    // Screen position where that drag started. The player moves with the
+    // sheet under the finger, so the distance is measured on the screen
+    // rather than in the moving view.
+    const dragOriginY = useRef(0);
     const currentTimeRef = useRef(0);
     currentTimeRef.current = currentTime;
 
@@ -212,6 +240,8 @@ const PhoneOverlayPlayer = forwardRef<
       setCurrentTime(seconds);
     }, []);
 
+    const togglePlayRef = useRef<() => void>(() => {});
+
     useImperativeHandle(
       ref,
       () => ({
@@ -220,9 +250,21 @@ const PhoneOverlayPlayer = forwardRef<
         getCurrentPositionSeconds: async () =>
           (await videoRef.current?.getCurrentPositionSeconds()) ??
           currentTimeRef.current,
+        togglePlay: () => togglePlayRef.current(),
       }),
       [seek],
     );
+
+    useEffect(() => {
+      onPausedChange?.(paused);
+    }, [onPausedChange, paused]);
+
+    // The mini player has no controls to show.
+    useEffect(() => {
+      if (minimized) {
+        setShowControls(false);
+      }
+    }, [minimized]);
 
     useSponsorBlock(videoID, currentTime, seek);
 
@@ -276,6 +318,7 @@ const PhoneOverlayPlayer = forwardRef<
       }
       setPaused(value => !value);
     }, [ended, seek, touch]);
+    togglePlayRef.current = togglePlay;
 
     const runSeekChain = useCallback(
       (direction: SeekDirection, totalSeconds: number, started: boolean) => {
@@ -344,16 +387,41 @@ const PhoneOverlayPlayer = forwardRef<
     const surfaceGesture = Gesture.Race(
       // Up enters full screen, down leaves it. The offsets keep the pan from
       // starting on a tap or a sideways movement.
+      // Down outside full screen shrinks the player into the mini player,
+      // following the finger.
       Gesture.Pan()
         .runOnJS(true)
         .activeOffsetY([-20, 20])
         .failOffsetX([-30, 30])
+        .onStart(event => {
+          draggingDown.current =
+            !fullscreen && onDragDown !== undefined && event.translationY > 0;
+          dragOriginY.current = event.absoluteY - event.translationY;
+          if (draggingDown.current) {
+            setShowControls(false);
+          }
+        })
+        .onUpdate(event => {
+          if (draggingDown.current) {
+            onDragDown?.(Math.max(0, event.absoluteY - dragOriginY.current));
+          }
+        })
         .onEnd(event => {
+          if (draggingDown.current) {
+            onDragDownEnd?.(
+              event.absoluteY - dragOriginY.current,
+              event.velocityY,
+            );
+            return;
+          }
           if (
             getFullscreenSwipe(event.translationY, event.velocityY, fullscreen)
           ) {
             onToggleFullscreen();
           }
+        })
+        .onFinalize(() => {
+          draggingDown.current = false;
         }),
       Gesture.LongPress()
         .runOnJS(true)
@@ -460,6 +528,13 @@ const PhoneOverlayPlayer = forwardRef<
       chapterIndex >= 0 ? chapters?.[chapterIndex]?.title : undefined;
     const upNextShown =
       ended && autoplay && upNext !== undefined && !upNextDismissed;
+    // The mini player has no room for the countdown; like YouTube it moves
+    // straight on to the next video.
+    useEffect(() => {
+      if (minimized && upNextShown) {
+        onPlayNext(upNext);
+      }
+    }, [minimized, onPlayNext, upNext, upNextShown]);
     // From the end screen's start to the end of the video. After the end the
     // cards stay, even those whose own window has already closed. The
     // autoplay countdown covers them while it runs.
@@ -504,199 +579,209 @@ const PhoneOverlayPlayer = forwardRef<
             props={VideoComponentProps}
           />
 
-          <SubtitleOverlay
-            track={selectedSubtitle}
-            currentTime={currentTime}
-            raised={controlsActive}
-          />
-
-          <GestureDetector gesture={surfaceGesture}>
-            <View
-              accessible
-              accessibilityActions={[
-                {name: "activate"},
-                {
-                  name: "decrement",
-                  label: t("video.player.seekBackward", {
-                    seconds: DOUBLE_TAP_SEEK_SECONDS,
-                  }),
-                },
-                {
-                  name: "increment",
-                  label: t("video.player.seekForward", {
-                    seconds: DOUBLE_TAP_SEEK_SECONDS,
-                  }),
-                },
-              ]}
-              accessibilityLabel={title}
-              onAccessibilityAction={onAccessibilityAction}
-              onLayout={(event: LayoutChangeEvent) =>
-                setSurfaceWidth(event.nativeEvent.layout.width)
-              }
-              style={StyleSheet.absoluteFill}
-            />
-          </GestureDetector>
-
-          {endscreenShown ? (
-            // Above the gesture surface so the cards take their own taps, below
-            // the controls so the buttons stay reachable.
-            <VideoEndCard
-              browsing
-              currentTime={currentTime}
-              endcard={endscreen}
-              ignoreTiming={ended}
-              onElementOpened={() => setShowControls(false)}
-            />
-          ) : null}
-
-          {seekIndicator ? (
-            <SeekRipple
-              key={seekIndicator.id}
-              direction={seekIndicator.direction}
-              label={t("video.player.seekSeconds", {
-                seconds: seekIndicator.seconds,
-              })}
-            />
-          ) : null}
-
-          {autoplayNotice !== undefined ? (
-            <View pointerEvents={"none"} style={styles.holdPill}>
-              <Text style={styles.holdText}>
-                {autoplayNotice
-                  ? t("video.autoplay.on")
-                  : t("video.autoplay.off")}
-              </Text>
-            </View>
-          ) : null}
-
-          {holding ? (
-            <View pointerEvents={"none"} style={styles.holdPill}>
-              <Text style={styles.holdText}>
-                {t("video.player.holdSpeed", {rate: HOLD_PLAYBACK_RATE})}
-              </Text>
-              <MaterialIcons
-                color={CONTROL_COLOR}
-                name={"fast-forward"}
-                size={16}
+          {/*
+           * Everything after the video is left out in the mini player. The
+           * video stays the first child, so it never remounts on the switch.
+           */}
+          {minimized ? null : (
+            <>
+              <SubtitleOverlay
+                track={selectedSubtitle}
+                currentTime={currentTime}
+                raised={controlsActive}
               />
-            </View>
-          ) : null}
 
-          <Animated.View
-            pointerEvents={controlsActive ? "box-none" : "none"}
-            style={[
-              StyleSheet.absoluteFill,
-              sideInsets,
-              {opacity: controlsOpacity},
-            ]}>
-            <View pointerEvents={"none"} style={styles.scrim} />
-
-            <View
-              pointerEvents={"box-none"}
-              style={[
-                styles.topBar,
-                fullscreen && {
-                  ...styles.topBarFullscreen,
-                  paddingTop: insets.top + FULLSCREEN_TOP_BAR_OFFSET,
-                },
-              ]}>
-              {onClose && !fullscreen ? (
-                <ControlButton
-                  icon={"keyboard-arrow-down"}
-                  label={t("video.player.close")}
-                  onPress={onClose}
-                  size={30}
-                />
-              ) : null}
-              {fullscreen && title ? (
-                <Text numberOfLines={1} style={styles.title}>
-                  {title}
-                </Text>
-              ) : (
-                <View style={styles.spacer} />
-              )}
-              <AutoplaySwitch
-                label={t("video.autoplay")}
-                onPress={toggleAutoplay}
-                value={autoplay}
-              />
-              {subtitles?.tracks.length ? (
-                <ControlButton
-                  icon={
-                    selectedSubtitle ? "closed-caption" : "closed-caption-off"
+              <GestureDetector gesture={surfaceGesture}>
+                <View
+                  accessible
+                  accessibilityActions={[
+                    {name: "activate"},
+                    {
+                      name: "decrement",
+                      label: t("video.player.seekBackward", {
+                        seconds: DOUBLE_TAP_SEEK_SECONDS,
+                      }),
+                    },
+                    {
+                      name: "increment",
+                      label: t("video.player.seekForward", {
+                        seconds: DOUBLE_TAP_SEEK_SECONDS,
+                      }),
+                    },
+                  ]}
+                  accessibilityLabel={title}
+                  onAccessibilityAction={onAccessibilityAction}
+                  onLayout={(event: LayoutChangeEvent) =>
+                    setSurfaceWidth(event.nativeEvent.layout.width)
                   }
-                  label={t("video.player.subtitles")}
-                  onPress={toggleSubtitles}
-                  selected={selectedSubtitle !== undefined}
+                  style={StyleSheet.absoluteFill}
+                />
+              </GestureDetector>
+
+              {endscreenShown ? (
+                // Above the gesture surface so the cards take their own taps, below
+                // the controls so the buttons stay reachable.
+                <VideoEndCard
+                  browsing
+                  currentTime={currentTime}
+                  endcard={endscreen}
+                  ignoreTiming={ended}
+                  onElementOpened={() => setShowControls(false)}
                 />
               ) : null}
-              <ControlButton
-                icon={"settings"}
-                label={t("video.player.settings")}
-                onPress={() => {
-                  touch();
-                  onOpenSettings();
-                }}
-              />
-            </View>
 
-            <View pointerEvents={"box-none"} style={styles.center}>
-              {loading || buffering ? null : (
-                <Pressable
-                  accessibilityLabel={playLabel}
-                  accessibilityRole={"button"}
-                  hitSlop={12}
-                  onPress={togglePlay}
-                  style={styles.playButton}>
+              {seekIndicator ? (
+                <SeekRipple
+                  key={seekIndicator.id}
+                  direction={seekIndicator.direction}
+                  label={t("video.player.seekSeconds", {
+                    seconds: seekIndicator.seconds,
+                  })}
+                />
+              ) : null}
+
+              {autoplayNotice !== undefined ? (
+                <View pointerEvents={"none"} style={styles.holdPill}>
+                  <Text style={styles.holdText}>
+                    {autoplayNotice
+                      ? t("video.autoplay.on")
+                      : t("video.autoplay.off")}
+                  </Text>
+                </View>
+              ) : null}
+
+              {holding ? (
+                <View pointerEvents={"none"} style={styles.holdPill}>
+                  <Text style={styles.holdText}>
+                    {t("video.player.holdSpeed", {rate: HOLD_PLAYBACK_RATE})}
+                  </Text>
                   <MaterialIcons
                     color={CONTROL_COLOR}
-                    name={playIcon}
-                    size={44}
+                    name={"fast-forward"}
+                    size={16}
                   />
-                </Pressable>
-              )}
-            </View>
-
-            <View
-              pointerEvents={"box-none"}
-              style={[
-                styles.bottomBar,
-                fullscreen && styles.bottomBarFullscreen,
-              ]}>
-              <Text style={styles.time}>
-                {formatPlaybackTime(displayedTime, duration)}
-                <Text style={styles.duration}>
-                  {" / "}
-                  {formatPlaybackTime(duration)}
-                </Text>
-              </Text>
-              {chapterTitle ? (
-                <Text numberOfLines={1} style={styles.chapter}>
-                  {` • ${chapterTitle}`}
-                </Text>
+                </View>
               ) : null}
-              <View style={styles.spacer} />
-              <ControlButton
-                icon={fullscreen ? "fullscreen-exit" : "fullscreen"}
-                label={
-                  fullscreen
-                    ? t("video.player.fullscreen.exit")
-                    : t("video.player.fullscreen.enter")
-                }
-                onPress={() => {
-                  touch();
-                  onToggleFullscreen();
-                }}
-                size={28}
-              />
-            </View>
-          </Animated.View>
 
-          {loading || buffering ? (
-            <View pointerEvents={"none"} style={styles.center}>
-              <ActivityIndicator color={CONTROL_COLOR} size={"large"} />
-            </View>
-          ) : null}
+              <Animated.View
+                pointerEvents={controlsActive ? "box-none" : "none"}
+                style={[
+                  StyleSheet.absoluteFill,
+                  sideInsets,
+                  {opacity: controlsOpacity},
+                ]}>
+                <View pointerEvents={"none"} style={styles.scrim} />
+
+                <View
+                  pointerEvents={"box-none"}
+                  style={[
+                    styles.topBar,
+                    fullscreen && {
+                      ...styles.topBarFullscreen,
+                      paddingTop: insets.top + FULLSCREEN_TOP_BAR_OFFSET,
+                    },
+                  ]}>
+                  {onMinimize && !fullscreen ? (
+                    <ControlButton
+                      icon={"keyboard-arrow-down"}
+                      label={t("video.miniPlayer.minimize")}
+                      onPress={onMinimize}
+                      size={30}
+                    />
+                  ) : null}
+                  {fullscreen && title ? (
+                    <Text numberOfLines={1} style={styles.title}>
+                      {title}
+                    </Text>
+                  ) : (
+                    <View style={styles.spacer} />
+                  )}
+                  <AutoplaySwitch
+                    label={t("video.autoplay")}
+                    onPress={toggleAutoplay}
+                    value={autoplay}
+                  />
+                  {subtitles?.tracks.length ? (
+                    <ControlButton
+                      icon={
+                        selectedSubtitle
+                          ? "closed-caption"
+                          : "closed-caption-off"
+                      }
+                      label={t("video.player.subtitles")}
+                      onPress={toggleSubtitles}
+                      selected={selectedSubtitle !== undefined}
+                    />
+                  ) : null}
+                  <ControlButton
+                    icon={"settings"}
+                    label={t("video.player.settings")}
+                    onPress={() => {
+                      touch();
+                      onOpenSettings();
+                    }}
+                  />
+                </View>
+
+                <View pointerEvents={"box-none"} style={styles.center}>
+                  {loading || buffering ? null : (
+                    <Pressable
+                      accessibilityLabel={playLabel}
+                      accessibilityRole={"button"}
+                      hitSlop={12}
+                      onPress={togglePlay}
+                      style={styles.playButton}>
+                      <MaterialIcons
+                        color={CONTROL_COLOR}
+                        name={playIcon}
+                        size={44}
+                      />
+                    </Pressable>
+                  )}
+                </View>
+
+                <View
+                  pointerEvents={"box-none"}
+                  style={[
+                    styles.bottomBar,
+                    fullscreen && styles.bottomBarFullscreen,
+                  ]}>
+                  <Text style={styles.time}>
+                    {formatPlaybackTime(displayedTime, duration)}
+                    <Text style={styles.duration}>
+                      {" / "}
+                      {formatPlaybackTime(duration)}
+                    </Text>
+                  </Text>
+                  {chapterTitle ? (
+                    <Text numberOfLines={1} style={styles.chapter}>
+                      {` • ${chapterTitle}`}
+                    </Text>
+                  ) : null}
+                  <View style={styles.spacer} />
+                  <ControlButton
+                    icon={fullscreen ? "fullscreen-exit" : "fullscreen"}
+                    label={
+                      fullscreen
+                        ? t("video.player.fullscreen.exit")
+                        : t("video.player.fullscreen.enter")
+                    }
+                    onPress={() => {
+                      touch();
+                      onToggleFullscreen();
+                    }}
+                    size={28}
+                  />
+                </View>
+              </Animated.View>
+
+              {loading || buffering ? (
+                <View pointerEvents={"none"} style={styles.center}>
+                  <ActivityIndicator color={CONTROL_COLOR} size={"large"} />
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
 
         {/*
@@ -704,22 +789,24 @@ const PhoneOverlayPlayer = forwardRef<
          * controls hidden, YouTube keeps a thin progress line visible, and
          * the bar keeps its own touch area so it can be grabbed any time.
          */}
-        <PhoneSeekBar
-          active={controlsActive}
-          bufferedTime={bufferedTime}
-          chapters={chapters}
-          currentTime={currentTime}
-          duration={duration}
-          fullscreen={fullscreen}
-          insetLeft={insets.left}
-          insetRight={insets.right}
-          onScrub={setScrubTime}
-          onSeek={seekFromBar}
-          scrubTime={scrubTime}
-          storyboard={storyboard}
-        />
+        {minimized ? null : (
+          <PhoneSeekBar
+            active={controlsActive}
+            bufferedTime={bufferedTime}
+            chapters={chapters}
+            currentTime={currentTime}
+            duration={duration}
+            fullscreen={fullscreen}
+            insetLeft={insets.left}
+            insetRight={insets.right}
+            onScrub={setScrubTime}
+            onSeek={seekFromBar}
+            scrubTime={scrubTime}
+            storyboard={storyboard}
+          />
+        )}
 
-        {upNextShown ? (
+        {upNextShown && !minimized ? (
           // Topmost: it covers the ended video like YouTube's autoplay screen.
           <PhoneUpNextOverlay
             key={upNext.videoId}

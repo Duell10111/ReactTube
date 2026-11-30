@@ -21,11 +21,11 @@ import YoutubeContextProvider from "./src/context/YoutubeContext";
 import Navigation from "./src/navigation/Navigation";
 import BackgroundWrapper from "./src/utils/BackgroundWrapper";
 
-import {VideoProvider} from "@/components/corner-video/VideoProvider";
 import PoTokenWebViewHost from "@/components/potoken/PoTokenWebViewHost";
 import {VideoPlayerSettingsContext} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {DownloaderContext} from "@/context/DownloaderContext";
 import {MusicPlayerContext} from "@/context/MusicPlayerContext";
+import {VideoSessionProvider} from "@/context/VideoSessionContext";
 import {VideoSidePanelProvider} from "@/context/VideoSidePanelContext";
 import {WatchLibraryProvider} from "@/context/WatchLibraryContext";
 import useSiriLibrarySync from "@/hooks/siri/useSiriLibrarySync";
@@ -80,9 +80,9 @@ function ThemedApp() {
                       <StatusBar barStyle={appStatusBarStyle} />
                       <VideoPlayerSettingsContext>
                         <VideoSidePanelProvider>
-                          <VideoProvider>
+                          <VideoSessionProvider>
                             <Navigation />
-                          </VideoProvider>
+                          </VideoSessionProvider>
                         </VideoSidePanelProvider>
                       </VideoPlayerSettingsContext>
                       <FlashMessage
