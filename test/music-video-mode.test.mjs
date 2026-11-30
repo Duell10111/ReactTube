@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  clampPlaybackPosition,
   hasMusicVideo,
   shouldResumeAudioAfterVideo,
 } from "../src/utils/music/MusicVideoMode.ts";
@@ -21,4 +22,11 @@ test("resumes the song only for the track that is still selected", () => {
   assert.equal(shouldResumeAudioAfterVideo("a", "a"), true);
   assert.equal(shouldResumeAudioAfterVideo("a", "b"), false);
   assert.equal(shouldResumeAudioAfterVideo("a", undefined), false);
+});
+
+test("keeps the same second, but not past the other rendition's end", () => {
+  assert.equal(clampPlaybackPosition(80, 243), 80);
+  assert.equal(clampPlaybackPosition(250, 243), 242);
+  assert.equal(clampPlaybackPosition(-2, 243), 0);
+  assert.equal(clampPlaybackPosition(80, undefined), 80);
 });
