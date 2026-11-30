@@ -340,6 +340,7 @@ export function getElementDataFromTrackInfo(trackInfo: YTMusic.TrackInfo) {
     // TODO: Adapt author to only contain name
     author: {name: trackInfo.basic_info.author},
     durationSeconds: trackInfo.basic_info.duration,
+    musicVideoType: trackInfo.basic_info.music_video_type,
   } as YTTrackInfo;
 }
 

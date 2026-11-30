@@ -142,6 +142,9 @@ export const de = {
   "music.unsave": "Aus Mediathek entfernen",
   "music.song": "Song",
   "music.video": "Video",
+  "music.video.loading": "Video wird geladen",
+  "music.video.unavailable":
+    "Das Video konnte nicht geladen werden. Stattdessen läuft der Song.",
   "music.author": "Interpret",
   "music.queue": "Als Nächstes",
   "music.lyrics": "Songtext",

@@ -47,6 +47,11 @@ import {
   parseLoudnessNormalizationMode,
 } from "@/utils/music/LoudnessNormalization";
 import {
+  type MusicPlaybackOwner,
+  hasMusicVideo,
+  shouldResumeAudioAfterVideo,
+} from "@/utils/music/MusicVideoMode";
+import {
   getNextPlaylistItem,
   getPreviousPlaylistItem,
   RepeatOption,
@@ -70,6 +75,30 @@ export interface MusicPlaybackError {
   code: PlaybackErrorCode;
   message: string;
   trackId?: string;
+}
+
+export interface MusicVideoController {
+  seek: (seconds: number) => void;
+}
+
+/**
+ * Connects the video surface of the player screen with the playback here.
+ * While a surface holds a track, it plays the track and RNTP stays paused;
+ * the transport controls of the context are routed to the video instead.
+ */
+export interface MusicVideoBridge {
+  /** RNTP position of the selected track, where a new surface starts. */
+  getAudioPosition: (trackId: string) => number;
+  /** Takes over playback; false when the track is no longer selected. */
+  claim: (trackId: string, controller: MusicVideoController) => boolean;
+  /** Hands playback back to RNTP at the video's position. */
+  release: (trackId: string, positionSeconds: number) => void;
+  paused: boolean;
+  onProgress: (positionSeconds: number, durationSeconds?: number) => void;
+  onStatus: (status: MusicPlaybackStatus) => void;
+  onEnd: () => void;
+  /** The video cannot be played; the player falls back to the song. */
+  onUnavailable: (reason: unknown) => void;
 }
 
 interface MusicPlayerContextType {
@@ -110,6 +139,13 @@ interface MusicPlayerContextType {
   fetchMorePlaylistData: () => void;
   fetchMoreAutomixPlaylistData: () => void;
   addAsNextItem: (item: VideoData) => void;
+  // Video mode
+  /** The current track is a music video that can be shown. */
+  videoAvailable: boolean;
+  /** The song/video choice; it only applies while `videoAvailable`. */
+  videoMode: boolean;
+  setVideoMode: (enabled: boolean) => void;
+  videoBridge: MusicVideoBridge;
 }
 
 const LOGGER = Logger.extend("MUSIC_CTX");
@@ -123,6 +159,7 @@ interface MusicPlayerProviderProps {
 
 interface MusicPlayerProgressBridgeProps {
   activeTrack: React.RefObject<YTTrackInfo | undefined>;
+  playbackOwner: React.RefObject<MusicPlaybackOwner>;
   currentTime: SharedValue<number>;
   duration: SharedValue<number>;
   bufferedTime: SharedValue<number>;
@@ -135,6 +172,7 @@ interface MusicPlayerProgressBridgeProps {
  */
 function MusicPlayerProgressBridge({
   activeTrack,
+  playbackOwner,
   currentTime,
   duration,
   bufferedTime,
@@ -142,6 +180,10 @@ function MusicPlayerProgressBridge({
   const progress = useProgress(0.25);
 
   useEffect(() => {
+    // The paused RNTP item would report a frozen position over the video's.
+    if (playbackOwner.current === "video") {
+      return;
+    }
     currentTime.value = progress.position;
     duration.value =
       progress.duration || activeTrack.current?.durationSeconds || 0;
@@ -152,6 +194,7 @@ function MusicPlayerProgressBridge({
     bufferedTime,
     currentTime,
     duration,
+    playbackOwner,
     progress.buffered,
     progress.cached,
     progress.duration,
@@ -170,7 +213,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     useVideoDataGenerator();
   const youtube = useYoutubeContext();
 
-  const playing = useIsPlaying();
+  const audioPlaying = useIsPlaying();
   const [playbackStatus, setPlaybackStatus] =
     useState<MusicPlaybackStatus>("idle");
   const [playbackError, setPlaybackError] = useState<MusicPlaybackError>();
@@ -195,6 +238,23 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     | undefined
   >(undefined);
   const [sourceExpiresAt, setSourceExpiresAt] = useState<number>();
+  /** The latest selected track, already set while its state update is pending. */
+  const selectedTrack = useRef<YTTrackInfo | undefined>(undefined);
+
+  // Video mode
+  const [videoMode, setVideoMode] = useState(false);
+  const playbackOwner = useRef<MusicPlaybackOwner>("audio");
+  const [videoActive, setVideoActive] = useState(false);
+  const [videoPaused, setVideoPausedState] = useState(true);
+  const videoPausedRef = useRef(true);
+  const videoController = useRef<MusicVideoController | undefined>(undefined);
+  const videoAvailable = hasMusicVideo(currentVideoData?.musicVideoType);
+  const playing = videoActive ? !videoPaused : audioPlaying;
+
+  const setVideoPaused = useCallback((paused: boolean) => {
+    videoPausedRef.current = paused;
+    setVideoPausedState(paused);
+  }, []);
 
   const selectResolvedTrack = useCallback(
     async (
@@ -210,6 +270,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
           return undefined;
         }
 
+        selectedTrack.current = track;
         setCurrentVideoData(track);
         onSelected?.(track);
         return track;
@@ -547,7 +608,9 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         }
 
         const savedPosition = TrackPlayer.getProgress().position;
-        const shouldResume = playbackIntent.current || TrackPlayer.isPlaying();
+        const shouldResume =
+          playbackOwner.current === "audio" &&
+          (playbackIntent.current || TrackPlayer.isPlaying());
         replacementInProgress.current = true;
         setPlaybackStatus("loading");
         setPlaybackError(undefined);
@@ -693,7 +756,11 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
 
       setSourceExpiresAt(currentVideoData.audioSource.expires?.getTime());
       playbackIntent.current = true;
-      TrackPlayer.play();
+      // A video surface that already claimed the track plays it instead; RNTP
+      // only keeps the item for the hand-back.
+      if (playbackOwner.current === "audio") {
+        TrackPlayer.play();
+      }
     } catch (error: any) {
       LOGGER.error(`Loading track ${currentVideoData.id} failed: `, error);
       showMessage({
@@ -734,6 +801,11 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   const onEndReached = useCallback(async () => {
     if (shouldRepeatCurrent(repeat)) {
       LOGGER.debug("Repeating same song");
+      if (playbackOwner.current === "video") {
+        videoController.current?.seek(0);
+        setVideoPaused(false);
+        return;
+      }
       TrackPlayer.seekTo(0);
       playbackIntent.current = true;
       TrackPlayer.play();
@@ -748,8 +820,12 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         const newIndex = currentIndex + 1;
         LOGGER.debug(`Switching to newIndex: ${newIndex}`);
         if (newIndex >= playlist.items.length) {
-          // Fetch next playlist items?
-          const contData = await fetchMorePlaylistData();
+          // youtubei.js throws when the queue has no continuation; that only
+          // means the end is reached, and automix or Repeat All may follow.
+          const contData = await fetchMorePlaylistData().catch(error => {
+            LOGGER.debug(`No queue continuation: ${error}`);
+            return undefined;
+          });
           if (contData) {
             await selectResolvedTrack(videoExtractor(contData.items[0]));
             return; // Return to skip Repeat All
@@ -795,6 +871,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     automix,
     repeat,
     selectResolvedTrack,
+    setVideoPaused,
     videoExtractor,
   ]);
 
@@ -802,6 +879,10 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     const stateSubscription = TrackPlayer.addEventListener(
       Event.PlaybackStateChanged,
       ({state}) => {
+        // RNTP is paused while the video plays; its events describe nothing.
+        if (playbackOwner.current === "video") {
+          return;
+        }
         switch (state) {
           case PlaybackState.Idle:
             setPlaybackStatus("idle");
@@ -840,6 +921,9 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     const playingSubscription = TrackPlayer.addEventListener(
       Event.IsPlayingChanged,
       ({playing: isPlaying}) => {
+        if (playbackOwner.current === "video") {
+          return;
+        }
         if (isPlaying) {
           playbackIntent.current = true;
           endedGeneration.current = undefined;
@@ -869,6 +953,9 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     const errorSubscription = TrackPlayer.addEventListener(
       Event.PlaybackError,
       ({code, message}) => {
+        if (playbackOwner.current === "video") {
+          return;
+        }
         const generation = playbackGeneration.current;
         const trackId = activeTrack.current?.id ?? "unknown";
         const nativeTrackId = TrackPlayer.getActiveMediaItem()?.mediaId;
@@ -918,17 +1005,131 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   const play = () => {
     playbackIntent.current = true;
     setPlaybackError(undefined);
+    if (playbackOwner.current === "video") {
+      setVideoPaused(false);
+      setPlaybackStatus("playing");
+      return;
+    }
     TrackPlayer.play();
   };
 
   const pause = () => {
     playbackIntent.current = false;
+    if (playbackOwner.current === "video") {
+      setVideoPaused(true);
+      setPlaybackStatus("paused");
+      return;
+    }
     TrackPlayer.pause();
   };
 
   const seek = (seconds: number) => {
+    if (playbackOwner.current === "video") {
+      videoController.current?.seek(seconds);
+      return;
+    }
     TrackPlayer.seekTo(seconds);
   };
+
+  const getAudioPosition = useCallback(
+    (trackId: string) =>
+      activeTrack.current?.id === trackId
+        ? TrackPlayer.getProgress().position
+        : 0,
+    [],
+  );
+
+  const claimVideo = useCallback(
+    (trackId: string, controller: MusicVideoController) => {
+      if (selectedTrack.current?.id !== trackId) {
+        return false;
+      }
+      LOGGER.debug(`Video takes over playback of ${trackId}`);
+      // Set first: pausing RNTP emits events the listeners must ignore.
+      playbackOwner.current = "video";
+      videoController.current = controller;
+      TrackPlayer.pause();
+      setVideoPaused(!playbackIntent.current);
+      setVideoActive(true);
+      setPlaybackStatus("loading");
+      return true;
+    },
+    [setVideoPaused],
+  );
+
+  const releaseVideo = useCallback(
+    (trackId: string, positionSeconds: number) => {
+      if (playbackOwner.current !== "video") {
+        return;
+      }
+      LOGGER.debug(`Video hands ${trackId} back to audio`);
+      playbackOwner.current = "audio";
+      videoController.current = undefined;
+      setVideoActive(false);
+
+      if (!shouldResumeAudioAfterVideo(trackId, selectedTrack.current?.id)) {
+        // A track change released the surface; loading the new track starts it.
+        return;
+      }
+      if (positionSeconds > 0) {
+        TrackPlayer.seekTo(positionSeconds);
+      }
+      const resume = !videoPausedRef.current;
+      playbackIntent.current = resume;
+      if (resume) {
+        TrackPlayer.play();
+      } else {
+        setPlaybackStatus("paused");
+      }
+    },
+    [],
+  );
+
+  const onVideoProgress = useCallback(
+    (positionSeconds: number, durationSeconds?: number) => {
+      if (playbackOwner.current !== "video") {
+        return;
+      }
+      currentTime.value = positionSeconds;
+      if (durationSeconds && durationSeconds > 0) {
+        duration.value = durationSeconds;
+      }
+    },
+    [currentTime, duration],
+  );
+
+  const onVideoStatus = useCallback((status: MusicPlaybackStatus) => {
+    if (playbackOwner.current !== "video") {
+      return;
+    }
+    if (status === "playing") {
+      endedGeneration.current = undefined;
+    }
+    setPlaybackStatus(status);
+  }, []);
+
+  const onVideoEnd = useCallback(() => {
+    if (playbackOwner.current !== "video") {
+      return;
+    }
+    const generation = playbackGeneration.current;
+    if (endedGeneration.current === generation) {
+      return;
+    }
+    endedGeneration.current = generation;
+    setPlaybackStatus("ended");
+    onEndReached().catch(LOGGER.warn);
+  }, [onEndReached]);
+
+  const onVideoUnavailable = useCallback((reason: unknown) => {
+    LOGGER.warn("Music video unavailable, falling back to the song: ", reason);
+    showMessage({
+      type: "warning",
+      message: translationRef.current("music.video.unavailable"),
+    });
+    // Unmounts the surface, whose release resumes the song.
+    setVideoMode(false);
+  }, []);
 
   const previous = useCallback(async () => {
     if (playlist) {
@@ -1047,10 +1248,25 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         setAutomix,
         automixPlaylist,
         addAsNextItem,
+        // Video mode
+        videoAvailable,
+        videoMode,
+        setVideoMode,
+        videoBridge: {
+          getAudioPosition,
+          claim: claimVideo,
+          release: releaseVideo,
+          paused: videoPaused,
+          onProgress: onVideoProgress,
+          onStatus: onVideoStatus,
+          onEnd: onVideoEnd,
+          onUnavailable: onVideoUnavailable,
+        },
       }}>
       <MusicPlayerProgressBridge
         activeTrack={activeTrack}
         bufferedTime={bufferedTime}
+        playbackOwner={playbackOwner}
         currentTime={currentTime}
         duration={duration}
       />
