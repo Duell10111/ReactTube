@@ -202,8 +202,9 @@ const PhoneOverlayPlayer = forwardRef<
     const singleTapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const indicatorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const chainOrigin = useRef(0);
-    // Whether the running pan is the downward drag to the mini player.
-    const draggingDown = useRef(false);
+    // Whether the running pan is the downward drag to the mini player;
+    // undecided until the finger has moved.
+    const draggingDown = useRef<boolean | undefined>(undefined);
     // Screen position where that drag started. The player moves with the
     // sheet under the finger, so the distance is measured on the screen
     // rather than in the moving view.
@@ -384,6 +385,19 @@ const PhoneOverlayPlayer = forwardRef<
       [runSeekChain, surfaceWidth, touch],
     );
 
+    // Decided on the first movement, not when the pan starts: Android reports
+    // no translation yet at that point.
+    const decideDragDown = (distance: number) => {
+      if (draggingDown.current === undefined && distance !== 0) {
+        draggingDown.current =
+          !fullscreen && onDragDown !== undefined && distance > 0;
+        if (draggingDown.current) {
+          setShowControls(false);
+        }
+      }
+      return draggingDown.current === true;
+    };
+
     const surfaceGesture = Gesture.Race(
       // Up enters full screen, down leaves it. The offsets keep the pan from
       // starting on a tap or a sideways movement.
@@ -393,25 +407,20 @@ const PhoneOverlayPlayer = forwardRef<
         .runOnJS(true)
         .activeOffsetY([-20, 20])
         .failOffsetX([-30, 30])
-        .onStart(event => {
-          draggingDown.current =
-            !fullscreen && onDragDown !== undefined && event.translationY > 0;
-          dragOriginY.current = event.absoluteY - event.translationY;
-          if (draggingDown.current) {
-            setShowControls(false);
-          }
+        .onBegin(event => {
+          draggingDown.current = undefined;
+          dragOriginY.current = event.absoluteY;
         })
         .onUpdate(event => {
-          if (draggingDown.current) {
-            onDragDown?.(Math.max(0, event.absoluteY - dragOriginY.current));
+          const distance = event.absoluteY - dragOriginY.current;
+          if (decideDragDown(distance)) {
+            onDragDown?.(Math.max(0, distance));
           }
         })
         .onEnd(event => {
-          if (draggingDown.current) {
-            onDragDownEnd?.(
-              event.absoluteY - dragOriginY.current,
-              event.velocityY,
-            );
+          const distance = event.absoluteY - dragOriginY.current;
+          if (decideDragDown(distance)) {
+            onDragDownEnd?.(distance, event.velocityY);
             return;
           }
           if (
@@ -421,7 +430,7 @@ const PhoneOverlayPlayer = forwardRef<
           }
         })
         .onFinalize(() => {
-          draggingDown.current = false;
+          draggingDown.current = undefined;
         }),
       Gesture.LongPress()
         .runOnJS(true)

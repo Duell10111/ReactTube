@@ -327,6 +327,16 @@ export default function PhoneWatchView({
     width: `${playFraction.value * 100}%`,
   }));
 
+  // The detail content stays mounted under the mini player; neither touch nor
+  // a screen reader may reach it there.
+  const hiddenWhileMini = {
+    pointerEvents: expanded ? ("auto" as const) : ("none" as const),
+    accessibilityElementsHidden: !expanded,
+    importantForAccessibility: expanded
+      ? ("auto" as const)
+      : ("no-hide-descendants" as const),
+  };
+
   const leave = minimizable ? onMinimize : onClose;
   const miniTitle = YTVideoInfo?.title ?? t("common.loading");
 
@@ -344,6 +354,8 @@ export default function PhoneWatchView({
 
   const miniLayer = minimizable ? (
     <Animated.View
+      accessibilityElementsHidden={expanded}
+      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
       pointerEvents={expanded ? "none" : "box-none"}
       style={[styles.miniLayer, miniSize, miniLayerStyle]}>
       <GestureDetector gesture={miniGesture}>
@@ -395,7 +407,7 @@ export default function PhoneWatchView({
         containerStyle,
       ]}>
       <Animated.View
-        pointerEvents={expanded ? "auto" : "none"}
+        {...hiddenWhileMini}
         style={[styles.container, detailFadeStyle]}>
         {content}
         <View style={[styles.stateBack, {top: 0, left: theme.spacing.sm}]}>
@@ -578,7 +590,7 @@ export default function PhoneWatchView({
           {player}
           {split ? (
             <Animated.View
-              pointerEvents={expanded ? "auto" : "none"}
+              {...hiddenWhileMini}
               style={[styles.metadataColumn, detailFadeStyle]}>
               <ScrollView>{header}</ScrollView>
             </Animated.View>
@@ -586,7 +598,7 @@ export default function PhoneWatchView({
         </View>
         {/* Hidden instead of unmounted: the feed keeps its scroll position. */}
         <Animated.View
-          pointerEvents={expanded ? "auto" : "none"}
+          {...hiddenWhileMini}
           style={[
             styles.feedColumn,
             detailFadeStyle,
