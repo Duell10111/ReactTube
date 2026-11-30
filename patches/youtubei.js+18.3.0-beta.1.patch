@@ -1,3 +1,17 @@
+diff --git a/node_modules/youtubei.js/dist/src/Innertube.js b/node_modules/youtubei.js/dist/src/Innertube.js
+index 9f2ff46..2d6630a 100644
+--- a/node_modules/youtubei.js/dist/src/Innertube.js
++++ b/node_modules/youtubei.js/dist/src/Innertube.js
+@@ -243,6 +243,9 @@ export default class Innertube {
+         url.searchParams.set('hl', session.context.client.hl);
+         url.searchParams.set('gl', session.context.client.gl);
+         url.searchParams.set('q', query);
++        // Without `oe` the endpoint answers in ISO-8859-1, which React Native's
++        // fetch decodes as UTF-8 and turns umlauts into replacement characters.
++        url.searchParams.set('oe', 'utf-8');
+         if (previous_query)
+             url.searchParams.set('pq', previous_query);
+         const response = await session.http.fetch_function(url, {
 diff --git a/node_modules/youtubei.js/dist/src/core/mixins/MediaInfo.d.ts b/node_modules/youtubei.js/dist/src/core/mixins/MediaInfo.d.ts
 index acf6d0e..fb97a77 100644
 --- a/node_modules/youtubei.js/dist/src/core/mixins/MediaInfo.d.ts
