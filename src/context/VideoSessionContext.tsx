@@ -18,7 +18,10 @@ import {
   type VideoSessionTarget,
 } from "./videoSessionModel";
 
-import {MINI_PLAYER_HEIGHT} from "@/components/video/phone/miniPlayerModel";
+import {
+  DEFAULT_MINI_CORNER,
+  type MiniCorner,
+} from "@/components/video/phone/miniPlayerModel";
 import {useAppData} from "@/context/AppDataContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {isOverlayPlayerEnabled} from "@/hooks/video/videoScreenHeader";
@@ -43,6 +46,9 @@ export interface VideoSessionContextValue {
   /** Height of the bottom tab bar, measured by the tab navigator. */
   tabBarHeight: number;
   setTabBarHeight: (height: number) => void;
+  /** Corner the mini player rests in; kept across videos while the app runs. */
+  miniCorner: MiniCorner;
+  setMiniCorner: (corner: MiniCorner) => void;
 }
 
 const noop = () => {};
@@ -56,10 +62,9 @@ const VideoSessionCtx = createContext<VideoSessionContextValue>({
   close: noop,
   tabBarHeight: 0,
   setTabBarHeight: noop,
+  miniCorner: DEFAULT_MINI_CORNER,
+  setMiniCorner: noop,
 });
-
-/** Set inside the watch host, whose own feed sits above the mini player. */
-const HostScopeCtx = createContext(false);
 
 /**
  * The phone/tablet video session. The player lives in a host above the
@@ -72,6 +77,7 @@ export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
     initialVideoSessionState as VideoSessionState<YTNodes.NavigationEndpoint>,
   );
   const [tabBarHeight, setTabBarHeightState] = useState(0);
+  const [miniCorner, setMiniCorner] = useState<MiniCorner>(DEFAULT_MINI_CORNER);
   const {appSettings} = useAppData();
   const minimizable = isOverlayPlayerEnabled(appSettings);
   const {playing, pause} = useMusikPlayerContext();
@@ -131,10 +137,13 @@ export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
       close,
       tabBarHeight,
       setTabBarHeight,
+      miniCorner,
+      setMiniCorner,
     }),
     [
       close,
       expand,
+      miniCorner,
       minimizable,
       minimize,
       open,
@@ -154,23 +163,4 @@ export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
 
 export function useVideoSession(): VideoSessionContextValue {
   return useContext(VideoSessionCtx);
-}
-
-/** Marks its subtree as part of the watch host. */
-export function VideoSessionHostScope({
-  children,
-}: {
-  children?: React.ReactNode;
-}) {
-  return <HostScopeCtx.Provider value>{children}</HostScopeCtx.Provider>;
-}
-
-/**
- * Room a scrolling screen has to leave at its bottom so the video mini player
- * does not cover its last entry. Zero inside the watch host itself.
- */
-export function useVideoMiniPlayerInset(): number {
-  const {session} = useVideoSession();
-  const inHost = useContext(HostScopeCtx);
-  return session && !inHost ? MINI_PLAYER_HEIGHT : 0;
 }

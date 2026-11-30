@@ -3,13 +3,19 @@
  * React and native modules so the thresholds can be verified with Node tests.
  */
 
-import {appChromeMetrics} from "../../../ui/layout/appShell.ts";
+/** Gap between the floating mini player and the edges it rests against. */
+export const MINI_PLAYER_MARGIN = 12;
 
-/** Height of the mini player strip; the same as the music mini player. */
-export const MINI_PLAYER_HEIGHT = appChromeMetrics.miniPlayerHeight;
+/** Corner radius of the floating mini player. */
+export const MINI_PLAYER_RADIUS = 12;
 
 /** Height of the progress line along the bottom edge of the mini player. */
 export const MINI_PLAYER_PROGRESS_HEIGHT = 2;
+
+/** Share of the screen width the mini player takes, within its bounds. */
+const MINI_PLAYER_WIDTH_RATIO = 0.5;
+const MINI_PLAYER_MIN_WIDTH = 160;
+const MINI_PLAYER_MAX_WIDTH = 360;
 
 /** Share of the travel a slow drag has to cover to minimize or expand. */
 export const SNAP_DISTANCE_RATIO = 0.3;
@@ -17,17 +23,40 @@ export const SNAP_DISTANCE_RATIO = 0.3;
 /** A fling faster than this (points per second) decides on its own. */
 export const SNAP_VELOCITY = 800;
 
-/** Distance a mini player drag needs to expand, close, or dismiss sideways. */
-export const MINI_DRAG_DISTANCE = 48;
+/**
+ * How far ahead (seconds) a released fling is projected to pick its corner,
+ * so a flick carries the player across the screen.
+ */
+export const FLING_PROJECTION_SECONDS = 0.15;
 
-/** Sideways distance that closes the mini player without a fling. */
-export const MINI_SWIPE_CLOSE_DISTANCE = 120;
+/**
+ * Share of the mini player that has to leave the screen sideways for the
+ * release to close it.
+ */
+export const MINI_DISMISS_OUTSIDE_RATIO = 0.5;
+
+/**
+ * Share that has to be off screen already before a throw outward counts;
+ * below it a fling just carries the player to the corner on that side.
+ */
+export const MINI_THROW_OUTSIDE_RATIO = 0.2;
 
 export type SheetPresentation = "expanded" | "mini";
 
-export type MiniDragAxis = "horizontal" | "vertical";
+export type MiniCorner = "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
 
-export type MiniDragResult = "expand" | "close" | "stay";
+/** Where the mini player first appears, as in the YouTube app. */
+export const DEFAULT_MINI_CORNER: MiniCorner = "bottomRight";
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 /** Routes whose screen shows the bottom tab bar under the mini player. */
 const TAB_BAR_ROUTES = new Set(["Home"]);
@@ -36,14 +65,28 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Width of the video inside the mini player for the given aspect ratio. */
-export function getMiniVideoWidth(aspectRatio: number): number {
-  return Math.round(MINI_PLAYER_HEIGHT * aspectRatio);
+/**
+ * Size of the floating mini player: about half the screen width on a phone,
+ * capped on a tablet, with the height following the video's aspect ratio.
+ */
+export function getMiniPlayerSize(
+  screenWidth: number,
+  aspectRatio: number,
+): Size {
+  const width = Math.round(
+    clamp(
+      screenWidth * MINI_PLAYER_WIDTH_RATIO,
+      Math.min(MINI_PLAYER_MIN_WIDTH, screenWidth),
+      MINI_PLAYER_MAX_WIDTH,
+    ),
+  );
+  const ratio = aspectRatio > 0 ? aspectRatio : 16 / 9;
+  return {width, height: Math.round(width / ratio)};
 }
 
 /**
  * Whether the focused root route shows the tab bar, which the mini player
- * then sits on. Pushed screens (channel, playlist, search, ...) have none.
+ * then stays above. Pushed screens (channel, playlist, search, ...) have none.
  */
 export function showsTabBar(rootRouteName: string | undefined): boolean {
   return rootRouteName === undefined || TAB_BAR_ROUTES.has(rootRouteName);
@@ -57,9 +100,8 @@ export interface MiniPlayerAnchorInput {
 }
 
 /**
- * Distance of the mini player's bottom edge from the bottom of the screen:
- * directly above the tab bar where there is one, otherwise above the home
- * indicator.
+ * Height at the bottom of the screen the mini player must keep clear: the
+ * tab bar where there is one, otherwise the home indicator.
  */
 export function getMiniPlayerBottom({
   tabBarVisible,
@@ -72,25 +114,105 @@ export function getMiniPlayerBottom({
   return safeAreaBottom;
 }
 
+/** The area the mini player may rest in, as insets from the screen edges. */
+export interface MiniPlayerBounds {
+  screen: Size;
+  /** Status bar plus the screen header, which the player never covers. */
+  top: number;
+  /** See {@link getMiniPlayerBottom}. */
+  bottom: number;
+}
+
+/** Top-left position of the mini player resting in a corner. */
+export function getMiniCornerPosition(
+  corner: MiniCorner,
+  bounds: MiniPlayerBounds,
+  size: Size,
+): Point {
+  const left = MINI_PLAYER_MARGIN;
+  const right = bounds.screen.width - size.width - MINI_PLAYER_MARGIN;
+  const top = bounds.top + MINI_PLAYER_MARGIN;
+  const bottom = Math.max(
+    top,
+    bounds.screen.height - bounds.bottom - size.height - MINI_PLAYER_MARGIN,
+  );
+  return {
+    x: corner === "topLeft" || corner === "bottomLeft" ? left : right,
+    y: corner === "topLeft" || corner === "topRight" ? top : bottom,
+  };
+}
+
 /**
- * How far the sheet travels between expanded (top of the screen) and mini
- * (resting on its anchor).
+ * The corner nearest to where the player is headed: its center, carried
+ * ahead by the fling, decides by the screen half it lands in.
  */
-export function getSheetTravel(
-  screenHeight: number,
-  anchorBottom: number,
-): number {
-  return Math.max(1, screenHeight - anchorBottom - MINI_PLAYER_HEIGHT);
+export function getNearestMiniCorner(
+  position: Point,
+  velocity: Point,
+  bounds: MiniPlayerBounds,
+  size: Size,
+): MiniCorner {
+  const centerX =
+    position.x + size.width / 2 + velocity.x * FLING_PROJECTION_SECONDS;
+  const centerY =
+    position.y + size.height / 2 + velocity.y * FLING_PROJECTION_SECONDS;
+  const midY = (bounds.top + bounds.screen.height - bounds.bottom) / 2;
+  const left = centerX < bounds.screen.width / 2;
+  if (centerY < midY) {
+    return left ? "topLeft" : "topRight";
+  }
+  return left ? "bottomLeft" : "bottomRight";
+}
+
+export type MiniDragResult =
+  | {type: "close"; direction: "left" | "right"}
+  | {type: "corner"; corner: MiniCorner};
+
+/**
+ * What a released drag of the mini player does. It closes once it is pulled
+ * half off the left or right edge, or thrown outward while already well past
+ * it; a fling within the screen only carries it to another corner.
+ */
+export function resolveMiniDragRelease(
+  position: Point,
+  velocity: Point,
+  bounds: MiniPlayerBounds,
+  size: Size,
+): MiniDragResult {
+  const overhangLeft = -position.x;
+  const overhangRight = position.x + size.width - bounds.screen.width;
+  const projection = velocity.x * FLING_PROJECTION_SECONDS;
+  const outside = size.width * MINI_DISMISS_OUTSIDE_RATIO;
+  const thrown = size.width * MINI_THROW_OUTSIDE_RATIO;
+  if (
+    overhangLeft >= outside ||
+    (overhangLeft >= thrown && overhangLeft - projection >= outside)
+  ) {
+    return {type: "close", direction: "left"};
+  }
+  if (
+    overhangRight >= outside ||
+    (overhangRight >= thrown && overhangRight + projection >= outside)
+  ) {
+    return {type: "close", direction: "right"};
+  }
+  return {
+    type: "corner",
+    corner: getNearestMiniCorner(position, velocity, bounds, size),
+  };
+}
+
+/**
+ * How far a downward drag of the expanded player has to travel to reach the
+ * mini player: from the top of the screen to the bottom of the resting area.
+ */
+export function getSheetTravel(bounds: MiniPlayerBounds): number {
+  return Math.max(1, bounds.screen.height - bounds.bottom - bounds.top);
 }
 
 /** Progress (0 expanded, 1 mini) while a finger drags the expanded sheet. */
-export function getDragProgress(
-  translationY: number,
-  travel: number,
-  from: SheetPresentation = "expanded",
-): number {
-  const start = from === "mini" ? 1 : 0;
-  return clamp(start + translationY / Math.max(1, travel), 0, 1);
+export function getDragProgress(translationY: number, travel: number): number {
+  return clamp(translationY / Math.max(1, travel), 0, 1);
 }
 
 /**
@@ -110,62 +232,6 @@ export function resolveExpandedDragRelease(
     return "expanded";
   }
   return translationY >= travel * SNAP_DISTANCE_RATIO ? "mini" : "expanded";
-}
-
-/**
- * The axis a mini player drag locks to, once it moved far enough to tell.
- * Sideways dismisses, up and down expand or close.
- */
-export function getMiniDragAxis(
-  translationX: number,
-  translationY: number,
-): MiniDragAxis | undefined {
-  const x = Math.abs(translationX);
-  const y = Math.abs(translationY);
-  if (Math.max(x, y) < 8) {
-    return undefined;
-  }
-  return x > y ? "horizontal" : "vertical";
-}
-
-/**
- * What a released drag on the mini player does: up expands, down or sideways
- * closes, anything short of the thresholds springs back.
- */
-export function resolveMiniDragRelease(input: {
-  axis: MiniDragAxis | undefined;
-  translationX: number;
-  translationY: number;
-  velocityX: number;
-  velocityY: number;
-}): MiniDragResult {
-  const {axis, translationX, translationY, velocityX, velocityY} = input;
-
-  if (axis === "horizontal") {
-    const flung =
-      Math.abs(velocityX) >= SNAP_VELOCITY &&
-      Math.sign(velocityX) === Math.sign(translationX);
-    return flung || Math.abs(translationX) >= MINI_SWIPE_CLOSE_DISTANCE
-      ? "close"
-      : "stay";
-  }
-
-  if (axis === "vertical") {
-    if (
-      translationY <= -MINI_DRAG_DISTANCE ||
-      (translationY < 0 && velocityY <= -SNAP_VELOCITY)
-    ) {
-      return "expand";
-    }
-    if (
-      translationY >= MINI_DRAG_DISTANCE ||
-      (translationY > 0 && velocityY >= SNAP_VELOCITY)
-    ) {
-      return "close";
-    }
-  }
-
-  return "stay";
 }
 
 /** Share of the video played, for the progress line of the mini player. */

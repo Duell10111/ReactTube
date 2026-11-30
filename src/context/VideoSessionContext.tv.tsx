@@ -2,6 +2,10 @@ import React from "react";
 
 import type {VideoSession, VideoSessionTarget} from "./videoSessionModel";
 
+import {
+  DEFAULT_MINI_CORNER,
+  type MiniCorner,
+} from "@/components/video/phone/miniPlayerModel";
 import type {YTNodes} from "@/utils/Youtube";
 
 export type PhoneVideoTarget = VideoSessionTarget<YTNodes.NavigationEndpoint>;
@@ -17,6 +21,8 @@ export interface VideoSessionContextValue {
   close: () => void;
   tabBarHeight: number;
   setTabBarHeight: (height: number) => void;
+  miniCorner: MiniCorner;
+  setMiniCorner: (corner: MiniCorner) => void;
 }
 
 const noop = () => {};
@@ -32,6 +38,8 @@ const inactiveSession: VideoSessionContextValue = {
   close: noop,
   tabBarHeight: 0,
   setTabBarHeight: noop,
+  miniCorner: DEFAULT_MINI_CORNER,
+  setMiniCorner: noop,
 };
 
 export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
@@ -40,16 +48,4 @@ export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
 
 export function useVideoSession(): VideoSessionContextValue {
   return inactiveSession;
-}
-
-export function VideoSessionHostScope({
-  children,
-}: {
-  children?: React.ReactNode;
-}) {
-  return <>{children}</>;
-}
-
-export function useVideoMiniPlayerInset(): number {
-  return 0;
 }

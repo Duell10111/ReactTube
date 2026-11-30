@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  MINI_DRAG_DISTANCE,
-  MINI_PLAYER_HEIGHT,
-  MINI_SWIPE_CLOSE_DISTANCE,
+  DEFAULT_MINI_CORNER,
+  MINI_PLAYER_MARGIN,
   SNAP_VELOCITY,
   getDragProgress,
-  getMiniDragAxis,
+  getMiniCornerPosition,
   getMiniPlayerBottom,
-  getMiniVideoWidth,
+  getMiniPlayerSize,
+  getNearestMiniCorner,
   getPlaybackFraction,
   getSheetTravel,
   resolveExpandedDragRelease,
@@ -24,9 +24,13 @@ import {
   shouldYieldToNavigation,
   showsMusicMiniPlayer,
 } from "../src/context/videoSessionModel.ts";
-import {appChromeMetrics} from "../src/ui/layout/appShell.ts";
 
 const TRAVEL = 600;
+
+// An iPhone-sized screen: 402 x 874 points, header ending at 118, tab bar 83.
+const BOUNDS = {screen: {width: 402, height: 874}, top: 118, bottom: 83};
+const MINI = getMiniPlayerSize(402, 16 / 9);
+const STILL = {x: 0, y: 0};
 
 function openSession(videoId = "a") {
   return reduceVideoSession(initialVideoSessionState, {
@@ -35,12 +39,18 @@ function openSession(videoId = "a") {
   });
 }
 
-test("the mini player is as tall as the music mini player", () => {
-  assert.equal(MINI_PLAYER_HEIGHT, appChromeMetrics.miniPlayerHeight);
-  assert.equal(getMiniVideoWidth(16 / 9), Math.round((64 * 16) / 9));
+test("the mini player is half the phone width at the video's ratio", () => {
+  assert.deepEqual(MINI, {width: 201, height: 113});
+  // A tablet keeps it from growing too large.
+  assert.equal(getMiniPlayerSize(1366, 16 / 9).width, 360);
+  // A narrow window still gets a usable player, never wider than itself.
+  assert.equal(getMiniPlayerSize(280, 16 / 9).width, 160);
+  assert.equal(getMiniPlayerSize(120, 16 / 9).width, 120);
+  // A missing ratio falls back to 16:9.
+  assert.equal(getMiniPlayerSize(402, 0).height, 113);
 });
 
-test("the mini player rests on the tab bar only where there is one", () => {
+test("the mini player keeps clear of the tab bar only where there is one", () => {
   assert.equal(showsTabBar("Home"), true);
   assert.equal(showsTabBar("ChannelScreen"), false);
   assert.equal(showsTabBar("Search"), false);
@@ -69,16 +79,76 @@ test("the mini player rests on the tab bar only where there is one", () => {
     }),
     34,
   );
-  assert.equal(getSheetTravel(800, 83), 800 - 83 - MINI_PLAYER_HEIGHT);
+});
+
+test("the four corners sit inside the header, tab bar, and screen edges", () => {
+  const m = MINI_PLAYER_MARGIN;
+  assert.equal(DEFAULT_MINI_CORNER, "bottomRight");
+  assert.deepEqual(getMiniCornerPosition("topLeft", BOUNDS, MINI), {
+    x: m,
+    y: 118 + m,
+  });
+  assert.deepEqual(getMiniCornerPosition("topRight", BOUNDS, MINI), {
+    x: 402 - 201 - m,
+    y: 118 + m,
+  });
+  assert.deepEqual(getMiniCornerPosition("bottomLeft", BOUNDS, MINI), {
+    x: m,
+    y: 874 - 83 - 113 - m,
+  });
+  assert.deepEqual(getMiniCornerPosition("bottomRight", BOUNDS, MINI), {
+    x: 402 - 201 - m,
+    y: 874 - 83 - 113 - m,
+  });
+  // Without room between header and bottom the player stays below the header.
+  const cramped = {screen: {width: 402, height: 300}, top: 118, bottom: 83};
+  assert.equal(getMiniCornerPosition("bottomLeft", cramped, MINI).y, 118 + m);
+});
+
+test("a released mini player settles in the corner it is closest to", () => {
+  const corner = (x, y, velocity = STILL) =>
+    getNearestMiniCorner({x, y}, velocity, BOUNDS, MINI);
+  assert.equal(corner(10, 130), "topLeft");
+  assert.equal(corner(190, 130), "topRight");
+  assert.equal(corner(10, 600), "bottomLeft");
+  assert.equal(corner(190, 600), "bottomRight");
+  // A flick carries it over to the other side.
+  assert.equal(corner(10, 600, {x: SNAP_VELOCITY * 2, y: 0}), "bottomRight");
+  assert.equal(corner(190, 600, {x: 0, y: -SNAP_VELOCITY * 3}), "topRight");
+});
+
+test("throwing the mini player past a side edge closes it", () => {
+  const release = (x, velocity = STILL) =>
+    resolveMiniDragRelease({x, y: 600}, velocity, BOUNDS, MINI);
+  assert.deepEqual(release(-120), {type: "close", direction: "left"});
+  assert.deepEqual(release(402 - 201 + 120), {
+    type: "close",
+    direction: "right",
+  });
+  assert.deepEqual(release(-50, {x: -SNAP_VELOCITY * 2, y: 0}), {
+    type: "close",
+    direction: "left",
+  });
+  // Barely over the edge, a fast throw from the other corner stays.
+  assert.deepEqual(release(-5, {x: -SNAP_VELOCITY * 3, y: 0}), {
+    type: "corner",
+    corner: "bottomLeft",
+  });
+  // Partly off screen without a throw it comes back.
+  assert.deepEqual(release(-60), {type: "corner", corner: "bottomLeft"});
+  // A fast fling across the screen moves it to the other side, not away.
+  assert.deepEqual(release(150, {x: SNAP_VELOCITY * 2, y: 0}), {
+    type: "corner",
+    corner: "bottomRight",
+  });
 });
 
 test("dragging the expanded player follows the finger within bounds", () => {
+  assert.equal(getSheetTravel(BOUNDS), 874 - 83 - 118);
   assert.equal(getDragProgress(0, TRAVEL), 0);
   assert.equal(getDragProgress(300, TRAVEL), 0.5);
   assert.equal(getDragProgress(-50, TRAVEL), 0);
   assert.equal(getDragProgress(900, TRAVEL), 1);
-  // Pulling the mini player up opens it from the other end.
-  assert.equal(getDragProgress(-300, TRAVEL, "mini"), 0.5);
 });
 
 test("a released drag snaps by distance or by a fling", () => {
@@ -90,51 +160,6 @@ test("a released drag snaps by distance or by a fling", () => {
     resolveExpandedDragRelease(TRAVEL * 0.5, -SNAP_VELOCITY, TRAVEL),
     "expanded",
   );
-});
-
-test("a mini player drag locks to the axis it starts on", () => {
-  assert.equal(getMiniDragAxis(2, 3), undefined);
-  assert.equal(getMiniDragAxis(30, 5), "horizontal");
-  assert.equal(getMiniDragAxis(5, -30), "vertical");
-});
-
-test("up expands, down and sideways close the mini player", () => {
-  const release = input =>
-    resolveMiniDragRelease({
-      translationX: 0,
-      translationY: 0,
-      velocityX: 0,
-      velocityY: 0,
-      ...input,
-    });
-
-  assert.equal(
-    release({axis: "vertical", translationY: -MINI_DRAG_DISTANCE}),
-    "expand",
-  );
-  assert.equal(
-    release({axis: "vertical", translationY: -10, velocityY: -SNAP_VELOCITY}),
-    "expand",
-  );
-  assert.equal(
-    release({axis: "vertical", translationY: MINI_DRAG_DISTANCE}),
-    "close",
-  );
-  assert.equal(release({axis: "vertical", translationY: 20}), "stay");
-  assert.equal(
-    release({axis: "horizontal", translationX: -MINI_SWIPE_CLOSE_DISTANCE}),
-    "close",
-  );
-  assert.equal(
-    release({axis: "horizontal", translationX: 30, velocityX: SNAP_VELOCITY}),
-    "close",
-  );
-  // A fling against the drag direction springs back.
-  assert.equal(
-    release({axis: "horizontal", translationX: 30, velocityX: -SNAP_VELOCITY}),
-    "stay",
-  );
-  assert.equal(release({axis: undefined}), "stay");
 });
 
 test("the progress line stays within the bar", () => {

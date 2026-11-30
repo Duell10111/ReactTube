@@ -15,7 +15,6 @@ import {
 } from "./feedLayout";
 import {getFeedListPerformance, type ListPerformance} from "./feedPerformance";
 
-import {useVideoMiniPlayerInset} from "@/context/VideoSessionContext";
 import {useAppChrome} from "@/ui/layout";
 import {spacing} from "@/ui/theme";
 
@@ -55,18 +54,11 @@ export function useFeedGeometry(
   );
   const feedLayout = getFeedLayoutClass(measuredWidth, layout);
   const baseMetrics = getFeedMetrics(feedLayout);
-  const miniPlayerInset = useVideoMiniPlayerInset();
-  const basePadding = getFeedContentPadding(
+  const contentPadding = getFeedContentPadding(
     feedLayout,
     baseMetrics,
     insetsOverride ?? contentInsets,
   );
-  // The video mini player floats above the bottom of every screen, so the
-  // last entry has to scroll clear of it.
-  const contentPadding = {
-    ...basePadding,
-    paddingBottom: basePadding.paddingBottom + miniPlayerInset,
-  };
   const {leadingInset, rowPadding} = splitFeedRowPadding(
     feedLayout,
     getFeedRowPadding(contentPadding, spacing.sm),

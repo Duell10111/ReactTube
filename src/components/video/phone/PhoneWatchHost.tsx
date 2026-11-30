@@ -19,25 +19,27 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import PhoneWatchView from "./PhoneWatchView";
 import {
-  MINI_PLAYER_HEIGHT,
+  MINI_PLAYER_RADIUS,
   getDragProgress,
-  getMiniDragAxis,
+  getMiniCornerPosition,
   getMiniPlayerBottom,
+  getMiniPlayerSize,
   getSheetTravel,
   resolveExpandedDragRelease,
   resolveMiniDragRelease,
   showsTabBar,
-  type MiniDragAxis,
+  type MiniCorner,
+  type MiniPlayerBounds,
 } from "./miniPlayerModel";
 
 import {
-  VideoSessionHostScope,
   useVideoSession,
   type PhoneVideoSession,
   type PhoneVideoTarget,
 } from "@/context/VideoSessionContext";
 import {shouldYieldToNavigation} from "@/context/videoSessionModel";
 import {navigationRef} from "@/navigation/navigationRef";
+import {useAppChrome} from "@/ui/layout";
 import {useAppTheme} from "@/ui/theme";
 
 const TRANSITION_MS = 260;
@@ -57,15 +59,29 @@ function readFocusedRoute(): FocusedRoute {
   return {key: route?.key, name: route?.name};
 }
 
+/** The mini player shows videos at this ratio, whatever their own. */
+const MINI_ASPECT_RATIO = 16 / 9;
+
 /**
  * The persistent home of the phone/tablet video player. It sits above the
  * navigator and keeps the player mounted across every tab and screen change:
  * expanded it covers the app like the old video screen did, minimized it
- * rests above the tab bar (or the bottom safe area on pushed screens).
+ * floats in a corner of the content, between the header and the tab bar (or
+ * the bottom safe area on pushed screens), and can be dragged to any other.
  */
 export default function PhoneWatchHost() {
-  const {session, minimizable, minimize, expand, close, replace, tabBarHeight} =
-    useVideoSession();
+  const {
+    session,
+    minimizable,
+    minimize,
+    expand,
+    close,
+    replace,
+    tabBarHeight,
+    miniCorner,
+    setMiniCorner,
+  } = useVideoSession();
+  const {headerTotalHeight} = useAppChrome();
   const window = useWindowDimensions();
   const [size, setSize] = useState({
     width: window.width,
@@ -116,11 +132,16 @@ export default function PhoneWatchHost() {
     );
   }, []);
 
-  const anchorBottom = getMiniPlayerBottom({
+  const bottom = getMiniPlayerBottom({
     tabBarVisible: showsTabBar(focusedRoute.name),
     tabBarHeight,
     safeAreaBottom: insets.bottom,
   });
+  const bounds: MiniPlayerBounds = {
+    screen: size,
+    top: headerTotalHeight,
+    bottom,
+  };
 
   return (
     <View
@@ -128,21 +149,19 @@ export default function PhoneWatchHost() {
       pointerEvents={"box-none"}
       style={StyleSheet.absoluteFill}>
       {session ? (
-        <VideoSessionHostScope>
-          <WatchSheet
-            // A new session starts fresh; replacing the video keeps the sheet.
-            key={session.id}
-            anchorBottom={anchorBottom}
-            height={size.height}
-            minimizable={minimizable}
-            onClose={close}
-            onExpand={expand}
-            onMinimize={minimize}
-            onReplace={replace}
-            session={session}
-            width={size.width}
-          />
-        </VideoSessionHostScope>
+        <WatchSheet
+          // A new session starts fresh; replacing the video keeps the sheet.
+          key={session.id}
+          bounds={bounds}
+          corner={miniCorner}
+          minimizable={minimizable}
+          onClose={close}
+          onCornerChange={setMiniCorner}
+          onExpand={expand}
+          onMinimize={minimize}
+          onReplace={replace}
+          session={session}
+        />
       ) : null}
     </View>
   );
@@ -150,43 +169,45 @@ export default function PhoneWatchHost() {
 
 interface WatchSheetProps {
   session: PhoneVideoSession;
-  width: number;
-  height: number;
-  anchorBottom: number;
+  bounds: MiniPlayerBounds;
+  corner: MiniCorner;
   minimizable: boolean;
   onMinimize: () => void;
   onExpand: () => void;
   onClose: () => void;
   onReplace: (target: PhoneVideoTarget) => void;
+  onCornerChange: (corner: MiniCorner) => void;
 }
 
 function WatchSheet({
   session,
-  width,
-  height,
-  anchorBottom,
+  bounds,
+  corner,
   minimizable,
   onMinimize,
   onExpand,
   onClose,
   onReplace,
+  onCornerChange,
 }: WatchSheetProps) {
   const {reduceMotion} = useAppTheme();
   const presentation = session.presentation;
   const expanded = presentation === "expanded";
+  const {width, height} = bounds.screen;
+  const miniSize = getMiniPlayerSize(width, MINI_ASPECT_RATIO);
+  const cornerPosition = getMiniCornerPosition(corner, bounds, miniSize);
 
   /** 0 expanded, 1 mini. */
   const progress = useSharedValue(expanded ? 0 : 1);
   /** Slides the whole sheet in from below when it opens. */
   const enter = useSharedValue(reduceMotion ? 0 : height);
-  const dragX = useSharedValue(0);
-  const dragY = useSharedValue(0);
+  /** Top-left of the mini player; follows the finger while it is dragged. */
+  const miniX = useSharedValue(cornerPosition.x);
+  const miniY = useSharedValue(cornerPosition.y);
   const fade = useSharedValue(1);
-  const anchor = useSharedValue(anchorBottom);
-  const miniAxis = useRef<MiniDragAxis>(undefined);
-  // Screen position where a mini player drag started; the sheet moves with
-  // the finger, so distances are measured on the screen.
-  const miniOrigin = useRef({x: 0, y: 0});
+  const dragging = useRef(false);
+  // Player and finger positions on the screen where a drag started.
+  const dragOrigin = useRef({x: 0, y: 0, fingerX: 0, fingerY: 0});
   const closing = useRef(false);
 
   const animate = useCallback(
@@ -202,20 +223,24 @@ function WatchSheet({
     animate(enter, 0);
   }, [animate, enter]);
 
+  // A new corner, or a screen with or without the tab bar, moves the resting
+  // place; a finger on the player keeps it where it is until it lets go.
   useEffect(() => {
-    animate(anchor, anchorBottom);
-  }, [anchor, anchorBottom, animate]);
+    if (dragging.current) {
+      return;
+    }
+    animate(miniX, cornerPosition.x);
+    animate(miniY, cornerPosition.y);
+  }, [animate, cornerPosition.x, cornerPosition.y, miniX, miniY]);
 
   useEffect(() => {
     animate(progress, expanded ? 0 : 1);
     if (expanded) {
-      animate(dragX, 0);
-      animate(dragY, 0);
       animate(fade, 1);
     }
-  }, [animate, dragX, dragY, expanded, fade, progress]);
+  }, [animate, expanded, fade, progress]);
 
-  const travel = getSheetTravel(height, anchorBottom);
+  const travel = getSheetTravel(bounds);
 
   const closeAnimated = useCallback(
     (direction: "down" | "left" | "right" = "down") => {
@@ -226,21 +251,21 @@ function WatchSheet({
       if (progress.value < 0.5) {
         // Expanded: the sheet slides back down, as it came in.
         animate(enter, height, CLOSE_MS);
-      } else if (direction === "down") {
-        animate(dragY, MINI_PLAYER_HEIGHT, CLOSE_MS);
-      } else {
-        animate(dragX, direction === "left" ? -width : width, CLOSE_MS);
+      } else if (direction === "left") {
+        animate(miniX, -miniSize.width, CLOSE_MS);
+      } else if (direction === "right") {
+        animate(miniX, width, CLOSE_MS);
       }
       animate(fade, 0, CLOSE_MS);
       setTimeout(onClose, reduceMotion ? 0 : CLOSE_MS);
     },
     [
       animate,
-      dragX,
-      dragY,
       enter,
       fade,
       height,
+      miniSize.width,
+      miniX,
       onClose,
       progress,
       reduceMotion,
@@ -288,68 +313,62 @@ function WatchSheet({
   );
 
   const expandFromMini = useCallback(() => {
-    animate(dragX, 0);
-    animate(dragY, 0);
     animate(fade, 1);
     animate(progress, 0);
     onExpand();
-  }, [animate, dragX, dragY, fade, onExpand, progress]);
+  }, [animate, fade, onExpand, progress]);
+
+  // Screen coordinates: the player moves with the finger, so a translation
+  // measured in its own view would drift.
+  const getDragPosition = (finger: {absoluteX: number; absoluteY: number}) => {
+    const origin = dragOrigin.current;
+    return {
+      x: origin.x + finger.absoluteX - origin.fingerX,
+      y: origin.y + finger.absoluteY - origin.fingerY,
+    };
+  };
 
   const miniGesture = Gesture.Exclusive(
     Gesture.Pan()
       .runOnJS(true)
       .minDistance(8)
-      .onStart(event => {
-        miniAxis.current = undefined;
-        miniOrigin.current = {
-          x: event.absoluteX - event.translationX,
-          y: event.absoluteY - event.translationY,
+      // Where the finger touched down: by the time the pan activates, a fast
+      // finger has already moved on.
+      .onBegin(event => {
+        dragOrigin.current = {
+          x: miniX.value,
+          y: miniY.value,
+          fingerX: event.absoluteX,
+          fingerY: event.absoluteY,
         };
       })
+      .onStart(() => {
+        dragging.current = true;
+      })
       .onUpdate(event => {
-        const dx = event.absoluteX - miniOrigin.current.x;
-        const dy = event.absoluteY - miniOrigin.current.y;
-        miniAxis.current ??= getMiniDragAxis(dx, dy);
-        if (miniAxis.current === "horizontal") {
-          dragX.value = dx;
-          fade.value = 1 - Math.min(1, Math.abs(dx) / width);
-        } else if (miniAxis.current === "vertical") {
-          if (dy < 0) {
-            // Up pulls the player open again, following the finger.
-            dragY.value = 0;
-            progress.value = getDragProgress(dy, travel, "mini");
-          } else {
-            dragY.value = dy;
-            fade.value = 1 - Math.min(1, dy / (MINI_PLAYER_HEIGHT * 2));
-          }
-        }
+        const position = getDragPosition(event);
+        miniX.value = position.x;
+        miniY.value = position.y;
       })
       .onEnd(event => {
-        const dx = event.absoluteX - miniOrigin.current.x;
-        const dy = event.absoluteY - miniOrigin.current.y;
-        const result = resolveMiniDragRelease({
-          axis: miniAxis.current,
-          translationX: dx,
-          translationY: dy,
-          velocityX: event.velocityX,
-          velocityY: event.velocityY,
-        });
-        if (result === "expand") {
-          expandFromMini();
-        } else if (result === "close") {
-          closeAnimated(
-            miniAxis.current === "horizontal"
-              ? dx < 0
-                ? "left"
-                : "right"
-              : "down",
-          );
-        } else {
-          animate(dragX, 0);
-          animate(dragY, 0);
-          animate(fade, 1);
-          animate(progress, 1);
+        // From the event itself: the last update may not have landed yet.
+        const result = resolveMiniDragRelease(
+          getDragPosition(event),
+          {x: event.velocityX, y: event.velocityY},
+          bounds,
+          miniSize,
+        );
+        if (result.type === "close") {
+          closeAnimated(result.direction);
+          return;
         }
+        const target = getMiniCornerPosition(result.corner, bounds, miniSize);
+        animate(miniX, target.x);
+        animate(miniY, target.y);
+        onCornerChange(result.corner);
+      })
+      .onFinalize(() => {
+        dragging.current = false;
       }),
     Gesture.Tap()
       .runOnJS(true)
@@ -362,15 +381,14 @@ function WatchSheet({
 
   const sheetStyle = useAnimatedStyle(() => {
     const p = progress.value;
-    const sheetTravel = Math.max(1, height - anchor.value - MINI_PLAYER_HEIGHT);
     return {
-      top: p * sheetTravel,
-      height: interpolate(p, [0, 1], [height, MINI_PLAYER_HEIGHT]),
+      left: p * miniX.value,
+      top: p * miniY.value,
+      width: interpolate(p, [0, 1], [width, miniSize.width]),
+      height: interpolate(p, [0, 1], [height, miniSize.height]),
+      borderRadius: p * MINI_PLAYER_RADIUS,
       opacity: fade.value,
-      transform: [
-        {translateX: dragX.value},
-        {translateY: enter.value + dragY.value},
-      ],
+      transform: [{translateY: enter.value}],
     };
   });
 
@@ -379,13 +397,14 @@ function WatchSheet({
       pointerEvents={"box-none"}
       style={[styles.sheet, sheetStyle]}>
       {/*
-       * The content keeps the full screen height while the sheet clips it, so
+       * The content keeps the full screen size while the sheet clips it, so
        * the feed is not laid out again on every frame of the transition.
        */}
       <View style={{width, height}}>
         <PhoneWatchView
           minimizable={minimizable}
           miniGesture={miniGesture}
+          miniSize={miniSize}
           onClose={() => closeAnimated()}
           onDragDown={onDragDown}
           onDragDownEnd={onDragDownEnd}
@@ -404,8 +423,6 @@ function WatchSheet({
 const styles = StyleSheet.create({
   sheet: {
     position: "absolute",
-    left: 0,
-    right: 0,
     overflow: "hidden",
   },
 });

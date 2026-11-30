@@ -26,11 +26,12 @@ export function useAppChrome(): AppChrome {
   const {currentItem} = useMusikPlayerContext();
   const {session} = useVideoSession();
   const layout = getLayoutClass(width, Platform.isTV);
-  // Either the music bar or, while a video runs, the video mini player that
-  // takes its place.
-  const miniPlayerVisible =
-    session !== undefined ||
-    showsMusicMiniPlayer(Boolean(currentItem), session !== undefined);
+  // Only the music bar takes room in the layout; the video mini player floats
+  // above the content in a corner, and the music bar steps aside for it.
+  const miniPlayerVisible = showsMusicMiniPlayer(
+    Boolean(currentItem),
+    session !== undefined,
+  );
 
   return useMemo(
     () => ({

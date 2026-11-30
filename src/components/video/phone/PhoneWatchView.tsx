@@ -20,17 +20,16 @@ import Animated, {
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import type {OnProgressData} from "react-native-video";
 
-import {PhoneMiniPlayerBar} from "./PhoneMiniPlayerBar";
+import {PhoneMiniPlayerControls} from "./PhoneMiniPlayerControls";
 import PhoneOverlayPlayer, {
   type PhoneOverlayPlayerRef,
 } from "./PhoneOverlayPlayer";
 import {PhoneVideoSettingsSheet} from "./PhoneVideoSettingsSheet";
 import {VideoPlayerPhone} from "./VideoPlayerPhone";
 import {
-  MINI_PLAYER_HEIGHT,
   MINI_PLAYER_PROGRESS_HEIGHT,
-  getMiniVideoWidth,
   getPlaybackFraction,
+  type Size,
 } from "./miniPlayerModel";
 import {
   isAutoplayEnabled,
@@ -88,13 +87,15 @@ export interface PhoneWatchViewProps {
   onDragDownEnd: (translationY: number, velocityY: number) => void;
   /** Tap and drag of the mini player, composed by the host. */
   miniGesture: ReturnType<typeof Gesture.Exclusive>;
+  /** Size of the floating mini player the video shrinks into. */
+  miniSize: Size;
   onExpand: () => void;
 }
 
 /**
  * Video detail for phone and tablet, rendered by the persistent watch host.
  * Expanded it is the full video screen; minimized only the video remains,
- * beside the title and buttons of the mini player.
+ * floating in a corner with the mini player's buttons on top of it.
  *
  * Phone and tablet share it: the arrangement is decided by
  * `getVideoDetailLayout` from the layout class and the orientation, not by
@@ -111,6 +112,7 @@ export default function PhoneWatchView({
   onDragDown,
   onDragDownEnd,
   miniGesture,
+  miniSize,
   onExpand,
 }: PhoneWatchViewProps) {
   const {theme} = useAppTheme();
@@ -296,7 +298,6 @@ export default function PhoneWatchView({
   const expandedPlayerWidth = split
     ? width * detailLayout.playerColumnRatio
     : width;
-  const miniVideoWidth = getMiniVideoWidth(playerAspectRatio);
 
   // Layout, not a scale transform: Android's video surface does not follow
   // transforms reliably, and the player keeps its node either way.
@@ -304,7 +305,7 @@ export default function PhoneWatchView({
     width: interpolate(
       progress.value,
       [0, 1],
-      [expandedPlayerWidth, miniVideoWidth],
+      [expandedPlayerWidth, miniSize.width],
       Extrapolation.CLAMP,
     ),
   }));
@@ -327,7 +328,6 @@ export default function PhoneWatchView({
   }));
 
   const leave = minimizable ? onMinimize : onClose;
-  const channelName = YTVideoInfo?.channel?.name ?? YTVideoInfo?.author?.name;
   const miniTitle = YTVideoInfo?.title ?? t("common.loading");
 
   const onMiniAccessibilityAction = (event: AccessibilityActionEvent) => {
@@ -345,7 +345,7 @@ export default function PhoneWatchView({
   const miniLayer = minimizable ? (
     <Animated.View
       pointerEvents={expanded ? "none" : "box-none"}
-      style={[styles.miniLayer, miniLayerStyle]}>
+      style={[styles.miniLayer, miniSize, miniLayerStyle]}>
       <GestureDetector gesture={miniGesture}>
         <View
           accessible
@@ -362,27 +362,15 @@ export default function PhoneWatchView({
           testID={"video-mini-player"}
         />
       </GestureDetector>
-      <View
-        pointerEvents={"box-none"}
-        style={[
-          styles.miniBar,
-          {
-            marginStart: miniVideoWidth,
-            backgroundColor: theme.colors.surfaceRaised,
-          },
-        ]}>
-        <PhoneMiniPlayerBar
-          channelName={channelName}
-          closeLabel={t("video.miniPlayer.close")}
-          loading={!videoUrl}
-          onClose={onClose}
-          onTogglePlay={() => playerRef.current?.togglePlay()}
-          pauseLabel={t("video.player.pause")}
-          paused={paused}
-          playLabel={t("video.player.play")}
-          title={YTVideoInfo?.title}
-        />
-      </View>
+      <PhoneMiniPlayerControls
+        closeLabel={t("video.miniPlayer.close")}
+        loading={!videoUrl}
+        onClose={onClose}
+        onTogglePlay={() => playerRef.current?.togglePlay()}
+        pauseLabel={t("video.player.pause")}
+        paused={paused}
+        playLabel={t("video.player.play")}
+      />
       <View
         pointerEvents={"none"}
         style={[styles.miniProgress, {backgroundColor: theme.colors.divider}]}>
@@ -717,12 +705,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
-    right: 0,
-    height: MINI_PLAYER_HEIGHT,
-    flexDirection: "row",
-  },
-  miniBar: {
-    flex: 1,
   },
   miniProgress: {
     position: "absolute",
