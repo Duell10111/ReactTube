@@ -66,8 +66,8 @@ export function PhoneVideoSettingsSheet({
   const autoplay = isAutoplayEnabled(appSettings);
   const resolution = parsePlayerResolution(appSettings);
   const quality = parseVideoQuality(appSettings);
-  const qualityText = (value: typeof quality) => {
-    const label = videoQualityLabel(value);
+  const qualityText = (value: typeof quality, short = false) => {
+    const label = videoQualityLabel(value, {short});
     return t(label.key, label.values);
   };
 
@@ -137,7 +137,7 @@ export function PhoneVideoSettingsSheet({
               icon={"hd"}
               onPress={() => setPage("quality")}
               title={t("settings.videoQuality")}
-              subtitle={qualityText(quality)}
+              subtitle={qualityText(quality, true)}
             />
             <AppListItem
               icon={"speed"}
