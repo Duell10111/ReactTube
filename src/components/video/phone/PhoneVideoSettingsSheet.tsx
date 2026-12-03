@@ -18,8 +18,9 @@ import {
 } from "@/utils/PlayerResolution";
 import {
   parseVideoQuality,
+  selectedVideoQualityOption,
   videoQualityLabel,
-  videoQualityOptions,
+  videoQualityOptionsFor,
 } from "@/utils/VideoQuality";
 
 type Page =
@@ -60,12 +61,18 @@ export function PhoneVideoSettingsSheet({
     selectLanguage,
     selectedSubtitle,
     selectSubtitle,
+    qualityTiers,
   } = useVideoPlayerSettings();
   const subtitleOptions = useSubtitleOptions();
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
   const resolution = parsePlayerResolution(appSettings);
-  const quality = parseVideoQuality(appSettings);
+  const qualityOptions = videoQualityOptionsFor(qualityTiers);
+  // A saved tier the video lacks shows the tier that actually plays.
+  const quality = selectedVideoQualityOption(
+    parseVideoQuality(appSettings),
+    qualityOptions,
+  );
   const qualityText = (value: typeof quality, short = false) => {
     const label = videoQualityLabel(value, {short});
     return t(label.key, label.values);
@@ -184,7 +191,7 @@ export function PhoneVideoSettingsSheet({
             ))
           : null}
         {page === "quality"
-          ? videoQualityOptions.map(option => (
+          ? qualityOptions.map(option => (
               <AppListItem
                 key={option}
                 onPress={() =>

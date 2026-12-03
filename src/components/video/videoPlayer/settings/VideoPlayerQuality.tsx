@@ -3,13 +3,15 @@ import {FlatList} from "react-native";
 
 import {VideoMenuContainer} from "@/components/general/VideoMenuContainer";
 import {VideoMenuTextItem} from "@/components/video/videoPlayer/settings/VideoMenuTextItem";
+import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {useAppData} from "@/context/AppDataContext";
 import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
 import {
   parseVideoQuality,
+  selectedVideoQualityOption,
   videoQualityLabel,
-  videoQualityOptions,
+  videoQualityOptionsFor,
   type VideoQuality,
 } from "@/utils/VideoQuality";
 
@@ -17,7 +19,12 @@ import {
 export function VideoPlayerQuality() {
   const {appSettings, updateSettings} = useAppData();
   const {t} = useTranslation();
-  const selected = parseVideoQuality(appSettings);
+  const {qualityTiers} = useVideoPlayerSettings();
+  const options = videoQualityOptionsFor(qualityTiers);
+  const selected = selectedVideoQualityOption(
+    parseVideoQuality(appSettings),
+    options,
+  );
 
   const renderItem = ({item}: {item: VideoQuality}) => {
     const label = videoQualityLabel(item);
@@ -33,7 +40,7 @@ export function VideoPlayerQuality() {
   return (
     <VideoMenuContainer>
       <FlatList
-        data={videoQualityOptions}
+        data={options}
         keyExtractor={item => String(item)}
         renderItem={renderItem}
         ListHeaderComponent={

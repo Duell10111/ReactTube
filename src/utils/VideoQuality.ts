@@ -78,6 +78,49 @@ export function fitsVideoQuality(
   return !wanted || streamQualityTier(stream.width, stream.height) <= wanted;
 }
 
+/**
+ * The quality tiers a video offers, from its stream formats, highest first.
+ * Formats without a picture (audio-only) or a size are skipped.
+ */
+export function availableQualityTiers(
+  formats: readonly {has_video?: boolean; width?: number; height?: number}[],
+): number[] {
+  const tiers = formats
+    .filter(format => format.has_video !== false)
+    .map(format => streamQualityTier(format.width, format.height))
+    .filter(tier => tier > 0);
+  return [...new Set(tiers)].sort((a, b) => b - a);
+}
+
+/**
+ * The menu options for the video in the player: automatic plus the tiers the
+ * video has, so a 1080p video does not offer 4K. Without known tiers (still
+ * loading, or no sizes in the formats) every option stays.
+ */
+export function videoQualityOptionsFor(
+  available?: readonly number[],
+): readonly VideoQuality[] {
+  const offered = VIDEO_QUALITY_HEIGHTS.filter(tier =>
+    available?.includes(tier),
+  );
+  return offered.length > 0 ? ["auto", ...offered] : videoQualityOptions;
+}
+
+/**
+ * The option to mark as selected in a filtered menu. A saved 4K preference on
+ * a 1080p video plays 1080p (see `pickQualityTier`), so 1080p is marked.
+ */
+export function selectedVideoQualityOption(
+  quality: VideoQuality,
+  options: readonly VideoQuality[],
+): VideoQuality {
+  if (quality === "auto" || options.includes(quality)) return quality;
+  const tiers = options.filter(
+    (option): option is FixedVideoQuality => option !== "auto",
+  );
+  return (pickQualityTier(tiers, quality) as FixedVideoQuality) ?? quality;
+}
+
 interface MasterVariant {
   /** Index of the `#EXT-X-STREAM-INF` line. */
   infoLine: number;

@@ -276,6 +276,7 @@ export default function VideoScreen({route, navigation}: Props) {
           }
           endCardStartSeconds={YTVideoInfo.endscreen?.startDuration}
           subtitles={YTVideoInfo.subtitles}
+          qualityTiers={YTVideoInfo.quality_tiers}
         />
       ) : (
         <VideoComponent
