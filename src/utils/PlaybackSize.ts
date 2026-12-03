@@ -47,6 +47,14 @@ const TIER_TOLERANCE = 0.9;
  * label YouTube shows instead of their raw pixel height.
  */
 export function formatResolutionLabel(size: PlaybackSize) {
+  return `${qualityTierHeight(size)}p`;
+}
+
+/**
+ * The YouTube quality tier of a frame size as a number (1080 for "1080p"),
+ * with the same rules as `formatResolutionLabel`.
+ */
+export function qualityTierHeight(size: PlaybackSize): number {
   const longSide = Math.max(size.width, size.height);
   const shortSide = Math.min(size.width, size.height);
   const tier = QUALITY_TIERS.find(
@@ -54,5 +62,5 @@ export function formatResolutionLabel(size: PlaybackSize) {
       longSide >= width * TIER_TOLERANCE ||
       shortSide >= height * TIER_TOLERANCE,
   );
-  return `${tier?.[0] ?? shortSide}p`;
+  return tier?.[0] ?? shortSide;
 }

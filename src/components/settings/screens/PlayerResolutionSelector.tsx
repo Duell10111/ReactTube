@@ -25,7 +25,7 @@ export default function PlayerResolutionSelectorScreen() {
   return (
     <SettingsSection
       style={[styles.container, {backgroundColor: theme.colors.background}]}
-      sectionTitle={t("settings.videoResolution")}>
+      sectionTitle={t("settings.playbackSource")}>
       {Object.values(playerResolutions).map(v => (
         <SettingsSelectorItem
           key={v.key}

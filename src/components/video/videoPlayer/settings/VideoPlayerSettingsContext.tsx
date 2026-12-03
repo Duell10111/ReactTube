@@ -40,6 +40,9 @@ interface VideoPlayerSettings {
     track: SubtitleTrack | undefined,
     options?: {keepLanguage?: boolean},
   ) => void;
+  /** Quality tiers of the video in the player; the menus offer only these. */
+  qualityTiers?: number[];
+  setQualityTiers: (tiers: number[] | undefined) => void;
 }
 
 const VideoPlayerSettingsCtx = createContext<VideoPlayerSettings>({
@@ -48,6 +51,7 @@ const VideoPlayerSettingsCtx = createContext<VideoPlayerSettings>({
   selectLanguage: () => console.warn("No context provider found"),
   setSubtitles: () => console.warn("No context provider found"),
   selectSubtitle: () => console.warn("No context provider found"),
+  setQualityTiers: () => console.warn("No context provider found"),
 });
 
 export function VideoPlayerSettingsContext({
@@ -63,6 +67,7 @@ export function VideoPlayerSettingsContext({
   >(undefined);
   const [subtitles, setSubtitleList] = useState<SubtitleTrackList>();
   const [selectedSubtitle, setSelectedSubtitle] = useState<SubtitleTrack>();
+  const [qualityTiers, setQualityTiers] = useState<number[]>();
 
   // Read at the moment a video arrives, so a settings change does not
   // re-run the automatic choice in the middle of a video.
@@ -106,6 +111,8 @@ export function VideoPlayerSettingsContext({
         setSubtitles,
         selectedSubtitle,
         selectSubtitle,
+        qualityTiers,
+        setQualityTiers,
       }}>
       {children}
     </VideoPlayerSettingsCtx.Provider>

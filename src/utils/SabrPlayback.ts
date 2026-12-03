@@ -28,6 +28,7 @@
 import MediaServer from "../../modules/media-server";
 
 import Logger from "@/utils/Logger";
+import {fitsVideoQuality} from "@/utils/VideoQuality";
 import {Sabr, YT} from "@/utils/Youtube";
 import {pickSabrAudioFormats} from "@/utils/sabrAudioTracks";
 import {parseSabrSegmentPath} from "@/utils/sabrSegmentPath";
@@ -53,6 +54,11 @@ export interface SabrPlaybackOptions {
    */
   allowAv1?: boolean;
   maxHeight?: number;
+  /**
+   * Pinned quality tier (e.g. 1080). SABR plays a single format, so this caps
+   * that choice; without it the highest available format plays.
+   */
+  fixedQuality?: number;
 }
 
 export interface SabrPlaybackSource {
@@ -91,7 +97,8 @@ function pickFormats(info: YT.VideoInfo, options: SabrPlaybackOptions) {
         !format.has_audio &&
         format.mime_type?.includes("mp4") &&
         families.includes(family(format)) &&
-        (!options.maxHeight || (format.height ?? 0) <= options.maxHeight),
+        (!options.maxHeight || (format.height ?? 0) <= options.maxHeight) &&
+        fitsVideoQuality(format, options.fixedQuality),
     )
     .sort((a: any, b: any) => (b.height ?? 0) - (a.height ?? 0));
 

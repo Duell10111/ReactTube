@@ -87,6 +87,8 @@ interface PhoneOverlayPlayerProps<T> {
   title?: string;
   /** Caption tracks offered in the settings and behind the CC button. */
   subtitles?: SubtitleTrackList;
+  /** Quality tiers of the video, offered in the quality menu. */
+  qualityTiers?: number[];
   /** Splits the seek bar and names the chapter under the finger. */
   chapters?: YTChapter[];
   /** Frames for the preview above the seek bar while scrubbing. */
@@ -153,6 +155,7 @@ const PhoneOverlayPlayer = forwardRef<
       videoID,
       title,
       subtitles,
+      qualityTiers,
       chapters,
       storyboard,
       endscreen,
@@ -217,6 +220,7 @@ const PhoneOverlayPlayer = forwardRef<
       selectedLanguage,
       setLanguages,
       setSubtitles,
+      setQualityTiers,
       selectedSubtitle,
       selectSubtitle,
     } = useVideoPlayerSettings();
@@ -226,6 +230,11 @@ const PhoneOverlayPlayer = forwardRef<
       setSubtitles(subtitles);
       return () => setSubtitles(undefined);
     }, [setSubtitles, subtitles]);
+
+    useEffect(() => {
+      setQualityTiers(qualityTiers);
+      return () => setQualityTiers(undefined);
+    }, [setQualityTiers, qualityTiers]);
 
     useEffect(
       () => () => {
