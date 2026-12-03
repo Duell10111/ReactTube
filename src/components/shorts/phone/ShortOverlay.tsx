@@ -1,7 +1,13 @@
 import {MaterialIcons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import React, {useState} from "react";
-import {Pressable, StyleSheet, Text, View} from "react-native";
+import {
+  LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Svg, {Defs, LinearGradient, Rect, Stop} from "react-native-svg";
 
 import {ShortScrubber} from "@/components/shorts/phone/ShortScrubber";
@@ -60,30 +66,44 @@ export function ShortOverlay({
 }: ShortOverlayProps) {
   const {t} = useTranslation();
   const [scrubbing, setScrubbing] = useState(false);
+  // react-native-svg does not re-resolve percentage sizes when its parent
+  // resizes, so after a rotation a "100%" fade kept its old size and darkened
+  // only part of the picture. The fade is drawn at its measured size instead.
+  const [fadeSize, setFadeSize] = useState({width: 0, height: 0});
+  const onFadeLayout = ({nativeEvent}: LayoutChangeEvent) => {
+    const {width, height} = nativeEvent.layout;
+    setFadeSize(previous =>
+      previous.width === width && previous.height === height
+        ? previous
+        : {width, height},
+    );
+  };
 
   return (
     <View
       pointerEvents={interactive ? "box-none" : "none"}
       style={StyleSheet.absoluteFill}>
-      <View pointerEvents={"none"} style={styles.fade}>
-        <Svg height={"100%"} width={"100%"}>
-          <Defs>
-            <LinearGradient
-              id={"shortOverlayFade"}
-              x1={"0"}
-              x2={"0"}
-              y1={"0"}
-              y2={"1"}>
-              <Stop offset={"0"} stopColor={"#000"} stopOpacity={"0"} />
-              <Stop offset={"1"} stopColor={"#000"} stopOpacity={"0.7"} />
-            </LinearGradient>
-          </Defs>
-          <Rect
-            fill={"url(#shortOverlayFade)"}
-            height={"100%"}
-            width={"100%"}
-          />
-        </Svg>
+      <View onLayout={onFadeLayout} pointerEvents={"none"} style={styles.fade}>
+        {fadeSize.width > 0 && fadeSize.height > 0 ? (
+          <Svg height={fadeSize.height} width={fadeSize.width}>
+            <Defs>
+              <LinearGradient
+                id={"shortOverlayFade"}
+                x1={"0"}
+                x2={"0"}
+                y1={"0"}
+                y2={"1"}>
+                <Stop offset={"0"} stopColor={"#000"} stopOpacity={"0"} />
+                <Stop offset={"1"} stopColor={"#000"} stopOpacity={"0.7"} />
+              </LinearGradient>
+            </Defs>
+            <Rect
+              fill={"url(#shortOverlayFade)"}
+              height={fadeSize.height}
+              width={fadeSize.width}
+            />
+          </Svg>
+        ) : null}
       </View>
       <View
         pointerEvents={scrubbing ? "none" : "box-none"}

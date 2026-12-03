@@ -17,6 +17,7 @@ import VideoComponent from "@/components/VideoComponent";
 import {ShortOverlay} from "@/components/shorts/phone/ShortOverlay";
 import {
   getShortLikeCount,
+  getShortOverlayFrame,
   getShortShareUrl,
   shouldShortFillScreen,
 } from "@/components/shorts/phone/shortActionsModel";
@@ -161,6 +162,17 @@ function PreparedShort({
     width,
     height,
   });
+  const frame = getShortOverlayFrame(
+    YTVideoInfo?.frameSize,
+    {width, height},
+    fill,
+  );
+  // The safe area only matters where the overlay reaches into it.
+  const overlayInsets = {
+    bottom,
+    left: Math.max(0, left - frame.left),
+    right: Math.max(0, right - (width - frame.left - frame.width)),
+  };
 
   return (
     <>
@@ -239,76 +251,82 @@ function PreparedShort({
         </>
       ) : null}
       {YTVideoInfo && !unavailable ? (
-        <ShortOverlay
-          actions={[
-            {
-              id: "like",
-              icon: liked ? "favorite" : "favorite-border",
-              caption: likeCaption ?? t("video.action.like"),
-              accessibilityLabel: withCount(
-                t("video.action.like"),
-                likeCaption,
-              ),
-              active: liked,
-              onPress: () =>
-                (liked ? removeRating() : like()).catch(LOGGER.warn),
-            },
-            {
-              id: "comments",
-              icon: "chat-bubble-outline",
-              caption: commentCount ?? t("video.action.comments"),
-              accessibilityLabel: withCount(
-                t("video.action.comments"),
-                commentCount,
-              ),
-              onPress: () => onOpenComments(YTVideoInfo.id, commentCount),
-            },
-            {
-              id: "save",
-              icon: "bookmark-border",
-              caption: t("video.action.save"),
-              accessibilityLabel: t("video.action.save"),
-              onPress: () => save([YTVideoInfo.id]),
-            },
-            {
-              id: "share",
-              icon: "reply",
-              caption: t("shorts.action.share"),
-              accessibilityLabel: t("shorts.action.share"),
-              onPress: () => {
-                const url = getShortShareUrl(YTVideoInfo.id);
-                Share.share(
-                  Platform.OS === "ios" ? {url} : {message: url},
-                ).catch(LOGGER.warn);
+        <View
+          pointerEvents={"box-none"}
+          style={[styles.overlayFrame, {left: frame.left, width: frame.width}]}>
+          <ShortOverlay
+            actions={[
+              {
+                id: "like",
+                icon: liked ? "favorite" : "favorite-border",
+                caption: likeCaption ?? t("video.action.like"),
+                accessibilityLabel: withCount(
+                  t("video.action.like"),
+                  likeCaption,
+                ),
+                active: liked,
+                onPress: () =>
+                  (liked ? removeRating() : like()).catch(LOGGER.warn),
               },
-            },
-          ]}
-          avatarUrl={YTVideoInfo.author?.thumbnail?.url}
-          channelName={YTVideoInfo.channel?.name ?? YTVideoInfo.author?.name}
-          insets={{bottom, left, right}}
-          interactive={active}
-          onOpenChannel={
-            YTVideoInfo.channel_id
-              ? () =>
-                  navigation.navigate("ChannelScreen", {
-                    channelId: YTVideoInfo.channel_id!,
-                  })
-              : undefined
-          }
-          onToggleSubscription={
-            signedIn && YTVideoInfo.channel_id ? toggleSubscription : undefined
-          }
-          currentSeconds={position.current}
-          durationSeconds={
-            position.duration > 0
-              ? position.duration
-              : YTVideoInfo.durationSeconds
-          }
-          onScrubbingChange={onScrubbingChange}
-          onSeek={seek}
-          subscribed={signedIn ? subscribed : undefined}
-          title={YTVideoInfo.title}
-        />
+              {
+                id: "comments",
+                icon: "chat-bubble-outline",
+                caption: commentCount ?? t("video.action.comments"),
+                accessibilityLabel: withCount(
+                  t("video.action.comments"),
+                  commentCount,
+                ),
+                onPress: () => onOpenComments(YTVideoInfo.id, commentCount),
+              },
+              {
+                id: "save",
+                icon: "bookmark-border",
+                caption: t("video.action.save"),
+                accessibilityLabel: t("video.action.save"),
+                onPress: () => save([YTVideoInfo.id]),
+              },
+              {
+                id: "share",
+                icon: "reply",
+                caption: t("shorts.action.share"),
+                accessibilityLabel: t("shorts.action.share"),
+                onPress: () => {
+                  const url = getShortShareUrl(YTVideoInfo.id);
+                  Share.share(
+                    Platform.OS === "ios" ? {url} : {message: url},
+                  ).catch(LOGGER.warn);
+                },
+              },
+            ]}
+            avatarUrl={YTVideoInfo.author?.thumbnail?.url}
+            channelName={YTVideoInfo.channel?.name ?? YTVideoInfo.author?.name}
+            insets={overlayInsets}
+            interactive={active}
+            onOpenChannel={
+              YTVideoInfo.channel_id
+                ? () =>
+                    navigation.navigate("ChannelScreen", {
+                      channelId: YTVideoInfo.channel_id!,
+                    })
+                : undefined
+            }
+            onToggleSubscription={
+              signedIn && YTVideoInfo.channel_id
+                ? toggleSubscription
+                : undefined
+            }
+            currentSeconds={position.current}
+            durationSeconds={
+              position.duration > 0
+                ? position.duration
+                : YTVideoInfo.durationSeconds
+            }
+            onScrubbingChange={onScrubbingChange}
+            onSeek={seek}
+            subscribed={signedIn ? subscribed : undefined}
+            title={YTVideoInfo.title}
+          />
+        </View>
       ) : null}
     </>
   );
@@ -331,6 +349,11 @@ const styles = StyleSheet.create({
   page: {
     backgroundColor: "black",
     overflow: "hidden",
+  },
+  overlayFrame: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
   },
   centered: {
     ...StyleSheet.absoluteFill,
