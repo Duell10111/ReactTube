@@ -13,6 +13,7 @@ import {PlaylistManagerContextMenu} from "@/components/playlists/tv/PlaylistMana
 import {HistoryScreen} from "@/components/screens/phone/HistoryScreen";
 import {VideoSidePanelScreen} from "@/components/video/tv/VideoSidePanelScreen";
 import {VideoPlayerLanguage} from "@/components/video/videoPlayer/settings/VideoPlayerLanguage";
+import {VideoPlayerQuality} from "@/components/video/videoPlayer/settings/VideoPlayerQuality";
 import {VideoPlayerResolution} from "@/components/video/videoPlayer/settings/VideoPlayerResolution";
 import {VideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettings";
 import {VideoPlayerSpeed} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
@@ -69,6 +70,7 @@ export type RootStackParamList = {
   VideoPlayerPlaySpeed: undefined;
   VideoPlayerLanguage: undefined;
   VideoPlayerResolution: undefined;
+  VideoPlayerQuality: undefined;
   VideoPlayerSubtitles: undefined;
   // Downloads
   ActiveDownloadScreen: undefined;
@@ -182,6 +184,11 @@ export default function RootStackNavigator() {
               <Stack.Screen
                 name={"VideoPlayerResolution"}
                 component={VideoPlayerResolution}
+                options={{presentation: "transparentModal"}}
+              />
+              <Stack.Screen
+                name={"VideoPlayerQuality"}
+                component={VideoPlayerQuality}
                 options={{presentation: "transparentModal"}}
               />
               <Stack.Screen

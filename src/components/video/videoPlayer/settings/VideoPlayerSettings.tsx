@@ -17,12 +17,17 @@ export function VideoPlayerSettings() {
     ...(!appSettings.vlcEnabled
       ? [
           {
-            title: t("settings.videoResolution"),
+            title: t("settings.playbackSource"),
             screen: "VideoPlayerResolution" as const,
             iconName: "high-quality" as const,
           },
         ]
       : []),
+    {
+      title: t("settings.videoQuality"),
+      screen: "VideoPlayerQuality" as const,
+      iconName: "hd" as const,
+    },
     {
       title: t("video.player.speed"),
       screen: "VideoPlayerPlaySpeed" as const,

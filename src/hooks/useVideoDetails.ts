@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {Platform} from "react-native";
 // @ts-ignore
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
@@ -64,6 +65,7 @@ import {
 } from "@/utils/ProgressiveSource";
 import {startSabrPlayback, type SabrPlaybackSource} from "@/utils/SabrPlayback";
 import {getSubtitleChoices, getSubtitleTrackList} from "@/utils/Subtitles";
+import {fixedVideoHeight, pinRemoteHlsMaster} from "@/utils/VideoQuality";
 import {pickVlcFormats} from "@/utils/VlcPlayback";
 import {Innertube, Misc, YT, YTTV, YTNodes} from "@/utils/Youtube";
 import {
@@ -79,6 +81,35 @@ import {
 const LOGGER = Logger.extend("VIDEO");
 
 /**
+ * Pins YouTube's own HLS manifest to a fixed quality.
+ *
+ * Only on iOS/tvOS: there the reduced master reaches AVPlayer as a `data:`
+ * URI, the path the generated manifest already uses. Android keeps the
+ * adaptive URL, since ExoPlayer has not been verified with such a source.
+ *
+ * @returns The pinned source, or `undefined` to keep the original URL.
+ */
+async function pinYoutubeHls(
+  url: string | undefined,
+  fixedQuality: number | undefined,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (!url || !fixedQuality || Platform.OS !== "ios") return undefined;
+  try {
+    const pinned = await pinRemoteHlsMaster(url, fixedQuality, signal);
+    if (pinned) {
+      LOGGER.info(`YouTube HLS pinned to ${pinned.tier}p`);
+    }
+    return pinned?.uri;
+  } catch (error: any) {
+    LOGGER.warn(
+      `YouTube HLS could not be pinned (${String(error?.message ?? error)}) — it stays adaptive.`,
+    );
+    return undefined;
+  }
+}
+
+/**
  * Starts SABR playback when the setting and the source allow it (plan phase
  * 6.5).
  *
@@ -89,7 +120,12 @@ const LOGGER = Logger.extend("VIDEO");
 async function startSabrIfPossible(
   streaming: StreamingSource,
   mode: PlaybackMode,
-  options: {youtube: Innertube; allowAv1?: boolean; signal?: AbortSignal},
+  options: {
+    youtube: Innertube;
+    allowAv1?: boolean;
+    fixedQuality?: number;
+    signal?: AbortSignal;
+  },
 ) {
   if (mode !== "sabr" || !streaming.canUseSabr) {
     return undefined;
@@ -105,6 +141,7 @@ async function startSabrIfPossible(
     client: streaming.client,
     clientVersion: options.youtube.session.context.client.clientVersion,
     allowAv1: options.allowAv1,
+    fixedQuality: options.fixedQuality,
     signal: options.signal,
     poToken: needsPoToken ? await getContentPoToken(videoId) : undefined,
     refreshPoToken: needsPoToken
@@ -161,6 +198,7 @@ async function generateIfPossible(
 async function resolveVlcSource(
   streaming: StreamingSource,
   youtube: Innertube,
+  fixedQuality?: number,
 ): Promise<{videoUrl: string; audioUrl?: string} | undefined> {
   if (!streaming.canGenerateHls) {
     return undefined;
@@ -168,6 +206,7 @@ async function resolveVlcSource(
 
   const selection = pickVlcFormats(
     streaming.info.streaming_data?.adaptive_formats ?? [],
+    {fixedQuality},
   );
   if (!selection) {
     return undefined;
@@ -288,6 +327,8 @@ export default function useVideoDetails(
   const automatic = selectedResolution === "auto" && !appSettings.vlcEnabled;
   const allowAv1 =
     selectedResolution === "hlsLocalAv1" || selectedResolution === "sabr";
+  /** Pinned quality tier; `undefined` lets the player adapt. */
+  const fixedQuality = fixedVideoHeight(appSettings);
   const [autoState, setAutoState] = useState<AutomaticVideoState>();
   const autoRunRef = useRef(0);
   const vlcEnabled = !!appSettings.vlcEnabled;
@@ -464,6 +505,7 @@ export default function useVideoDetails(
                 streaming.info.basic_info.id ?? "video",
                 {
                   allowAv1: av1Allowed,
+                  fixedQuality,
                   signal,
                   subtitles: nativeSubtitleOptions(streaming),
                 },
@@ -476,8 +518,15 @@ export default function useVideoDetails(
               startSabrIfPossible(streaming, "sabr", {
                 youtube,
                 allowAv1: false,
+                fixedQuality,
                 signal,
               }),
+            youtubeHls: (streaming, signal) =>
+              pinYoutubeHls(
+                streaming.info.streaming_data?.hls_manifest_url,
+                fixedQuality,
+                signal,
+              ),
             progressive: streaming =>
               decipherProgressiveUrl(
                 chooseProgressiveFormat(streaming.info),
@@ -546,20 +595,27 @@ export default function useVideoDetails(
         LOGGER.info(describeStreamingData(streaming.info, streaming.client));
         const parsed = videoDetailsFromSource(streaming, tvInfo);
         if (vlcEnabled) {
-          parsed.vlc_source = await resolveVlcSource(streaming, youtube);
-        } else {
-          parsed.generated_hls_url = await generateIfPossible(
+          parsed.vlc_source = await resolveVlcSource(
             streaming,
-            playbackMode,
-            {
-              allowAv1,
-              subtitles: nativeSubtitleOptions(streaming),
-            },
+            youtube,
+            fixedQuality,
           );
+        } else {
+          const [generated, pinnedHls] = await Promise.all([
+            generateIfPossible(streaming, playbackMode, {
+              allowAv1,
+              fixedQuality,
+              subtitles: nativeSubtitleOptions(streaming),
+            }),
+            pinYoutubeHls(parsed.hls_manifest_url, fixedQuality),
+          ]);
+          parsed.generated_hls_url = generated;
+          if (pinnedHls) parsed.hls_manifest_url = pinnedHls;
           if (!active) return;
           const sabr = await startSabrIfPossible(streaming, playbackMode, {
             youtube,
             allowAv1,
+            fixedQuality,
           });
           if (!active) {
             await sabr?.stop();
@@ -587,6 +643,7 @@ export default function useVideoDetails(
     automatic,
     vlcEnabled,
     allowAv1,
+    fixedQuality,
     videoId,
     youtube,
     tvYoutube,
