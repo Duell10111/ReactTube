@@ -16,8 +16,19 @@ import {
   parsePlayerResolution,
   playerResolutions,
 } from "@/utils/PlayerResolution";
+import {
+  parseVideoQuality,
+  videoQualityLabel,
+  videoQualityOptions,
+} from "@/utils/VideoQuality";
 
-type Page = "menu" | "resolution" | "speed" | "language" | "subtitles";
+type Page =
+  | "menu"
+  | "resolution"
+  | "quality"
+  | "speed"
+  | "language"
+  | "subtitles";
 
 interface PhoneVideoSettingsSheetProps {
   open: boolean;
@@ -54,6 +65,11 @@ export function PhoneVideoSettingsSheet({
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
   const resolution = parsePlayerResolution(appSettings);
+  const quality = parseVideoQuality(appSettings);
+  const qualityText = (value: typeof quality) => {
+    const label = videoQualityLabel(value);
+    return t(label.key, label.values);
+  };
 
   // Every opening starts at the menu, not at the page left last time.
   useEffect(() => {
@@ -78,7 +94,8 @@ export function PhoneVideoSettingsSheet({
 
   const titles: Record<Page, string> = {
     menu: t("video.player.settings"),
-    resolution: t("settings.videoResolution"),
+    resolution: t("settings.playbackSource"),
+    quality: t("settings.videoQuality"),
     speed: t("video.player.speed"),
     language: t("video.player.language"),
     subtitles: t("video.player.subtitles"),
@@ -112,10 +129,16 @@ export function PhoneVideoSettingsSheet({
               <AppListItem
                 icon={"high-quality"}
                 onPress={() => setPage("resolution")}
-                title={t("settings.videoResolution")}
+                title={t("settings.playbackSource")}
                 subtitle={t(resolution.labelKey)}
               />
             ) : null}
+            <AppListItem
+              icon={"hd"}
+              onPress={() => setPage("quality")}
+              title={t("settings.videoQuality")}
+              subtitle={qualityText(quality)}
+            />
             <AppListItem
               icon={"speed"}
               onPress={() => setPage("speed")}
@@ -157,6 +180,18 @@ export function PhoneVideoSettingsSheet({
                 onPress={() => choose(() => updateSettings(option.settings))}
                 selected={resolution.key === option.key}
                 title={t(option.labelKey)}
+              />
+            ))
+          : null}
+        {page === "quality"
+          ? videoQualityOptions.map(option => (
+              <AppListItem
+                key={option}
+                onPress={() =>
+                  choose(() => updateSettings({videoQuality: option}))
+                }
+                selected={quality === option}
+                title={qualityText(option)}
               />
             ))
           : null}

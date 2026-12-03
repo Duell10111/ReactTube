@@ -48,6 +48,7 @@ import {
   HlsSubtitleRendition,
   SubtitleTrack,
 } from "@/utils/Subtitles";
+import {hlsMasterDataUri, pinHlsMasterToQuality} from "@/utils/VideoQuality";
 import {YT} from "@/utils/Youtube";
 
 const LOGGER = Logger.extend("PLAYBACK");
@@ -80,6 +81,11 @@ export interface GeneratedHlsOptions {
   allowAv1?: boolean;
   /** Highest offered video height in pixels. */
   maxHeight?: number;
+  /**
+   * Pinned quality tier (e.g. 1080). The master then only lists that tier, or
+   * the next lower one the video has, so the player cannot switch down.
+   */
+  fixedQuality?: number;
   /**
    * Subtitle tracks to offer as HLS renditions, so the native player lists
    * them in its own subtitle menu. `label` names them in that menu.
@@ -215,15 +221,18 @@ export async function buildGeneratedHls(
       });
     }
 
-    const master = addSubtitlesToMasterPlaylist(
+    const fullMaster = addSubtitlesToMasterPlaylist(
       withAbsoluteReferences(manifest.master, uriByName),
       renditions,
     );
+    const master = options?.fixedQuality
+      ? pinHlsMasterToQuality(fullMaster, options.fixedQuality).master
+      : fullMaster;
 
     // Percent-encoded on purpose instead of base64: `encodeURIComponent` is
     // UTF-8 safe (track names can contain umlauts) and needs no extra
     // dependency. Checked with AVFoundation; it is accepted.
-    const source = `data:application/vnd.apple.mpegurl,${encodeURIComponent(master)}`;
+    const source = hlsMasterDataUri(master);
     if (options?.signal) generatedDirectories.set(source, directory);
 
     pruneOldManifests(name);

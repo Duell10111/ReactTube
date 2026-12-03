@@ -3,6 +3,7 @@ import {createMMKV} from "react-native-mmkv";
 
 import type {UILanguage} from "@/localization/types";
 import type {PlayerResolutionType} from "@/utils/PlayerResolution";
+import type {VideoQuality} from "@/utils/VideoQuality";
 import type {LoudnessNormalizationMode} from "@/utils/music/LoudnessNormalization";
 
 const storage = createMMKV({id: "settings"});
@@ -13,6 +14,12 @@ export interface AppSettings {
   vlcEnabled?: boolean;
   ownOverlayEnabled?: boolean;
   playerResolutionType?: PlayerResolutionType;
+  /**
+   * Pinned video quality tier (e.g. 1080), or "auto" / unset for adaptive
+   * quality. Independent of `playerResolutionType`, which picks the playback
+   * source. See `src/utils/VideoQuality.ts`.
+   */
+  videoQuality?: VideoQuality;
   hlsEnabled?: boolean;
   localHlsEnabled?: boolean;
   /**
