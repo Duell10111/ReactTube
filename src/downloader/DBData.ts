@@ -20,7 +20,6 @@ import {
   Thumbnail,
   VideoData,
   YTMusicPlaylist,
-  YTPlaylist,
   YTPlaylistPanel,
   YTPlaylistPanelItem,
   YTTrackInfo,

@@ -20,7 +20,6 @@ const LOGGER = Logger.extend("MUSIC_SEARCH");
 export default function useMusicSearch() {
   const youtube = useYoutubeContext();
   const searchObject = useRef<YTMusic.Search>(undefined);
-  const searchContinuation = useRef<SearchContinuation>(undefined);
   const [searchResult, setSearchResult] = useState<Helpers.YTNode[]>([]);
   const [cloudChip, setCloudChip] = useState<YTChipCloud | undefined>();
   // Tells "nothing searched yet" apart from "searched, nothing found".
@@ -44,13 +43,6 @@ export default function useMusicSearch() {
         clearDetailsData();
       })
       .catch(LOGGER.warn);
-  };
-
-  const fetchMore = () => {
-    if (searchObject.current?.has_continuation) {
-    } else {
-      LOGGER.debug("No Search Continuation available!");
-    }
   };
 
   // SearchFilters

@@ -5,9 +5,6 @@ import {
   transportFunctionType,
 } from "react-native-logs";
 
-const allExtensions = ["APP-INIT", "COMMON"];
-const nonDebug = [""];
-
 const consoleWarnTransport: transportFunctionType = props => {
   if (props.level.severity === 2) {
     console.warn(props.msg);

@@ -315,17 +315,3 @@ function extractButton(node: Helpers.YTNode) {
     LOGGER.warn("Unknown Button type: ", node.type);
   }
 }
-
-function listPrint(v: any): any {
-  if (Array.isArray(v)) {
-    return v.map((v2: any) => listPrint(v2));
-  }
-  return v?.originalNode?.type;
-}
-
-function listPrintTypes(v: Helpers.YTNode | Helpers.YTNode[]): any {
-  if (Array.isArray(v)) {
-    return v.map((v2: any) => listPrintTypes(v2));
-  }
-  return v.type;
-}

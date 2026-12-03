@@ -13,7 +13,6 @@ import {SafeAreaView} from "react-native-safe-area-context";
 
 import BottomContainer from "./BottomContainer";
 import MetadataContainer from "./MetadataContainer";
-import {NullControl} from "./NullControl";
 import Seekbar from "./Seekbar";
 import {Timer} from "./Timer";
 import {VideoMetadata} from "./VideoPlayer";
@@ -109,9 +108,7 @@ export default function BottomControls({
     return () => clearTimeout(timeout);
   }, [showControls, showBottomContainer, canRestoreFocus]);
 
-  const timerControl = false ? (
-    <NullControl />
-  ) : (
+  const timerControl = (
     <Timer
       resetControlTimeout={resetControlTimeout}
       toggleTimer={toggleTimer}
@@ -126,9 +123,7 @@ export default function BottomControls({
     </Timer>
   );
 
-  const seekbarControl = false ? (
-    <NullControl />
-  ) : (
+  const seekbarControl = (
     <Seekbar
       seekerFillWidth={seekerFillWidth}
       seekerPosition={seekerPosition}

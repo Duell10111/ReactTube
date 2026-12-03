@@ -8,16 +8,16 @@ interface ShelfVideo {
   selectedVideo?: ElementData;
 }
 
-interface ShelfVideoContext extends ShelfVideo {
+interface ShelfVideoContextValue extends ShelfVideo {
   setSelectedVideo: (video?: ElementData) => void;
   onElementFocused?: () => void;
 }
 
-const defaultValue: ShelfVideoContext = {
+const defaultValue: ShelfVideoContextValue = {
   setSelectedVideo: () => {},
 };
 
-const ShelfVideoContext = createContext<ShelfVideoContext>(defaultValue);
+const ShelfVideoContext = createContext<ShelfVideoContextValue>(defaultValue);
 
 interface Props {
   children: React.ReactNode;
@@ -29,10 +29,10 @@ export default function ShelfVideoSelectorProvider({
   onElementFocused,
 }: Props) {
   // TODO: Remove State as not used anymore
-  const [shelfData, setShelfData] = useState<ShelfVideo>({});
+  const [shelfData] = useState<ShelfVideo>({});
   const navigation = useNavigation<RootNavProp>();
 
-  const value: ShelfVideoContext = {
+  const value: ShelfVideoContextValue = {
     ...shelfData,
     setSelectedVideo: video => {
       // setShelfData({

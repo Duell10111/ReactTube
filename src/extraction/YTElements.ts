@@ -12,7 +12,6 @@ import {
   YTChapter,
   YTChipCloud,
   YTChipCloudChip,
-  YTComments,
   YTEndscreen,
   YTEndscreenElement,
   YTFormat,
@@ -923,16 +922,6 @@ function parseYTLibrarySectionType(section: YT_LIBRARY_SECTION) {
     case "FEplaylist_aggregation":
       return "playlists";
   }
-}
-
-// YT.Comments
-
-function parseYTComments(comments: YT.Comments) {
-  return {
-    originalData: comments,
-    title: comments?.header?.title?.text,
-    comments_count: comments?.header?.comments_count?.text,
-  } as YTComments;
 }
 
 // YTTV.MyYoutubeFeed

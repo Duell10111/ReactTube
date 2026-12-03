@@ -1,4 +1,3 @@
-import * as ScreenOrientation from "expo-screen-orientation";
 import {useLayoutEffect} from "react";
 import {useWindowDimensions} from "react-native";
 
@@ -30,19 +29,4 @@ export default function useOrientationChange(
   useLayoutEffect(() => {
     return height > width ? listener("PORTRAIT") : listener("LANDSCAPE");
   }, [width, height]);
-}
-
-function getOrientation(
-  orientation: ScreenOrientation.Orientation,
-): Orientation {
-  switch (orientation) {
-    case ScreenOrientation.Orientation.PORTRAIT_UP:
-    case ScreenOrientation.Orientation.PORTRAIT_DOWN:
-      return "PORTRAIT";
-    case ScreenOrientation.Orientation.LANDSCAPE_RIGHT:
-    case ScreenOrientation.Orientation.LANDSCAPE_LEFT:
-      return "LANDSCAPE";
-    default:
-      return "UNKNOWN";
-  }
 }

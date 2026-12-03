@@ -11,9 +11,6 @@ import {
 import {ElementCard} from "@/components/elements/phone/ElementCard";
 import {ElementCard as ElementCardTV} from "@/components/elements/tv/ElementCard";
 import {ElementData} from "@/extraction/Types";
-import Logger from "@/utils/Logger";
-
-const LOGGER = Logger.extend("SEGMENT");
 
 interface HorizontalElementsListProps {
   videoSegmentStyle?: StyleProp<ViewStyle>;

@@ -40,12 +40,6 @@ function setSettings<T>(settingsKey: string, settings: Partial<T>) {
   });
 }
 
-function resetSettings(settingsKey: string) {
-  Settings.set({
-    [settingsKey]: null,
-  });
-}
-
 export function useSettings<T>(settingsKey: string, defaultValue: T) {
   const [settings, setSettingState] = useState<T>(
     getSettings<T>(settingsKey) ?? defaultValue,

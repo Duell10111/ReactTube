@@ -7,9 +7,6 @@ import {VideoCard} from "@/components/elements/tv/VideoCard";
 import {ElementData} from "@/extraction/Types";
 import useElementPressableHelper from "@/hooks/utils/useElementPressableHelper";
 import {NativeStackProp, RootRouteProp} from "@/navigation/types";
-import Logger from "@/utils/Logger";
-
-const LOGGER = Logger.extend("ELEMENT_CARD");
 
 interface ElementCardProps {
   element: ElementData;

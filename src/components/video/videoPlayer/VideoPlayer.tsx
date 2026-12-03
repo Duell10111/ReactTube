@@ -154,7 +154,6 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
 
     // const [_resizeMode, setResizeMode] = useState<ResizeMode>(resizeMode);
     const [_paused, setPaused] = useState<boolean>(false);
-    const [_muted, setMuted] = useState<boolean>(false);
 
     const [seekerPosition, setSeekerPositionState] = useState(0);
     const [seekerFillWidth, setSeekerFillWidth] = useState<number>(0);

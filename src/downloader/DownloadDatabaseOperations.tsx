@@ -49,9 +49,7 @@ export function useVideo(id: string) {
 }
 
 export function useVideos() {
-  const {data, error, updatedAt} = useLiveQuery(
-    db.select().from(schema.videos),
-  );
+  const {data} = useLiveQuery(db.select().from(schema.videos));
   //
   // useEffect(() => {
   //   db.select()
@@ -341,24 +339,26 @@ export async function insertPlaylist(
     })
     .execute();
 
-  const videos = videoIds.map((videoId, index) => {
-    return db
-      .insert(schema.playlistVideos)
-      .values({
-        videoId,
-        playlistId: id,
-        playlistOrder: index,
-      })
-      .onConflictDoUpdate({
-        target: schema.playlistVideos.videoId,
-        set: {
+  await Promise.all(
+    videoIds.map((videoId, index) => {
+      return db
+        .insert(schema.playlistVideos)
+        .values({
           videoId,
           playlistId: id,
           playlistOrder: index,
-        },
-      })
-      .execute();
-  });
+        })
+        .onConflictDoUpdate({
+          target: schema.playlistVideos.videoId,
+          set: {
+            videoId,
+            playlistId: id,
+            playlistOrder: index,
+          },
+        })
+        .execute();
+    }),
+  );
 
   console.log("Inserted playlist");
 }

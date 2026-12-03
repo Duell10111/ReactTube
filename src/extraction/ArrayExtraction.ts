@@ -1,7 +1,7 @@
 import _ from "lodash";
 
 import {getVideoData} from "./ElementData";
-import {HorizontalData, parseHorizontalNode} from "./ShelfExtraction";
+import {parseHorizontalNode} from "./ShelfExtraction";
 import {Helpers} from "../utils/Youtube";
 
 export function parseArrayHorizontalAndElement(array: Helpers.YTNode[]) {

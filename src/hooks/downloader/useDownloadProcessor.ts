@@ -450,35 +450,6 @@ async function downloadVideo(
   } satisfies DownloadObject;
 }
 
-async function downloadVideoCover(
-  id: string,
-  coverUrl: string,
-  coverUrlCallback?: FileSystem.FileSystemNetworkTaskProgressCallback<FileSystem.DownloadProgressData>,
-) {
-  await ensureDirExists();
-  await ensureDirExists(new Directory(videoDir, id));
-
-  console.log("Download cover as well!");
-  const coverFileURL = `${id}/cover.jpg`;
-  const coverFileFullURL = new File(videoDir, coverFileURL).uri;
-  const coverDownload = FileSystem.createDownloadResumable(
-    coverUrl,
-    coverFileFullURL,
-    undefined,
-    coverUrlCallback,
-  );
-
-  return {
-    id,
-    download: [coverDownload],
-    fileURL: [coverFileURL],
-    process: 0,
-    progressDownloads: [0],
-    type: "cover_only",
-    contentType: "video",
-  } as DownloadObject;
-}
-
 async function downloadPlaylistCover(
   id: string,
   coverUrl: string,

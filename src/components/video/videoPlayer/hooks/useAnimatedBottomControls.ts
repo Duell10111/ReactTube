@@ -1,14 +1,10 @@
-import {useWindowDimensions} from "react-native";
 import {
-  useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 
 export default function useAnimatedBottomControls() {
-  const {height} = useWindowDimensions();
-
   const showBottomContainer = useSharedValue(false);
 
   const topContainerStyle = useAnimatedStyle(() => {

@@ -1,4 +1,3 @@
-import {Icon} from "@rneui/base";
 import {Image} from "expo-image";
 import _ from "lodash";
 import React, {useMemo} from "react";

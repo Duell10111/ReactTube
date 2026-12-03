@@ -11,7 +11,7 @@ import {
 } from "react-native";
 
 import {useAppStyle} from "@/context/AppStyleContext";
-import {Author, Thumbnail, VideoData} from "@/extraction/Types";
+import {VideoData} from "@/extraction/Types";
 
 interface Props {
   textStyle?: StyleProp<TextStyle>;
