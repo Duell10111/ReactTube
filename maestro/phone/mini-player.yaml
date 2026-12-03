@@ -1,0 +1,90 @@
+appId: com.duell10111.reacttube
+name: Minimizes a video into the corner mini player and back
+# Needs a resolved stream for the play/pause control, so it runs with the
+# opt-in playback flows.
+tags:
+  - playback
+---
+- runFlow: subflows/launch.yaml
+- runFlow: subflows/enable-mini-player.yaml
+- runFlow:
+    file: subflows/search.yaml
+    env:
+      QUERY: "big buck bunny blender"
+- tapOn:
+    id: "media-card"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "action-bar"
+    timeout: 45000
+
+# Minimize: the video floats in a corner and the search results stay usable.
+- runFlow: subflows/minimize-player.yaml
+- assertVisible:
+    id: "media-card"
+    index: 0
+
+# The play button only replaces the spinner once the stream resolved.
+- extendedWaitUntil:
+    visible:
+      id: "video-mini-player-play"
+      text: "Pause"
+    timeout: 45000
+- tapOn:
+    id: "video-mini-player-play"
+- assertVisible:
+    id: "video-mini-player-play"
+    text: "Play"
+- tapOn:
+    id: "video-mini-player-play"
+- assertVisible:
+    id: "video-mini-player-play"
+    text: "Pause"
+
+# Dragging up moves the player to a top corner; it must stay open.
+- swipe:
+    from:
+      id: "video-mini-player"
+    direction: UP
+- waitForAnimationToEnd
+- assertVisible:
+    id: "video-mini-player"
+
+# A tap expands it again, with the details back in place.
+- tapOn:
+    id: "video-mini-player"
+- extendedWaitUntil:
+    visible:
+      id: "action-bar"
+    timeout: 10000
+
+# The close button ends the session.
+- runFlow: subflows/minimize-player.yaml
+- tapOn:
+    id: "video-mini-player-close"
+- extendedWaitUntil:
+    notVisible:
+      id: "video-mini-player"
+    timeout: 5000
+
+# Throwing the mini player off the side closes it too. It rests at the right
+# edge, so a short swipe only closes it when it is fast enough to count as a
+# throw.
+- tapOn:
+    id: "media-card"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "action-bar"
+    timeout: 45000
+- runFlow: subflows/minimize-player.yaml
+- swipe:
+    from:
+      id: "video-mini-player"
+    direction: RIGHT
+    duration: 100
+- extendedWaitUntil:
+    notVisible:
+      id: "video-mini-player"
+    timeout: 5000

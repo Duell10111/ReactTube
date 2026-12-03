@@ -7,6 +7,7 @@ import type {
 } from "react-native";
 
 import usePlaylistDetails from "@/hooks/usePlaylistDetails";
+import useOpenVideo from "@/hooks/video/useOpenVideo";
 import {useTranslation} from "@/localization";
 import {NativeStackProp} from "@/navigation/types";
 import {MediaFeed, PlaylistHeroTouch, useFeedGeometry} from "@/ui/patterns";
@@ -27,6 +28,7 @@ export default function PlaylistScreen({playlistId}: PlaylistScreenProps) {
     reload,
   } = usePlaylistDetails(playlistId);
   const navigation = useNavigation<NativeStackProp>();
+  const openVideo = useOpenVideo();
   const {t} = useTranslation();
   const {contentPadding, rowPadding} = useFeedGeometry();
   const [heroHeight, setHeroHeight] = useState<number>();
@@ -63,13 +65,13 @@ export default function PlaylistScreen({playlistId}: PlaylistScreenProps) {
       first &&
       (first.type === "video" || first.type === "reel" || first.type === "mix")
     ) {
-      navigation.navigate("VideoScreen", {
+      openVideo({
         navEndpoint: first.navEndpoint,
         reel: first.type === "reel",
         videoId: first.id,
       });
     }
-  }, [data, navigation]);
+  }, [data, openVideo]);
 
   return (
     <MediaFeed

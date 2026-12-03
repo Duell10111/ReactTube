@@ -1,8 +1,7 @@
-import {useIsFocused, useNavigation} from "@react-navigation/native";
 import {DeviceType, deviceType} from "expo-device";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {DeviceMotion} from "expo-sensors";
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {BackHandler, Platform} from "react-native";
 
 import {
@@ -19,7 +18,7 @@ const LOGGER = Logger.extend("PLAYER_FULLSCREEN");
 
 /**
  * Dense enough for the low-pass filter to react quickly, and only sampled
- * while the video screen is focused.
+ * while the player is expanded.
  */
 const MOTION_INTERVAL_MS = 50;
 
@@ -32,30 +31,26 @@ interface PlayerFullscreenOptions {
    */
   followRotation?: boolean;
   /**
-   * Hides the navigation header outside full screen too. Only for a player
-   * that brings its own way back, like the overlay's close arrow; the native
-   * controls have none, so they keep the header.
+   * Whether the player is expanded. The mini player never goes full screen
+   * and does not follow the rotation; minimizing leaves full screen.
    */
-  hideHeader?: boolean;
+  active?: boolean;
 }
 
 /**
  * Full screen of the phone/tablet overlay player.
  *
  * The player itself only grows to fill the screen; this hook handles what
- * belongs to the screen around it: the navigation header and the back swipe
- * go away, the hardware back button leaves full screen first, and a phone
- * turns to landscape. The status bar and the Android navigation bar are
- * hidden declaratively by the screen. A tablet keeps its orientation — it has
- * room for a 16:9 player either way, and forcing a rotation there would be
- * surprising.
+ * belongs to the screen around it: the hardware back button leaves full
+ * screen first, and a phone turns to landscape. The status bar and the
+ * Android navigation bar are hidden declaratively by the watch view. A tablet
+ * keeps its orientation — it has room for a 16:9 player either way, and
+ * forcing a rotation there would be surprising.
  */
 export default function usePlayerFullscreen({
   followRotation = false,
-  hideHeader = false,
+  active = true,
 }: PlayerFullscreenOptions = {}) {
-  const navigation = useNavigation();
-  const focused = useIsFocused();
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(fullscreen);
   fullscreenRef.current = fullscreen;
@@ -65,19 +60,13 @@ export default function usePlayerFullscreen({
     [],
   );
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: !hideHeader && !fullscreen,
-      gestureEnabled: !fullscreen,
-    });
-  }, [fullscreen, hideHeader, navigation]);
-
-  // A screen pushed on top, such as a channel opened from an end card, must
-  // not inherit the landscape lock or the hidden header.
-  useEffect(
-    () => navigation.addListener("blur", () => setFullscreen(false)),
-    [navigation],
-  );
+  // A minimized player, for instance once a channel opened from an end card,
+  // must not keep the landscape lock.
+  useEffect(() => {
+    if (!active) {
+      setFullscreen(false);
+    }
+  }, [active]);
 
   useEffect(() => {
     if (!fullscreen) {
@@ -117,17 +106,17 @@ export default function usePlayerFullscreen({
   // holds that lock), so the interface never turns and reports no rotation.
   // Gravity still shows how the phone is held.
   useEffect(() => {
-    if (!followRotation || !focused || !isPhone) {
+    if (!followRotation || !active || !isPhone) {
       return;
     }
-    let active = true;
+    let listening = true;
     let subscription: {remove: () => void} | undefined;
     let rotation = initialRotationState;
     let gravity: GravityVector | undefined;
 
     DeviceMotion.isAvailableAsync()
       .then(available => {
-        if (!available || !active) {
+        if (!available || !listening) {
           return;
         }
         DeviceMotion.setUpdateInterval(MOTION_INTERVAL_MS);
@@ -158,10 +147,10 @@ export default function usePlayerFullscreen({
       .catch(LOGGER.warn);
 
     return () => {
-      active = false;
+      listening = false;
       subscription?.remove();
     };
-  }, [focused, followRotation]);
+  }, [active, followRotation]);
 
   return {fullscreen, setFullscreen, toggleFullscreen};
 }

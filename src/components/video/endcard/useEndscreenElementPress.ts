@@ -1,10 +1,11 @@
 import {useNavigation} from "@react-navigation/native";
 import * as Linking from "expo-linking";
 import {useCallback} from "react";
-import {DeviceEventEmitter} from "react-native";
+import {DeviceEventEmitter, Platform} from "react-native";
 
 import {PausePlayerEvent} from "@/components/video/videoPlayer/VideoPlayer";
 import type {YTEndscreenElement} from "@/extraction/Types";
+import useOpenVideo from "@/hooks/video/useOpenVideo";
 import type {RootNavProp} from "@/navigation/RootStackNavigator";
 import Logger from "@/utils/Logger";
 
@@ -13,6 +14,7 @@ const LOGGER = Logger.extend("VIDEO_ENDCARD");
 /** Opens what an end card points at: a video, a playlist, a channel, or a site. */
 export function useEndscreenElementPress() {
   const navigation = useNavigation<RootNavProp>();
+  const openVideo = useOpenVideo();
 
   return useCallback(
     (element: YTEndscreenElement) => {
@@ -21,18 +23,22 @@ export function useEndscreenElementPress() {
           navigation.navigate("ChannelScreen", {
             channelId: element.navEndpoint.payload.browseId,
           });
-          // The channel screen sits on top of the player, which keeps running.
-          DeviceEventEmitter.emit(PausePlayerEvent);
+          // On TV the channel screen sits on top of the player, which keeps
+          // running. The phone player shrinks into the mini player instead
+          // and plays on, as on YouTube.
+          if (Platform.isTV) {
+            DeviceEventEmitter.emit(PausePlayerEvent);
+          }
           return;
         case "VIDEO":
-          navigation.navigate("VideoScreen", {
+          openVideo({
             navEndpoint: element.navEndpoint,
             videoId: element.navEndpoint?.payload?.videoId,
           });
           return;
         case "PLAYLIST":
           if (element.navEndpoint?.payload?.videoId) {
-            navigation.navigate("VideoScreen", {
+            openVideo({
               navEndpoint: element.navEndpoint,
               videoId: element.navEndpoint.payload.videoId,
             });
@@ -49,6 +55,6 @@ export function useEndscreenElementPress() {
           LOGGER.warn(`Unknown end card type ${element.style}`);
       }
     },
-    [navigation],
+    [navigation, openVideo],
   );
 }

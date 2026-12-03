@@ -1,35 +1,56 @@
-import {useIsFocused} from "@react-navigation/native";
-import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import {NavigationBar} from "expo-navigation-bar";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Platform, ScrollView, StatusBar, StyleSheet, View} from "react-native";
+import {
+  AccessibilityActionEvent,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import {Gesture, GestureDetector} from "react-native-gesture-handler";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from "react-native-reanimated";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {VideoRef} from "react-native-video";
+import type {OnProgressData} from "react-native-video";
 
-import VideoPlayerNative from "@/components/video/VideoPlayerNative";
-import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
-import PhoneOverlayPlayer from "@/components/video/phone/PhoneOverlayPlayer";
-import {PhoneVideoSettingsSheet} from "@/components/video/phone/PhoneVideoSettingsSheet";
-import {VideoPlayerPhone} from "@/components/video/phone/VideoPlayerPhone";
+import {PhoneMiniPlayerControls} from "./PhoneMiniPlayerControls";
+import PhoneOverlayPlayer, {
+  type PhoneOverlayPlayerRef,
+} from "./PhoneOverlayPlayer";
+import {PhoneVideoSettingsSheet} from "./PhoneVideoSettingsSheet";
+import {VideoPlayerPhone} from "./VideoPlayerPhone";
+import {
+  MINI_PLAYER_PROGRESS_HEIGHT,
+  getPlaybackFraction,
+  type Size,
+} from "./miniPlayerModel";
 import {
   isAutoplayEnabled,
   resolveUpNext,
-} from "@/components/video/phone/phoneAutoplayModel";
+  type UpNextVideo,
+} from "./phoneAutoplayModel";
+
+import VideoPlayerNative from "@/components/video/VideoPlayerNative";
+import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
 import {useAppData} from "@/context/AppDataContext";
 import {useDownloaderContext} from "@/context/DownloaderContext";
-import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import type {PhoneVideoTarget} from "@/context/VideoSessionContext";
+import type {VideoPresentation} from "@/context/videoSessionModel";
 import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
 import usePlayerFullscreen from "@/hooks/video/usePlayerFullscreen";
-import {
-  hidesVideoScreenHeader,
-  isOverlayPlayerEnabled,
-} from "@/hooks/video/videoScreenHeader";
+import {isOverlayPlayerEnabled} from "@/hooks/video/videoScreenHeader";
 import {useTranslation} from "@/localization";
-import {RootStackParamList} from "@/navigation/RootStackNavigator";
 import {AppIconButton, ErrorState} from "@/ui/components";
 import {useAppChrome} from "@/ui/layout";
 import {
@@ -49,21 +70,56 @@ import Logger from "@/utils/Logger";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
 
-type Props = NativeStackScreenProps<RootStackParamList, "VideoScreen">;
-
 type PanelId = "description" | "comments" | "queue" | "playerSettings";
 
+export interface PhoneWatchViewProps {
+  target: PhoneVideoTarget;
+  presentation: VideoPresentation;
+  /** 0 while expanded, 1 as mini player; follows the finger in between. */
+  progress: SharedValue<number>;
+  /** Whether this player can shrink into the mini player at all. */
+  minimizable: boolean;
+  onMinimize: () => void;
+  onClose: () => void;
+  /** Autoplay and the up-next button swap the video in place. */
+  onReplace: (target: PhoneVideoTarget) => void;
+  onDragDown: (translationY: number) => void;
+  onDragDownEnd: (translationY: number, velocityY: number) => void;
+  /** Tap and drag of the mini player, composed by the host. */
+  miniGesture: ReturnType<typeof Gesture.Exclusive>;
+  /** Size of the floating mini player the video shrinks into. */
+  miniSize: Size;
+  onExpand: () => void;
+}
+
 /**
- * Video detail for phone and tablet. One screen for both: the difference
- * between them is the arrangement, and that is decided by `getVideoDetailLayout`
- * from the layout class and the orientation, not by the device type.
+ * Video detail for phone and tablet, rendered by the persistent watch host.
+ * Expanded it is the full video screen; minimized only the video remains,
+ * floating in a corner with the mini player's buttons on top of it.
+ *
+ * Phone and tablet share it: the arrangement is decided by
+ * `getVideoDetailLayout` from the layout class and the orientation, not by
+ * the device type.
  */
-export default function VideoDetailScreen({route, navigation}: Props) {
-  const {videoId, navEndpoint} = route.params;
+export default function PhoneWatchView({
+  target,
+  presentation,
+  progress,
+  minimizable,
+  onMinimize,
+  onClose,
+  onReplace,
+  onDragDown,
+  onDragDownEnd,
+  miniGesture,
+  miniSize,
+  onExpand,
+}: PhoneWatchViewProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
   const {layout} = useAppChrome();
-  const focused = useIsFocused();
+  const {width} = useWindowDimensions();
+  const expanded = presentation === "expanded";
 
   const {
     YTVideoInfo,
@@ -88,9 +144,9 @@ export default function VideoDetailScreen({route, navigation}: Props) {
     trackWatchProgress,
     trackWatchEnded,
   } = useVideoDetails(
-    navEndpoint ?? videoId,
+    target.navEndpoint ?? target.videoId,
     undefined,
-    route.params.startSeconds,
+    target.startSeconds,
   );
 
   const {appSettings, updateSettings} = useAppData();
@@ -102,11 +158,9 @@ export default function VideoDetailScreen({route, navigation}: Props) {
   // The same player setting as on TV: the own overlay draws YouTube's
   // controls above the native player, and VLC always runs behind it.
   const overlayEnabled = isOverlayPlayerEnabled(appSettings);
-  // Matches the route options, which hide the header from the push on.
-  const headerHidden = hidesVideoScreenHeader(appSettings, route.params.reel);
   const {fullscreen: fullscreenState, toggleFullscreen} = usePlayerFullscreen({
     followRotation: overlayEnabled,
-    hideHeader: headerHidden,
+    active: expanded,
   });
   const insets = useSafeAreaInsets();
   // The native controls bring their own full screen.
@@ -114,9 +168,7 @@ export default function VideoDetailScreen({route, navigation}: Props) {
 
   const [landscape, setLandscape] = useState(false);
   useOrientationChange(orientation => {
-    if (focused) {
-      setLandscape(orientation === "LANDSCAPE");
-    }
+    setLandscape(orientation === "LANDSCAPE");
   });
 
   const detailLayout = useMemo(
@@ -126,23 +178,23 @@ export default function VideoDetailScreen({route, navigation}: Props) {
 
   const [panel, setPanel] = useState<PanelId>();
   const [subscribed, setSubscribed] = useState(false);
-  const videoRef = useRef<VideoRef>(null);
+  const [paused, setPaused] = useState(false);
+  const playerRef = useRef<PhoneOverlayPlayerRef>(null);
+  const playFraction = useSharedValue(0);
 
-  const commentVideoId = YTVideoInfo?.id ?? videoId;
+  // The sheets belong to the expanded screen; the mini player has no room.
+  useEffect(() => {
+    if (!expanded) {
+      setPanel(undefined);
+    }
+  }, [expanded]);
+
+  const commentVideoId = YTVideoInfo?.id ?? target.videoId;
   const comments = useVideoComments(commentVideoId, panel === "comments");
 
-  const {playing, pause} = useMusikPlayerContext();
   const {save} = usePlaylistManagerContext();
   const {download} = useDownloaderContext();
   const {subscribe, unsubscribe} = useChannelManager();
-
-  // Two players sharing the output would talk over each other.
-  useEffect(() => {
-    if (playing) {
-      pause();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     setSubscribed(YTVideoInfo?.subscribed ?? false);
@@ -214,37 +266,167 @@ export default function VideoDetailScreen({route, navigation}: Props) {
     save,
   ]);
 
-  // Loading and error states have no player and so no close arrow. Without
-  // the header they get a back button of their own where the arrow will be.
-  const withBack = (content: React.ReactNode) =>
-    headerHidden ? (
+  const durationSeconds = YTVideoInfo?.durationSeconds;
+  const onPlayerProgress = useCallback(
+    (data: OnProgressData) => {
+      reportProgress(data.currentTime);
+      trackWatchProgress(data.currentTime);
+      playFraction.value = getPlaybackFraction(
+        data.currentTime,
+        data.seekableDuration > 0
+          ? data.seekableDuration
+          : (durationSeconds ?? 0),
+      );
+    },
+    [durationSeconds, playFraction, reportProgress, trackWatchProgress],
+  );
+
+  const onPlayNext = useCallback(
+    (next: UpNextVideo) =>
+      // The same view instead of a new one, so full screen and its
+      // orientation survive the switch, as in the YouTube app.
+      onReplace({
+        videoId: next.videoId,
+        navEndpoint: next.navEndpoint,
+        startSeconds: undefined,
+      }),
+    [onReplace],
+  );
+
+  const playerAspectRatio = detailLayout.playerAspectRatio;
+  const split = detailLayout.mode === "split" && !fullscreen;
+  const expandedPlayerWidth = split
+    ? width * detailLayout.playerColumnRatio
+    : width;
+
+  // Layout, not a scale transform: Android's video surface does not follow
+  // transforms reliably, and the player keeps its node either way.
+  const playerFrameStyle = useAnimatedStyle(() => ({
+    width: interpolate(
+      progress.value,
+      [0, 1],
+      [expandedPlayerWidth, miniSize.width],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const containerStyle = useAnimatedStyle(() => ({
+    paddingTop: interpolate(
+      progress.value,
+      [0, 1],
+      [fullscreen ? 0 : insets.top, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const detailFadeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 0.5], [1, 0], Extrapolation.CLAMP),
+  }));
+  const miniLayerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0.6, 1], [0, 1], Extrapolation.CLAMP),
+  }));
+  const progressFillStyle = useAnimatedStyle(() => ({
+    width: `${playFraction.value * 100}%`,
+  }));
+
+  // The detail content stays mounted under the mini player; neither touch nor
+  // a screen reader may reach it there.
+  const hiddenWhileMini = {
+    pointerEvents: expanded ? ("auto" as const) : ("none" as const),
+    accessibilityElementsHidden: !expanded,
+    importantForAccessibility: expanded
+      ? ("auto" as const)
+      : ("no-hide-descendants" as const),
+  };
+
+  const leave = minimizable ? onMinimize : onClose;
+  const miniTitle = YTVideoInfo?.title ?? t("common.loading");
+
+  const onMiniAccessibilityAction = (event: AccessibilityActionEvent) => {
+    switch (event.nativeEvent.actionName) {
+      case "activate":
+      case "expand":
+        onExpand();
+        break;
+      case "close":
+        onClose();
+        break;
+    }
+  };
+
+  const miniLayer = minimizable ? (
+    <Animated.View
+      accessibilityElementsHidden={expanded}
+      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
+      pointerEvents={expanded ? "none" : "box-none"}
+      style={[styles.miniLayer, miniSize, miniLayerStyle]}>
+      <GestureDetector gesture={miniGesture}>
+        <View
+          accessible
+          accessibilityActions={[
+            {name: "activate"},
+            {name: "expand", label: t("video.miniPlayer.expand")},
+            {name: "close", label: t("video.miniPlayer.close")},
+          ]}
+          accessibilityHint={t("video.miniPlayer.expand")}
+          accessibilityLabel={t("video.miniPlayer.label", {title: miniTitle})}
+          accessibilityRole={"button"}
+          onAccessibilityAction={onMiniAccessibilityAction}
+          style={StyleSheet.absoluteFill}
+          testID={"video-mini-player"}
+        />
+      </GestureDetector>
+      <PhoneMiniPlayerControls
+        closeLabel={t("video.miniPlayer.close")}
+        loading={!videoUrl}
+        onClose={onClose}
+        onTogglePlay={() => playerRef.current?.togglePlay()}
+        pauseLabel={t("video.player.pause")}
+        paused={paused}
+        playLabel={t("video.player.play")}
+      />
       <View
-        style={[
-          styles.container,
-          {paddingTop: insets.top, backgroundColor: theme.colors.background},
-        ]}>
-        <View style={styles.container}>{content}</View>
-        {navigation.canGoBack() ? (
-          <View
-            style={[
-              styles.stateBack,
-              {top: insets.top, left: theme.spacing.sm},
-            ]}>
-            <AppIconButton
-              accessibilityLabel={t("common.back")}
-              icon={"arrow-back"}
-              onPress={() => navigation.goBack()}
-            />
-          </View>
-        ) : null}
+        pointerEvents={"none"}
+        style={[styles.miniProgress, {backgroundColor: theme.colors.divider}]}>
+        <Animated.View
+          style={[
+            styles.miniProgressFill,
+            {backgroundColor: theme.colors.brand},
+            progressFillStyle,
+          ]}
+        />
       </View>
-    ) : (
-      content
-    );
+    </Animated.View>
+  ) : null;
+
+  // Loading and error states have no player and so no chevron; they get a
+  // back button of their own where the chevron will be.
+  const stateView = (content: React.ReactNode) => (
+    <Animated.View
+      style={[
+        styles.container,
+        {backgroundColor: theme.colors.background},
+        containerStyle,
+      ]}>
+      <Animated.View
+        {...hiddenWhileMini}
+        style={[styles.container, detailFadeStyle]}>
+        {content}
+        <View style={[styles.stateBack, {top: 0, left: theme.spacing.sm}]}>
+          <AppIconButton
+            accessibilityLabel={
+              minimizable ? t("video.miniPlayer.minimize") : t("common.close")
+            }
+            icon={minimizable ? "keyboard-arrow-down" : "close"}
+            onPress={leave}
+          />
+        </View>
+      </Animated.View>
+      {miniLayer}
+    </Animated.View>
+  );
 
   if (!YTVideoInfo) {
     if (error) {
-      return withBack(
+      return stateView(
         <ErrorState
           message={t(playbackFailureKey ?? "video.unavailable.message")}
           onRetry={() => refresh()}
@@ -253,11 +435,11 @@ export default function VideoDetailScreen({route, navigation}: Props) {
       );
     }
 
-    return withBack(<VideoDetailSkeleton />);
+    return stateView(<VideoDetailSkeleton />);
   }
 
   if (!videoUrl && !loading) {
-    return withBack(
+    return stateView(
       <ErrorState
         message={
           playbackFailureKey
@@ -284,18 +466,18 @@ export default function VideoDetailScreen({route, navigation}: Props) {
     ) : null;
 
   const player = (
-    <View
+    <Animated.View
       style={[
         styles.playerFrame,
-        fullscreen
-          ? styles.playerFullscreen
-          : {aspectRatio: detailLayout.playerAspectRatio},
+        fullscreen ? styles.playerFullscreen : {aspectRatio: playerAspectRatio},
+        playerFrameStyle,
       ]}>
       {videoUrl && overlayEnabled ? (
         <PhoneOverlayPlayer
-          // Autoplay swaps the video on this screen; a fresh player per video
+          // Autoplay swaps the video in this view; a fresh player per video
           // starts without the ended state of the previous one.
           key={YTVideoInfo.id}
+          ref={playerRef}
           VideoComponent={
             appSettings.vlcEnabled ? VideoPlayerVLC : VideoPlayerNative
           }
@@ -308,7 +490,8 @@ export default function VideoDetailScreen({route, navigation}: Props) {
             onPlaybackActive,
             onPlaybackAdvanced,
             playbackAttemptKey,
-            // Kept from the native-controls player of this screen.
+            // Kept from the native-controls player: playback goes on in the
+            // background and in picture in picture.
             playInBackground: Platform.OS === "android",
             enterPictureInPictureOnLeave: Platform.OS === "ios",
             ignoreSilentSwitch: "ignore",
@@ -322,47 +505,33 @@ export default function VideoDetailScreen({route, navigation}: Props) {
           fullscreen={fullscreen}
           onToggleFullscreen={toggleFullscreen}
           onOpenSettings={() => setPanel("playerSettings")}
-          onClose={
-            navigation.canGoBack() ? () => navigation.goBack() : undefined
-          }
-          onProgress={data => {
-            reportProgress(data.currentTime);
-            trackWatchProgress(data.currentTime);
-          }}
+          onMinimize={minimizable ? onMinimize : undefined}
+          onProgress={onPlayerProgress}
           onEnd={trackWatchEnded}
           upNext={upNext}
           autoplay={autoplay}
           onToggleAutoplay={() => updateSettings({autoplayEnabled: !autoplay})}
-          onPlayNext={next =>
-            // The same screen instead of a replaced one, so full screen and
-            // its orientation survive the switch, as in the YouTube app.
-            navigation.setParams({
-              videoId: next.videoId,
-              navEndpoint: next.navEndpoint,
-              startSeconds: undefined,
-            })
-          }
+          onPlayNext={onPlayNext}
+          minimized={!expanded}
+          onPausedChange={setPaused}
+          onDragDown={minimizable ? onDragDown : undefined}
+          onDragDownEnd={minimizable ? onDragDownEnd : undefined}
         />
       ) : videoUrl ? (
         <VideoPlayerPhone
-          onPipPress={() => videoRef.current?.pause()}
-          ref={videoRef}
           sourceURL={videoUrl}
           startPositionSeconds={startTime}
           onPlaybackFailure={reportPlaybackFailure}
           onPlaybackActive={onPlaybackActive}
           onPlaybackAdvanced={onPlaybackAdvanced}
           playbackAttemptKey={playbackAttemptKey}
-          onProgress={data => {
-            reportProgress(data.currentTime);
-            trackWatchProgress(data.currentTime);
-          }}
+          onProgress={onPlayerProgress}
           style={styles.player}
         />
       ) : (
         <VideoDetailSkeleton metadataOnly />
       )}
-    </View>
+    </Animated.View>
   );
 
   const feed = (
@@ -375,7 +544,6 @@ export default function VideoDetailScreen({route, navigation}: Props) {
     />
   );
 
-  const split = detailLayout.mode === "split" && !fullscreen;
   const sidePanels = split && detailLayout.panelPresentation === "side";
   const sheetPlacement = {
     containerStyle: sidePanels
@@ -385,23 +553,31 @@ export default function VideoDetailScreen({route, navigation}: Props) {
   };
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.container,
         {backgroundColor: fullscreen ? "black" : theme.colors.background},
-        // Without the header nothing else keeps the player below the status
-        // bar; full screen hides the bar and takes the whole screen.
-        headerHidden && !fullscreen && {paddingTop: insets.top},
+        containerStyle,
       ]}>
       <StatusBar hidden={fullscreen} animated />
       {/* Android only; the bar comes back with a swipe from the edge. */}
       <NavigationBar hidden={fullscreen} />
+      {/* The native controls bring no way back of their own. */}
+      {!minimizable && !fullscreen ? (
+        <View style={[styles.nativeBar, {paddingStart: theme.spacing.sm}]}>
+          <AppIconButton
+            accessibilityLabel={t("common.close")}
+            icon={"close"}
+            onPress={onClose}
+          />
+        </View>
+      ) : null}
       {/*
-        Stacked and split share one tree. The player has to keep its exact
-        place in it: rendering it from two different branches makes React
-        unmount and remount the native video on every rotation, and playback
-        starts over from the beginning. Only styles change between the two
-        arrangements.
+        Stacked, split, and mini share one tree. The player has to keep its
+        exact place in it: rendering it from two different branches makes
+        React unmount and remount the native video on every rotation or
+        minimize, and playback starts over from the beginning. Only styles
+        change between the arrangements.
       */}
       <View style={[styles.body, split && styles.bodySplit]}>
         <View
@@ -413,13 +589,23 @@ export default function VideoDetailScreen({route, navigation}: Props) {
           ]}>
           {player}
           {split ? (
-            <ScrollView style={styles.metadataColumn}>{header}</ScrollView>
+            <Animated.View
+              {...hiddenWhileMini}
+              style={[styles.metadataColumn, detailFadeStyle]}>
+              <ScrollView>{header}</ScrollView>
+            </Animated.View>
           ) : null}
         </View>
         {/* Hidden instead of unmounted: the feed keeps its scroll position. */}
-        <View style={[styles.feedColumn, fullscreen && styles.hidden]}>
+        <Animated.View
+          {...hiddenWhileMini}
+          style={[
+            styles.feedColumn,
+            detailFadeStyle,
+            fullscreen && styles.hidden,
+          ]}>
           {feed}
-        </View>
+        </Animated.View>
       </View>
       <SheetPanel
         {...sheetPlacement}
@@ -470,7 +656,8 @@ export default function VideoDetailScreen({route, navigation}: Props) {
           />
         </SheetPanel>
       ) : null}
-    </View>
+      {miniLayer}
+    </Animated.View>
   );
 }
 
@@ -480,6 +667,10 @@ const styles = StyleSheet.create({
   },
   stateBack: {
     position: "absolute",
+  },
+  nativeBar: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   // The zIndex keeps the body from being flattened into the container. Without
   // it the player column's zIndex competes with the sheets and the player and
@@ -521,5 +712,20 @@ const styles = StyleSheet.create({
   },
   hidden: {
     display: "none",
+  },
+  miniLayer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  miniProgress: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: MINI_PLAYER_PROGRESS_HEIGHT,
+  },
+  miniProgressFill: {
+    height: "100%",
   },
 });

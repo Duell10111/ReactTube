@@ -4,6 +4,7 @@ import {
   createBottomTabNavigator,
 } from "@react-navigation/bottom-tabs";
 import React from "react";
+import {View} from "react-native";
 
 import {MusicBottomPlayerBar} from "../components/music/MusicBottomPlayerBar";
 import HomeScreen from "../screens/HomeScreen";
@@ -12,6 +13,7 @@ import {DownloadScreen} from "../screens/phone/DownloadScreen";
 import {MusicHomeScreen} from "../screens/phone/MusicHomeScreen";
 import YouScreen from "../screens/phone/YouScreen";
 
+import {useVideoSession} from "@/context/VideoSessionContext";
 import {useTranslation} from "@/localization";
 import {
   getPrimaryDestinationByRoute,
@@ -41,13 +43,22 @@ const screenComponents: Record<PrimaryRouteName, React.ComponentType<any>> = {
 export default function BottomTabBarNavigator() {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
+  const {session, setTabBarHeight} = useVideoSession();
 
   return (
     <Tab.Navigator
       tabBar={props => (
         <>
-          <MusicBottomPlayerBar />
-          <BottomTabBar {...props} />
+          {/* A running video takes the bar's place with its own mini player. */}
+          {session ? null : <MusicBottomPlayerBar />}
+          {/* The video mini player rests on the tab bar, so it needs its
+           * height, safe area included. */}
+          <View
+            onLayout={event =>
+              setTabBarHeight(event.nativeEvent.layout.height)
+            }>
+            <BottomTabBar {...props} />
+          </View>
         </>
       )}
       screenOptions={({route}) => {

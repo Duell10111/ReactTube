@@ -1,8 +1,11 @@
 import React, {forwardRef} from "react";
 import {Platform, ViewStyle} from "react-native";
-import {VideoRef, ResizeMode, type OnProgressData} from "react-native-video";
+import Video, {
+  VideoRef,
+  ResizeMode,
+  type OnProgressData,
+} from "react-native-video";
 
-import VideoWrapper from "@/components/corner-video/components/VideoWrapper";
 import {
   usePlaybackWatchdog,
   withPlaybackWatchdog,
@@ -17,17 +20,17 @@ interface VideoPlayerPhoneProps {
   onPlaybackAdvanced?: () => void;
   onProgress?: (data: OnProgressData) => void;
   style?: ViewStyle;
-  onPipPress?: () => void;
-  children?: React.ReactElement;
 }
 
+/**
+ * The phone player with the platform's native controls. It always stays
+ * expanded; only the app's own overlay player shrinks into the mini player.
+ */
 export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
   (
     {
       sourceURL,
       style,
-      onPipPress,
-      children,
       startPositionSeconds,
       playbackAttemptKey,
       onPlaybackFailure,
@@ -44,34 +47,20 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
       onAdvance: onPlaybackAdvanced,
     });
     return (
-      <VideoWrapper
+      <Video
         key={playbackAttemptKey ?? sourceURL}
-        style={style}
-        cornerProps={{
-          width: 300,
-          height: 250,
-          top: 50,
-          bottom: 50,
-          left: 7,
-          right: 7,
-        }}
-        videoProps={{
-          // @ts-ignore
-          source: {
-            uri: sourceURL,
-            startPosition: (startPositionSeconds ?? 0) * 1000,
-          },
-          ...withPlaybackWatchdog(watchdog, {onProgress}),
-          resizeMode: ResizeMode.CONTAIN,
-          controls: true,
-          // TODO: Check if working correctly on android and ios
-          playInBackground: Platform.OS === "android",
-          enterPictureInPictureOnLeave: Platform.OS === "ios",
-          ignoreSilentSwitch: "ignore",
-        }}
-        onPress={onPipPress}
         ref={ref}
-        children={children}
+        style={style}
+        source={{
+          uri: sourceURL,
+          startPosition: (startPositionSeconds ?? 0) * 1000,
+        }}
+        {...withPlaybackWatchdog(watchdog, {onProgress})}
+        resizeMode={ResizeMode.CONTAIN}
+        controls
+        playInBackground={Platform.OS === "android"}
+        enterPictureInPictureOnLeave={Platform.OS === "ios"}
+        ignoreSilentSwitch={"ignore"}
       />
     );
   },
