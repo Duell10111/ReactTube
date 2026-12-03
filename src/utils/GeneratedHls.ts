@@ -30,6 +30,12 @@
  * asset detection, so the URI reaches `AVURLAsset` unchanged. Two lines,
  * `lib/Video.js` and `src/Video.tsx`.
  *
+ * Android needs the same patch on the native side: `Source.kt` dropped every
+ * scheme it did not know ("cannot find identifier"), and ExoPlayer infers the
+ * HLS type from the file extension a `data:` URI does not have. The patch
+ * accepts `data` and maps an HLS MIME type to `CONTENT_TYPE_HLS`; media3's
+ * `DefaultDataSource` reads the URI itself.
+ *
  * **Client requirement:** byte-range delivery is capped after about 0.37 MB
  * (HTTP 403) for most InnerTube clients. As measured, `VISIONOS` is served
  * completely, `IOS`, `TV_SIMPLY` and `ANDROID_VR` are not — see
