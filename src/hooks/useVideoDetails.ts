@@ -64,7 +64,11 @@ import {
 } from "@/utils/ProgressiveSource";
 import {startSabrPlayback, type SabrPlaybackSource} from "@/utils/SabrPlayback";
 import {getSubtitleChoices, getSubtitleTrackList} from "@/utils/Subtitles";
-import {fixedVideoHeight, pinRemoteHlsMaster} from "@/utils/VideoQuality";
+import {
+  availableQualityTiers,
+  fixedVideoHeight,
+  pinRemoteHlsMaster,
+} from "@/utils/VideoQuality";
 import {pickVlcFormats} from "@/utils/VlcPlayback";
 import {Innertube, Misc, YT, YTTV, YTNodes} from "@/utils/Youtube";
 import {
@@ -250,6 +254,9 @@ function videoDetailsFromSource(
   tvInfo?: YTTV.VideoInfo,
 ) {
   const parsed = getElementDataFromVideoInfo(streaming.info);
+  parsed.quality_tiers = availableQualityTiers(
+    streaming.info.streaming_data?.adaptive_formats ?? [],
+  );
   if (!tvInfo) return parsed;
   const metadata = getElementDataFromTVVideoInfo(tvInfo);
   const detailFallback = resolveVideoDetailFallback(metadata, parsed);
@@ -259,6 +266,7 @@ function videoDetailsFromSource(
     hls_manifest_url: parsed.hls_manifest_url,
     expires: parsed.expires,
     best_format: parsed.best_format,
+    quality_tiers: parsed.quality_tiers,
     subtitles: parsed.subtitles,
     durationSeconds: metadata.durationSeconds ?? parsed.durationSeconds,
     playlist: metadata.playlist ?? parsed.playlist,

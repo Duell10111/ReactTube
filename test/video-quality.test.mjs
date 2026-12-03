@@ -6,14 +6,17 @@ import {en} from "../src/localization/en.ts";
 import {pickVlcFormats} from "../src/utils/VlcPlayback.ts";
 import {
   absolutizeHlsMaster,
+  availableQualityTiers,
   fitsVideoQuality,
   fixedVideoHeight,
   parseVideoQuality,
   pickQualityTier,
   pinHlsMasterToQuality,
+  selectedVideoQualityOption,
   streamQualityTier,
   videoQualityLabel,
   videoQualityOptions,
+  videoQualityOptionsFor,
 } from "../src/utils/VideoQuality.ts";
 
 const MASTER = [
@@ -148,4 +151,37 @@ test("every quality option has a label in both locales", () => {
   });
   assert.ok(en["settings.videoQuality.hint"]);
   assert.ok(de["settings.videoQuality.hint"]);
+});
+
+test("collects the tiers a video offers from its formats", () => {
+  const tiers = availableQualityTiers([
+    {has_video: true, width: 1920, height: 1080},
+    {has_video: true, width: 1920, height: 1080},
+    {has_video: true, width: 1280, height: 720},
+    {has_video: true, width: 256, height: 144},
+    {has_video: false, width: 0, height: 0},
+    {has_video: true},
+  ]);
+  assert.deepEqual(tiers, [1080, 720, 144]);
+});
+
+test("the player menu offers only the tiers the video has", () => {
+  assert.deepEqual(videoQualityOptionsFor([1080, 720, 144]), [
+    "auto",
+    1080,
+    720,
+  ]);
+  // Unknown tiers, or none that is a menu option: the full list stays.
+  assert.deepEqual(videoQualityOptionsFor(undefined), videoQualityOptions);
+  assert.deepEqual(videoQualityOptionsFor([]), videoQualityOptions);
+  assert.deepEqual(videoQualityOptionsFor([4320, 144]), videoQualityOptions);
+});
+
+test("marks the tier that plays when the saved one is missing", () => {
+  const options = videoQualityOptionsFor([1080, 720, 360]);
+  assert.equal(selectedVideoQualityOption(2160, options), 1080);
+  assert.equal(selectedVideoQualityOption(480, options), 360);
+  assert.equal(selectedVideoQualityOption(720, options), 720);
+  assert.equal(selectedVideoQualityOption("auto", options), "auto");
+  assert.equal(selectedVideoQualityOption(2160, videoQualityOptions), 2160);
 });

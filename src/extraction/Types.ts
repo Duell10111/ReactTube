@@ -172,6 +172,8 @@ export interface YTVideoInfo {
   /** Caption tracks of the stream client; the TV metadata client has none. */
   subtitles?: SubtitleTrackList;
   best_format?: YTFormat;
+  /** Quality tiers (1080 for "1080p") the stream offers, highest first. */
+  quality_tiers?: number[];
   expires?: Date;
   // Playability Status
   playability?: {

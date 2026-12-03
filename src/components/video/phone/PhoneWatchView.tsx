@@ -499,6 +499,7 @@ export default function PhoneWatchView({
           videoID={YTVideoInfo.id}
           title={YTVideoInfo.title}
           subtitles={YTVideoInfo.subtitles}
+          qualityTiers={YTVideoInfo.quality_tiers}
           chapters={YTVideoInfo.chapters}
           storyboard={YTVideoInfo.storyboard}
           endscreen={YTVideoInfo.endscreen}
