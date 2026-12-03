@@ -1,5 +1,4 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Platform} from "react-native";
 // @ts-ignore
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
@@ -83,9 +82,10 @@ const LOGGER = Logger.extend("VIDEO");
 /**
  * Pins YouTube's own HLS manifest to a fixed quality.
  *
- * Only on iOS/tvOS: there the reduced master reaches AVPlayer as a `data:`
- * URI, the path the generated manifest already uses. Android keeps the
- * adaptive URL, since ExoPlayer has not been verified with such a source.
+ * The reduced master reaches the player as a `data:` URI, the path the
+ * generated manifest already uses. On Android that needs the
+ * `react-native-video` patch, which lets ExoPlayer accept `data:` sources and
+ * read them as HLS.
  *
  * @returns The pinned source, or `undefined` to keep the original URL.
  */
@@ -94,7 +94,7 @@ async function pinYoutubeHls(
   fixedQuality: number | undefined,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
-  if (!url || !fixedQuality || Platform.OS !== "ios") return undefined;
+  if (!url || !fixedQuality) return undefined;
   try {
     const pinned = await pinRemoteHlsMaster(url, fixedQuality, signal);
     if (pinned) {
