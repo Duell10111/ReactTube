@@ -45,6 +45,7 @@ export const en = {
   "settings.playbackSource": "Playback source",
   "settings.videoQuality": "Video quality",
   "settings.videoQuality.auto": "Automatic — adapts to the connection",
+  "settings.videoQuality.autoShort": "Automatic",
   "settings.videoQuality.tier": "{height}p",
   "settings.videoQuality.uhd": "{height}p (4K)",
   "settings.videoQuality.hint":

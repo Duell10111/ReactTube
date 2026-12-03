@@ -137,6 +137,11 @@ test("every quality option has a label in both locales", () => {
     assert.ok(en[key], key);
     assert.ok(de[key], key);
   }
+  assert.deepEqual(videoQualityLabel("auto", {short: true}), {
+    key: "settings.videoQuality.autoShort",
+  });
+  assert.ok(en["settings.videoQuality.autoShort"]);
+  assert.ok(de["settings.videoQuality.autoShort"]);
   assert.deepEqual(videoQualityLabel(2160), {
     key: "settings.videoQuality.uhd",
     values: {height: 2160},

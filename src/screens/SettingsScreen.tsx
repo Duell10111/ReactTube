@@ -33,7 +33,9 @@ export default function SettingsScreen({navigation}: Props) {
   const signedIn = !!useYoutubeTVContext()?.session.logged_in;
   const {language, t} = useTranslation();
   const {theme} = useAppTheme();
-  const qualityLabel = videoQualityLabel(parseVideoQuality(appSettings));
+  const qualityLabel = videoQualityLabel(parseVideoQuality(appSettings), {
+    short: true,
+  });
 
   const navigate = useCallback<(typeof navigation)["navigate"]>(
     (args: any) => {

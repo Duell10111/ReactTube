@@ -202,15 +202,31 @@ export async function pinRemoteHlsMaster(
   };
 }
 
-/** Translation key and values for a quality option's label. */
-export function videoQualityLabel(quality: VideoQuality): {
+/**
+ * Translation key and values for a quality option's label.
+ *
+ * @param options.short - The compact form for a row value next to its label
+ *   (settings row, player sheet subtitle). The long automatic label pushed the
+ *   row label out on phones.
+ */
+export function videoQualityLabel(
+  quality: VideoQuality,
+  options?: {short?: boolean},
+): {
   key:
     | "settings.videoQuality.auto"
+    | "settings.videoQuality.autoShort"
     | "settings.videoQuality.tier"
     | "settings.videoQuality.uhd";
   values?: {height: number};
 } {
-  if (quality === "auto") return {key: "settings.videoQuality.auto"};
+  if (quality === "auto") {
+    return {
+      key: options?.short
+        ? "settings.videoQuality.autoShort"
+        : "settings.videoQuality.auto",
+    };
+  }
   return {
     key:
       quality >= 2160
