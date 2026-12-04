@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   getTileResolutionBadge,
+  isShortsTile,
   parseTileMetadataLines,
 } from "../src/extraction/tileMetadata.ts";
 
@@ -144,4 +145,41 @@ test("reads the resolution badge among the other line items", () => {
     undefined,
   );
   assert.equal(getTileResolutionBadge(undefined), undefined);
+});
+
+function timeStatus(text, style = "DEFAULT") {
+  return {type: "ThumbnailOverlayTimeStatus", text, style};
+}
+
+test("recognizes history shorts that arrive as video tiles", () => {
+  // youtubei.js renders the missing duration of a short as "N/A".
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_VIDEO", [timeStatus("N/A")]),
+    true,
+  );
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_VIDEO", [timeStatus("", "SHORTS")]),
+    true,
+  );
+  assert.equal(isShortsTile("TILE_CONTENT_TYPE_SHORTS", undefined), true);
+});
+
+test("keeps regular, live, and upcoming video tiles as videos", () => {
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_VIDEO", [timeStatus("12:34")]),
+    false,
+  );
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_VIDEO", [timeStatus("N/A", "LIVE")]),
+    false,
+  );
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_VIDEO", [timeStatus("N/A", "UPCOMING")]),
+    false,
+  );
+  assert.equal(isShortsTile("TILE_CONTENT_TYPE_VIDEO", []), false);
+  assert.equal(
+    isShortsTile("TILE_CONTENT_TYPE_CHANNEL", [timeStatus("N/A")]),
+    false,
+  );
 });

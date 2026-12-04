@@ -23,6 +23,11 @@ export interface MediaCardRowProps {
    */
   padding: FeedRowPadding;
   onEndReached?: () => void;
+  /**
+   * Puts title and views on the thumbnail of a row of only shorts, like the
+   * shorts row of the YouTube app's history.
+   */
+  reelMetadataOverlay?: boolean;
   testID?: string;
 }
 
@@ -39,6 +44,7 @@ export function MediaCardRow({
   metrics,
   padding,
   onEndReached,
+  reelMetadataOverlay = false,
   testID,
 }: MediaCardRowProps) {
   const {layout} = useAppChrome();
@@ -59,7 +65,11 @@ export function MediaCardRow({
       ) : item.type !== "reel" ? (
         <MediaCard element={item} width={metrics.shelfCardWidth} />
       ) : onlyReels ? (
-        <MediaCard element={item} width={metrics.reelCardWidth} />
+        <MediaCard
+          element={item}
+          metadataOverlay={reelMetadataOverlay}
+          width={metrics.reelCardWidth}
+        />
       ) : (
         // Between video cards a short takes their shape, cropped so its title
         // keeps a readable width.
@@ -77,6 +87,7 @@ export function MediaCardRow({
       metrics.shelfCardWidth,
       onlyChannels,
       onlyReels,
+      reelMetadataOverlay,
     ],
   );
 
