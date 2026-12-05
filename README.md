@@ -23,12 +23,32 @@ client. An experimental native Apple Watch companion is also included.
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Installation](#installation)
 - [Features](#features)
 - [Building from source](#building-from-source)
 - [Contributing](#contributing)
 - [Troubleshooting](#troubleshooting)
 - [Disclaimer](#disclaimer)
+
+## Screenshots
+
+### Apple TV
+
+<p align="center">
+  <img src="docs/images/tv-home.jpg" width="49%" alt="Apple TV home feed with a focused video card" />
+  <img src="docs/images/tv-player.jpg" width="49%" alt="Apple TV player overlay with chapters" />
+</p>
+
+### iPhone and Apple Watch
+
+<p align="center">
+  <img src="docs/images/phone-home.jpg" width="19%" alt="iPhone home feed" />
+  <img src="docs/images/phone-video.jpg" width="19%" alt="iPhone video player with channel and actions" />
+  <img src="docs/images/phone-miniplayer.jpg" width="19%" alt="iPhone video mini player above the home feed" />
+  <img src="docs/images/phone-music-home.jpg" width="19%" alt="iPhone YouTube Music home" />
+  <img src="docs/images/watch-playlists.jpg" width="19%" alt="Apple Watch playlists" />
+</p>
 
 ## Installation
 
