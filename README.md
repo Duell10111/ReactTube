@@ -42,7 +42,9 @@ for the local steps, account limits and unsigned GitHub Actions artifacts.
 Changing the variant requires a clean iOS prebuild.
 
 For physical Apple devices, configure development signing in Xcode. An unsigned
-IPA from CI needs signing before it can be installed.
+IPA from CI needs signing before it can be installed. The draft
+[sideloading guide](docs/IOS_SIDELOADING.md) describes signing and installing it
+with Sideloadly or iloader.
 
 For a local Apple TV build, see the [tvOS build guide](LOCALBUILD.md). It covers the TV-specific `app.json` settings and iOS prebuild step.
 
