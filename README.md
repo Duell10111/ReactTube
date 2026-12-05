@@ -9,7 +9,10 @@ Main goals:
 
 **Still in development; contributions are welcome!**
 
-This project uses the [Youtube.js](https://github.com/LuanRT/YouTube.js) library to access the Youtube API.
+This project accesses the YouTube API through
+[`@duell10111/youtubei.js`](https://www.npmjs.com/package/@duell10111/youtubei.js), a fork of the
+[YouTube.js](https://github.com/LuanRT/YouTube.js) library. To develop against a local checkout of
+the library, see [youtubei.js local development](docs/YOUTUBEI_JS_LOCAL_DEVELOPMENT.md).
 
 ## Features
 
@@ -18,12 +21,18 @@ This project uses the [Youtube.js](https://github.com/LuanRT/YouTube.js) library
 | Basic UI (including channel and playlist views)  | ✅                                                                                                               |
 | Video playback                                   | ✅ Progressive, YouTube HLS, and generated HLS modes are available                                               |
 | High-resolution playback                         | ⚠️ Generated HLS can offer up to 4K with AV1 enabled, depending on source and hardware                           |
+| VLC player                                       | ⚠️ Selectable in Settings; plays VP9/AV1 streams the native player cannot decode                                 |
+| Subtitles                                        | ✅ Auto-translated subtitles can be rate-limited by YouTube                                                      |
+| SponsorBlock                                     | ✅ Sponsored segments are skipped automatically                                                                  |
+| Shorts                                           | ✅ Vertical paging on phones and tablets                                                                         |
+| Mini player                                      | ✅ Video and music mini players on phones and tablets                                                            |
 | YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in                                                      |
 | History and subscriptions                        | ✅                                                                                                               |
 | Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                                                                               |
 | Chapter information                              | ✅ When chapters are provided for a video                                                                        |
-| YouTube Music support                            | ✅                                                                                                               |
-| Phone and tablet support                         | ✅                                                                                                               |
+| YouTube Music support                            | ✅ Includes synced lyrics and a music video mode in the phone music player                                       |
+| Phone and tablet support                         | ✅ iPhone, iPad, and Android                                                                                     |
+| Siri media search and playback                   | ⚠️ iPhone and iPad only; requires the optional Siri build and a paid Apple developer team                        |
 | Apple Watch companion (alpha)                    | ⚠️ Native watch app with music playback and downloads                                                            |
 | Local database storage without login             | ✅                                                                                                               |
 | Offline downloads                                | ⚠️ Audio downloads on phones; iPhone can transfer them to Apple Watch. Offline video files are not yet supported |
@@ -48,6 +57,11 @@ with Sideloadly or iloader.
 
 For a local Apple TV build, see the [tvOS build guide](LOCALBUILD.md). It covers the TV-specific `app.json` settings and iOS prebuild step.
 
+For Android phones, every GitHub release includes a release APK. To build it locally, run
+`npx expo prebuild -p android --clean` and then `./gradlew assembleRelease` in `android/`. For
+Android TV, set `EXPO_TV=1` for both the prebuild and Metro (or set `isTV: true` in `app.json`) so
+the TV screens are bundled.
+
 For more information look into:
 
 - [Running on device - Expo](https://docs.expo.dev/build/internal-distribution/)
@@ -55,6 +69,19 @@ For more information look into:
 - [Running on TV - Expo](https://docs.expo.dev/guides/building-for-tv/#build-for-apple-tv)
 
 - [GitHub - react-native-tvos/react-native-tvos: React Native repo with additions for Apple TV and Android TV support.](https://github.com/react-native-tvos/react-native-tvos)
+
+### Development
+
+Run these checks before opening a pull request:
+
+```bash
+npm test
+npm run lint
+npm run typecheck
+npm run typecheck:platforms
+```
+
+End-to-end flows for phones live in [`maestro/`](maestro/).
 
 ## Troubleshooting
 
