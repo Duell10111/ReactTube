@@ -3,18 +3,34 @@ on:
   workflow_dispatch:
     inputs:
       build-ios-phone:
-        description: Build the experimental unsigned iOS variant without Siri
+        description: Also build the unsigned iOS variant without Siri (always built for releases)
         type: boolean
         default: false
       build-ios-siri:
         description: Also build unsigned iOS with Siri (requires paid-team signing before installation)
         type: boolean
         default: false
+      release-tag:
+        description: Existing release tag to build and attach the files to (empty uploads Actions artifacts only)
+        type: string
+        default: ""
+  # Called by release-please, whose GITHUB_TOKEN releases do not emit events.
+  workflow_call:
+    inputs:
+      release-tag:
+        description: Release tag to build and attach the files to
+        type: string
+        required: true
+  # Releases published manually in the GitHub UI.
   release:
     types: [published]
 
 permissions:
   contents: write
+
+env:
+  # Empty for plain manual runs, which only upload Actions artifacts.
+  RELEASE_TAG: ${{ inputs.release-tag || github.event.release.tag_name }}
 
 jobs:
   build_ios_without_signing_tvos:
@@ -23,6 +39,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -33,16 +51,20 @@ jobs:
           is-tv: "true"
           siri-enabled: "false"
           artifact-name: reacttube-tvos-no-siri
+          release-tag: ${{ env.RELEASE_TAG }}
 
-  # Phone archives remain opt-in until the existing native build failures have
-  # been verified on the hosted runner. Disabling Siri does not fix those errors.
+  # Releases always attach the phone IPA so it can be sideloaded; manual runs
+  # build it only on request. This job is independent of the tvOS and Android
+  # jobs, so a phone archive failure does not block their release uploads.
   build_ios_without_signing_phone:
-    name: Build iOS without Siri (unsigned, experimental)
-    if: github.event_name == 'workflow_dispatch' && inputs.build-ios-phone
+    name: Build iOS without Siri (unsigned)
+    if: github.event_name == 'release' || inputs.release-tag || inputs.build-ios-phone
     runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -53,6 +75,7 @@ jobs:
           is-tv: "false"
           siri-enabled: "false"
           artifact-name: reacttube-ios-no-siri
+          release-tag: ${{ env.RELEASE_TAG }}
 
   build_ios_without_signing_siri:
     name: Build iOS with Siri (unsigned, experimental)
@@ -61,6 +84,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - name: Set up Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -70,6 +95,7 @@ jobs:
         with:
           is-tv: "false"
           siri-enabled: "true"
+          # No release-tag: the Siri IPA is never attached to releases.
           artifact-name: reacttube-ios-siri
 
   build_apk_without_signing_phone:
@@ -78,6 +104,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - name: Setup JDK
         uses: actions/setup-java@v5
         with:
@@ -98,7 +126,8 @@ jobs:
           name: android_phone_apk
           path: android/app/build/outputs/apk/release/*.apk
       - name: Upload APK to Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           files: android/app/build/outputs/apk/release/*.apk
