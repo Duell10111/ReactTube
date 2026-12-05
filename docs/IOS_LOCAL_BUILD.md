@@ -152,23 +152,30 @@ are configured by this change. The prebuild action sets options by plugin name,
 so CI always overrides the checked-in Siri flag for each Apple job. Each job has
 its own checkout and runs a clean prebuild.
 
-| Artifact / IPA filename      | How it is built                      | Siri | Signing before installation                                                 |
-| ---------------------------- | ------------------------------------ | ---- | --------------------------------------------------------------------------- |
-| `reacttube-tvos-no-siri.ipa` | Default manual/release Apple job     | No   | Required                                                                    |
-| `reacttube-ios-no-siri.ipa`  | Manual input `build-ios-phone: true` | No   | Required; free-account route currently supported through local Xcode builds |
-| `reacttube-ios-siri.ipa`     | Manual input `build-ios-siri: true`  | Yes  | Paid team with matching app/extension profiles required                     |
+| Artifact / IPA filename      | How it is built                                     | Siri | Signing before installation                                                 |
+| ---------------------------- | --------------------------------------------------- | ---- | --------------------------------------------------------------------------- |
+| `reacttube-tvos-no-siri.ipa` | Default manual/release Apple job                    | No   | Required                                                                    |
+| `reacttube-ios-no-siri.ipa`  | Release job or manual input `build-ios-phone: true` | No   | Required; free-account route currently supported through local Xcode builds |
+| `reacttube-ios-siri.ipa`     | Manual input `build-ios-siri: true`                 | Yes  | Paid team with matching app/extension profiles required                     |
 
 The two iOS inputs default to `false`. The phone job was previously commented out
-because of native compilation failures. It is now available as an explicitly
-experimental opt-in; a Siri flag alone does not resolve the old build failures.
-Select both inputs if you want both phone variants. Enabling Siri does not replace
-the standard TV or Android jobs. Release events and default manual runs build
-only the existing tvOS and Android variants, without Siri.
+because of native compilation failures; a Siri flag alone does not resolve those.
+Releases build the tvOS, iPhone/iPad (without Siri) and Android variants from
+the release tag and attach them to the release. Default manual runs build only
+tvOS and Android; select both inputs if you want both phone variants. Enabling
+Siri does not replace the standard jobs. Each job uploads its own release file,
+so a failed phone archive does not block the others.
+
+Releases created by release-please use `GITHUB_TOKEN`, which does not trigger
+`release` workflows. The [Release Please workflow](../.github/workflows/release-please.yml)
+therefore calls the Build workflow directly with the new tag. Releases published
+manually in the GitHub UI still trigger it through the `release` event. To attach
+files to an existing release, run the Build workflow manually with its
+`release-tag` input; this checks out and builds that tag.
 
 Artifacts use distinct names, and release uploads use the same distinct IPA
-filenames. The optional phone jobs run only on manual dispatch and therefore do
-not currently attach phone IPAs to releases. Archive failures upload diagnostic
-logs/results when available.
+filenames. The Siri phone job runs only on manual dispatch and is never attached
+to releases. Archive failures upload diagnostic logs/results when available.
 
 Each Apple job checks the generated targets, entitlements and Siri source files
 before archiving. It then unpacks its finished IPA and checks the native build
@@ -186,7 +193,8 @@ is not automated or verified here; building from source with your own
 `app.json` is the supported way to choose those values.
 
 Installation of a re-signed CI IPA with a free account has not been verified;
-use the local Xcode route above. The additional artifact does not grant Siri
+use the local Xcode route above. The draft [sideloading guide](IOS_SIDELOADING.md)
+collects the Sideloadly and iloader steps for testing that route. The additional artifact does not grant Siri
 capabilities to a Personal Team. Apple's [capability overview](https://developer.apple.com/help/account/capabilities/capabilities-overview)
 explains how capabilities, targets and provisioning relate.
 

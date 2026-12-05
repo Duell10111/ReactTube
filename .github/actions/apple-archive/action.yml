@@ -13,6 +13,10 @@ inputs:
   artifact-name:
     description: Artifact and IPA filename without extension
     required: true
+  release-tag:
+    description: Release tag to attach the IPA to; empty skips the release upload
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -61,9 +65,10 @@ runs:
         path: build-artifacts/${{ inputs.artifact-name }}.ipa
         if-no-files-found: error
     - name: Upload IPA to release
-      if: github.event_name == 'release'
+      if: inputs.release-tag != ''
       uses: softprops/action-gh-release@v2
       with:
+        tag_name: ${{ inputs.release-tag }}
         files: build-artifacts/${{ inputs.artifact-name }}.ipa
         fail_on_unmatched_files: true
     - name: Upload archive diagnostics

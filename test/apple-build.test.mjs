@@ -168,6 +168,10 @@ test("each Apple workflow variant has a distinct artifact and explicit Siri opti
   const inputs = workflow.on.workflow_dispatch.inputs;
   assert.equal(inputs["build-ios-phone"].default, false);
   assert.equal(inputs["build-ios-siri"].default, false);
+  assert.equal(inputs["release-tag"].default, "");
+  assert.equal(workflow.on.workflow_call.inputs["release-tag"].type, "string");
+  assert.match(workflow.env.RELEASE_TAG, /inputs.release-tag/);
+  assert.match(workflow.env.RELEASE_TAG, /github.event.release.tag_name/);
   const appleJobs = Object.values(workflow.jobs).filter(job =>
     job.steps.some(step => step.uses === "./.github/actions/apple-archive"),
   );
@@ -186,8 +190,29 @@ test("each Apple workflow variant has a distinct artifact and explicit Siri opti
     if (archive.with["artifact-name"] === "reacttube-ios-siri") {
       assert.equal(archive.with["siri-enabled"], "true");
       assert.match(job.if, /workflow_dispatch.*inputs.build-ios-siri/);
+      assert.doesNotMatch(job.if, /release/);
+      assert.equal(archive.with["release-tag"], undefined);
     } else assert.equal(archive.with["siri-enabled"], "false");
+    if (archive.with["artifact-name"] === "reacttube-ios-no-siri") {
+      // Releases must attach the phone IPA used by the sideloading guide.
+      assert.match(job.if, /github.event_name == 'release'/);
+      assert.match(job.if, /inputs.release-tag/);
+      assert.match(job.if, /inputs.build-ios-phone/);
+    }
+    if (archive.with["artifact-name"] !== "reacttube-ios-siri")
+      assert.equal(archive.with["release-tag"], "${{ env.RELEASE_TAG }}");
   }
+  for (const job of Object.values(workflow.jobs)) {
+    const checkout = job.steps.find(step =>
+      step.uses?.startsWith("actions/checkout"),
+    );
+    // Release builds must compile the tagged commit, not the default branch.
+    assert.equal(checkout.with.ref, "${{ env.RELEASE_TAG }}");
+  }
+  const apkRelease = workflow.jobs.build_apk_without_signing_phone.steps.find(
+    step => step.name === "Upload APK to Release",
+  );
+  assert.equal(apkRelease.with.tag_name, "${{ env.RELEASE_TAG }}");
   const prebuild = YAML.parse(
     readFileSync(
       path.join(root, ".github/actions/prebuild/action.yml"),
@@ -216,6 +241,37 @@ test("each Apple workflow variant has a distinct artifact and explicit Siri opti
     archive.runs.steps.some(step =>
       step.run?.includes("verify-apple-build.js --ipa"),
     ),
+  );
+  const releaseUpload = archive.runs.steps.find(
+    step => step.name === "Upload IPA to release",
+  );
+  assert.equal(releaseUpload.if, "inputs.release-tag != ''");
+  assert.equal(releaseUpload.with.tag_name, "${{ inputs.release-tag }}");
+});
+
+test("release-please calls the build workflow for each created release", () => {
+  // GITHUB_TOKEN releases emit no `release` event, so this call is the only
+  // automatic path that attaches IPAs and the APK to a release.
+  const workflow = YAML.parse(
+    readFileSync(
+      path.join(root, ".github/workflows/release-please.yml"),
+      "utf8",
+    ),
+  );
+  const release = workflow.jobs["release-please"];
+  assert.match(release.outputs.release_created, /steps.release.outputs/);
+  assert.match(release.outputs.tag_name, /steps.release.outputs/);
+  const build = workflow.jobs.build;
+  assert.equal(build.uses, "./.github/workflows/build.yml");
+  assert.deepEqual(build.needs, "release-please");
+  assert.equal(
+    build.if,
+    "needs.release-please.outputs.release_created == 'true'",
+  );
+  assert.equal(build.permissions.contents, "write");
+  assert.equal(
+    build.with["release-tag"],
+    "${{ needs.release-please.outputs.tag_name }}",
   );
 });
 
