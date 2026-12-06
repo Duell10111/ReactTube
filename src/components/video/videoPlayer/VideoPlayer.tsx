@@ -109,6 +109,8 @@ interface VideoPlayerProps<T> {
   endCardStartSeconds?: number;
   /** Caption tracks offered in the player settings. */
   subtitles?: SubtitleTrackList;
+  /** Quality tiers of the video, offered in the quality menu. */
+  qualityTiers?: number[];
   // Callbacks
   onAuthorClick?: () => void;
   onProgress?: (progressData: OnProgressData) => void;
@@ -140,6 +142,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       onEnd,
       remoteEnabled = true,
       subtitles,
+      qualityTiers,
       ...props
     },
     ref,
@@ -524,6 +527,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       selectedLanguage,
       setLanguages,
       setSubtitles,
+      setQualityTiers,
       selectedSubtitle,
     } = useVideoPlayerSettings();
 
@@ -533,6 +537,11 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       setSubtitles(subtitles);
       return () => setSubtitles(undefined);
     }, [setSubtitles, subtitles]);
+
+    useEffect(() => {
+      setQualityTiers(qualityTiers);
+      return () => setQualityTiers(undefined);
+    }, [setQualityTiers, qualityTiers]);
 
     return (
       <View style={{flex: 1}}>

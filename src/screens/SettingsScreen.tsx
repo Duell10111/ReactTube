@@ -20,6 +20,7 @@ import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
 import {useAppTheme} from "@/ui/theme";
+import {parseVideoQuality, videoQualityLabel} from "@/utils/VideoQuality";
 
 type Props = CompositeScreenProps<
   NativeStackScreenProps<SettingsStackParamList, "Root">,
@@ -32,6 +33,9 @@ export default function SettingsScreen({navigation}: Props) {
   const signedIn = !!useYoutubeTVContext()?.session.logged_in;
   const {language, t} = useTranslation();
   const {theme} = useAppTheme();
+  const qualityLabel = videoQualityLabel(parseVideoQuality(appSettings), {
+    short: true,
+  });
 
   const navigate = useCallback<(typeof navigation)["navigate"]>(
     (args: any) => {
@@ -76,9 +80,16 @@ export default function SettingsScreen({navigation}: Props) {
         <SettingsItem
           icon={"globe"}
           iconBackground={theme.colors.warning}
-          label={t("settings.videoResolution")}
+          label={t("settings.playbackSource")}
           value={t(getPlayerResolutionLabel(appSettings))}
           onPress={() => navigate("PlayerResolutionSelector")}
+        />
+        <SettingsItem
+          icon={"globe"}
+          iconBackground={theme.colors.warning}
+          label={t("settings.videoQuality")}
+          value={t(qualityLabel.key, qualityLabel.values)}
+          onPress={() => navigate("VideoQualitySelector")}
         />
         <SettingsItem
           icon={"globe"}
