@@ -11,6 +11,7 @@ import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/L
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
 import TrackingSelector from "@/components/settings/screens/TrackingSelector";
 import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSelector";
+import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 
 export type SettingsStackParamList = {
@@ -19,6 +20,7 @@ export type SettingsStackParamList = {
   UILanguageSelector: undefined;
   PlayerSelector: undefined;
   PlayerResolutionSelector: undefined;
+  VideoQualitySelector: undefined;
   TrackingSelector: undefined;
   LoudnessNormalizationSelector: undefined;
   PlaybackDiagnostics: undefined;
@@ -47,6 +49,10 @@ export default function SettingsNavigator() {
       <Stack.Screen
         name={"PlayerResolutionSelector"}
         component={PlayerResolutionSelectorScreen}
+      />
+      <Stack.Screen
+        name={"VideoQualitySelector"}
+        component={VideoQualitySelectorScreen}
       />
       <Stack.Screen name={"TrackingSelector"} component={TrackingSelector} />
       <Stack.Screen

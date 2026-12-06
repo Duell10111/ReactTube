@@ -178,3 +178,16 @@ test("aborted player responses are not cached for later attempts", async () => {
   await prepare("hlsLocal", new globalThis.AbortController().signal);
   assert.equal(requests, 2);
 });
+
+test("YouTube HLS uses a replaced manifest, e.g. one pinned to a quality", async () => {
+  const pinned = await preparer({
+    youtubeHls: async () => "data:application/vnd.apple.mpegurl,pinned",
+  }).prepare("hls", new globalThis.AbortController().signal);
+  assert.equal(pinned.uri, "data:application/vnd.apple.mpegurl,pinned");
+
+  const kept = await preparer({youtubeHls: async () => undefined}).prepare(
+    "hls",
+    new globalThis.AbortController().signal,
+  );
+  assert.equal(kept.uri, "https://example.test/master.m3u8");
+});

@@ -33,7 +33,7 @@ export function VideoPlayerResolution() {
         renderItem={renderItem}
         ListHeaderComponent={
           <AppText variant={"titleMedium"}>
-            {t("settings.videoResolution")}
+            {t("settings.playbackSource")}
           </AppText>
         }
       />

@@ -22,6 +22,14 @@ interface SourcePreparation {
     signal: AbortSignal,
   ) => Promise<{masterUri: string; stop: () => Promise<void>} | undefined>;
   progressive: (source: StreamingSource) => Promise<string | undefined>;
+  /**
+   * Replaces YouTube's HLS URL, e.g. with a manifest pinned to a fixed
+   * quality. `undefined` keeps the original URL.
+   */
+  youtubeHls?: (
+    source: StreamingSource,
+    signal: AbortSignal,
+  ) => Promise<string | undefined>;
 }
 
 const modes: Record<AutomaticPlaybackType, PlaybackMode> = {
@@ -64,8 +72,10 @@ export function createAutomaticVideoPreparer(operations: SourcePreparation) {
     if (!streaming || !supportsType(streaming, type)) return undefined;
 
     if (type === "hls") {
+      const replaced = await operations.youtubeHls?.(streaming, signal);
+      if (signal.aborted) return undefined;
       return {
-        uri: streaming.info.streaming_data!.hls_manifest_url!,
+        uri: replaced ?? streaming.info.streaming_data!.hls_manifest_url!,
         kind: "youtube-hls",
         label: "YouTube-HLS",
         streaming,

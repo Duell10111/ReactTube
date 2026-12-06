@@ -11,8 +11,24 @@ index d29fa1a..e54f9cc 100644
  RNVideo_useExoplayerIMA=false
  RNVideo_useExoplayerRtsp=false
  RNVideo_useExoplayerSmoothStreaming=true
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
+index e9cf5ab..d2099f9 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
+@@ -273,7 +273,10 @@ class Source {
+                     lowerCaseUri == "content" ||
+                     lowerCaseUri == "file" ||
+                     lowerCaseUri == "rtsp" ||
+-                    lowerCaseUri == "asset"
++                    lowerCaseUri == "asset" ||
++                    // Inline HLS masters built by the app (generated or
++                    // quality-pinned manifests); DefaultDataSource reads them.
++                    lowerCaseUri == "data"
+                 )
+         }
+     }
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index e16ac96..2d4b4ab 100644
+index e16ac96..01285bc 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 @@ -58,6 +58,7 @@ import androidx.media3.datasource.DataSpec;
@@ -107,6 +123,29 @@ index e16ac96..2d4b4ab 100644
          }
      }
  
+@@ -1001,6 +1005,12 @@ public class ReactExoplayerView extends FrameLayout implements
+         }
+     }
+ 
++    private static boolean isHlsDataUri(Uri uri) {
++        String value = uri.toString();
++        return value.regionMatches(true, 0, "data:application/vnd.apple.mpegurl", 0, 34)
++                || value.regionMatches(true, 0, "data:application/x-mpegurl", 0, 26);
++    }
++
+     private MediaSource buildMediaSource(Uri uri, String overrideExtension, DrmSessionManager drmSessionManager, long cropStartMs, long cropEndMs) {
+         if (uri == null) {
+             throw new IllegalStateException("Invalid video uri");
+@@ -1008,6 +1018,9 @@ public class ReactExoplayerView extends FrameLayout implements
+         int type;
+         if ("rtsp".equals(overrideExtension)) {
+             type = CONTENT_TYPE_RTSP;
++        } else if (isHlsDataUri(uri)) {
++            // A data: URI has no file extension to infer the type from.
++            type = CONTENT_TYPE_HLS;
+         } else {
+             type = Util.inferContentType(!TextUtils.isEmpty(overrideExtension) ? "." + overrideExtension
+                     : uri.getLastPathSegment());
 diff --git a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift b/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift
 index 339932f..c54bcec 100644
 --- a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift

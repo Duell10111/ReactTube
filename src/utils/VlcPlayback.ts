@@ -14,6 +14,7 @@
  * `YouTube.js/docs/byte-range-cap.md`), which `PlaybackSource.ts` takes care
  * of.
  */
+import {fitsVideoQuality} from "./VideoQuality.ts";
 import {
   pickSabrAudioFormats,
   type SabrAudioCandidate,
@@ -21,6 +22,7 @@ import {
 
 /** The subset of `youtubei.js`'s `Format` this module reads. */
 export interface VlcFormatCandidate extends SabrAudioCandidate {
+  width?: number;
   height?: number;
   fps?: number;
   url?: string;
@@ -104,18 +106,21 @@ function compareVideo(a: VlcFormatCandidate, b: VlcFormatCandidate): number {
  * Picks the video and the audio format VLC plays.
  *
  * @param options.maxHeight - Highest video height to consider.
+ * @param options.fixedQuality - Pinned quality tier (e.g. 1080); the best
+ *   format up to that tier plays.
  * @returns `undefined` when no video format qualifies; the playback ladder
  *   then continues with the next step.
  */
 export function pickVlcFormats<T extends VlcFormatCandidate>(
   adaptive: readonly T[],
-  options?: {maxHeight?: number},
+  options?: {maxHeight?: number; fixedQuality?: number},
 ): VlcFormatSelection<T> | undefined {
   const video = adaptive
     .filter(
       format =>
         isPlayableVideo(format) &&
         (!options?.maxHeight || (format.height ?? 0) <= options.maxHeight) &&
+        fitsVideoQuality(format, options?.fixedQuality) &&
         (!!format.url || !!format.signature_cipher),
     )
     .sort(compareVideo)[0];
