@@ -22,7 +22,11 @@ import {
   parseLockupMetadataRows,
   parseLockupThumbnailBadges,
 } from "./lockupMetadata";
-import {getTileResolutionBadge, parseTileMetadataLines} from "./tileMetadata";
+import {
+  getTileResolutionBadge,
+  isShortsTile,
+  parseTileMetadataLines,
+} from "./tileMetadata";
 import Logger from "../utils/Logger";
 import {Helpers, YTNodes, Parser} from "../utils/Youtube";
 
@@ -271,9 +275,12 @@ export function getVideoData(
       ytNode.content_type === "TILE_CONTENT_TYPE_VIDEO" ||
       ytNode.content_type === "TILE_CONTENT_TYPE_SHORTS"
     ) {
+      const short = isShortsTile(
+        ytNode.content_type,
+        ytNode.header?.thumbnail_overlays,
+      );
       return {
-        type:
-          ytNode.content_type === "TILE_CONTENT_TYPE_SHORTS" ? "reel" : "video",
+        type: short ? "reel" : "video",
         originalNode: ytNode,
         id: ytNode.content_id,
         navEndpoint: ytNode.on_select_endpoint,
@@ -291,12 +298,9 @@ export function getVideoData(
           .filter(line => line.length > 0)
           .join("\n"),
         thumbnailImage: thumbnail,
-        duration:
-          ytNode.content_type === "TILE_CONTENT_TYPE_SHORTS"
-            ? "SHORT"
-            : getDurationFromThumbnailOverlays(
-                ytNode.header?.thumbnail_overlays,
-              ),
+        duration: short
+          ? "SHORT"
+          : getDurationFromThumbnailOverlays(ytNode.header?.thumbnail_overlays),
         author: authorObject,
         short_views: views,
         publishDate: published,

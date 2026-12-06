@@ -91,3 +91,54 @@ export function getTileResolutionBadge(
     (lines ?? []).flatMap(line => line.items.map(item => item.badge?.label)),
   );
 }
+
+/** What youtubei.js turns an empty text into. */
+const MISSING_TEXT = "N/A";
+/** Overlay styles that legitimately carry a word instead of a duration. */
+const NON_DURATION_STYLES = new Set(["LIVE", "UPCOMING", "DEFAULT_LIVE"]);
+
+interface TimeStatusOverlay {
+  type: string;
+  text?: string;
+  style?: string;
+}
+
+/**
+ * Whether a TV tile is a short.
+ *
+ * Most surfaces mark shorts with `TILE_CONTENT_TYPE_SHORTS`, but the watch
+ * history delivers them as regular video tiles. There a short is only
+ * recognizable by its time status overlay: it carries a shorts style or no
+ * duration at all, which youtubei.js renders as "N/A". Live and upcoming
+ * entries also lack a duration, so their styles are excluded.
+ */
+export function isShortsTile(
+  contentType: string | undefined,
+  thumbnailOverlays: readonly Helpers.YTNode[] | undefined,
+): boolean {
+  if (contentType === "TILE_CONTENT_TYPE_SHORTS") {
+    return true;
+  }
+
+  if (contentType !== "TILE_CONTENT_TYPE_VIDEO") {
+    return false;
+  }
+
+  const timeStatus = thumbnailOverlays?.find(
+    overlay => overlay.type === "ThumbnailOverlayTimeStatus",
+  ) as TimeStatusOverlay | undefined;
+
+  if (!timeStatus) {
+    return false;
+  }
+
+  if (timeStatus.style === "SHORTS") {
+    return true;
+  }
+
+  const text = timeStatus.text?.trim();
+  return (
+    (!text || text === MISSING_TEXT) &&
+    !NON_DURATION_STYLES.has(timeStatus.style ?? "")
+  );
+}
