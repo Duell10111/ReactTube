@@ -89,6 +89,20 @@ test("marks a short cropped out of its portrait shape with a badge", () => {
   assert.ok(!croppedVideo.badges.some(badge => badge.id === "shorts"));
 });
 
+test("does not show the extraction's shorts marker as a duration", () => {
+  const short = video({type: "reel", duration: "SHORT"});
+  const cropped = createMediaCardViewModel(short, {
+    translate: t,
+    thumbnailAspectRatio: 16 / 9,
+  });
+
+  assert.deepEqual(
+    cropped.badges.map(badge => badge.id),
+    ["shorts"],
+  );
+  assert.ok(!cropped.badges.some(badge => badge.label === "SHORT"));
+});
+
 test("falls back to the precomposed subtitle when no metadata parts exist", () => {
   const model = createMediaCardViewModel(
     video({subtitle: "A channel · 1.2M views"}),

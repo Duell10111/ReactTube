@@ -165,6 +165,13 @@ function getMetadata(element: ElementData, translate: Translate): string[] {
   }
 }
 
+/**
+ * What the TV tile extraction stores as the duration of a short. It is a
+ * marker, not a length, so it never becomes a badge; a cropped short gets the
+ * translated shorts badge instead.
+ */
+const shortsDurationMarker = "SHORT";
+
 function getBadges(
   element: ElementData,
   translate: Translate,
@@ -210,7 +217,7 @@ function getBadges(
       tone: "live",
       icon: "record",
     });
-  } else if (element.duration) {
+  } else if (element.duration && element.duration !== shortsDurationMarker) {
     badges.push({id: "duration", label: element.duration, tone: "neutral"});
   }
 
