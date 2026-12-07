@@ -76,6 +76,22 @@ jobs:
           siri-enabled: "false"
           artifact-name: reacttube-ios-no-siri
           release-tag: ${{ env.RELEASE_TAG }}
+      # SideStore/AltStore source pointing at this release's phone IPA. Users
+      # add releases/latest/download/apps.json, so the newest release wins.
+      - name: Generate SideStore source
+        if: env.RELEASE_TAG != ''
+        run: >-
+          node scripts/generate-sidestore-source.js
+          --ipa build-artifacts/reacttube-ios-no-siri.ipa
+          --tag "$RELEASE_TAG" --config app.json
+          --output build-artifacts/apps.json
+      - name: Upload SideStore source to release
+        if: env.RELEASE_TAG != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: build-artifacts/apps.json
+          fail_on_unmatched_files: true
 
   build_ios_without_signing_siri:
     name: Build iOS with Siri (unsigned, experimental)
