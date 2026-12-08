@@ -212,6 +212,22 @@ const youTubeHosts = new Set([
   "music.youtube.com",
 ]);
 
+// Single-segment YouTube paths that are pages, not legacy channel names.
+const youTubePages = new Set([
+  "about",
+  "account",
+  "feed",
+  "gaming",
+  "howyoutubeworks",
+  "kids",
+  "logout",
+  "premium",
+  "redirect",
+  "results",
+  "signin",
+  "upload",
+]);
+
 const videoIdPattern = /^[\w-]{11}$/;
 
 function videoTarget(
@@ -276,6 +292,10 @@ export function resolveDescriptionLink(link: string): DescriptionLinkTarget {
     return {kind: "channel", channelId: second};
   }
   if (first?.startsWith("@") || first === "c" || first === "user") {
+    return {kind: "resolve", url: link};
+  }
+  // Legacy custom channel URLs such as youtube.com/AutoFocus.
+  if (path.length === 1 && !youTubePages.has(first.toLowerCase())) {
     return {kind: "resolve", url: link};
   }
 

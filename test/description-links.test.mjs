@@ -84,6 +84,10 @@ test("keeps YouTube links in the app", () => {
     kind: "resolve",
     url: "https://www.youtube.com/@handle",
   });
+  assert.deepEqual(resolveDescriptionLink("http://youtube.com/AutoFocus"), {
+    kind: "resolve",
+    url: "http://youtube.com/AutoFocus",
+  });
 });
 
 test("opens every other address outside the app", () => {
@@ -91,6 +95,8 @@ test("opens every other address outside the app", () => {
     "https://example.com/watch?v=dQw4w9WgXcQ",
     "https://www.youtube.com/watch?v=short",
     "https://www.youtube.com/feed/trending",
+    "https://www.youtube.com/premium",
+    "https://www.youtube.com/redirect?q=https%3A%2F%2Fexample.com",
     "not a url",
   ]) {
     assert.deepEqual(resolveDescriptionLink(url), {kind: "external", url});
