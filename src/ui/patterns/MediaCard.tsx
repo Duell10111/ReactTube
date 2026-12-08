@@ -112,6 +112,7 @@ function MediaCardTouch({
     model.author?.thumbnailUrl && !centered ? (
       <Image
         accessibilityIgnoresInvertColors
+        cachePolicy={"memory-disk"}
         contentFit={"cover"}
         source={{
           uri: resolveThumbnailUrl(model.author.thumbnailUrl, avatarSize),

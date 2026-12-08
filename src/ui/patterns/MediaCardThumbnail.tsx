@@ -109,6 +109,11 @@ export function MediaCardThumbnail({
       {source && !failed ? (
         <Image
           accessibilityIgnoresInvertColors
+          /* Rotating a tablet regroups the feed rows, which remounts every
+           * card. Keeping decoded thumbnails in memory lets a remounted card
+           * show its image at once instead of flashing empty while it is read
+           * from disk again. */
+          cachePolicy={"memory-disk"}
           contentFit={"cover"}
           onError={() => setFailed(true)}
           /* A recycled cell reuses the view, so the previous bitmap is released

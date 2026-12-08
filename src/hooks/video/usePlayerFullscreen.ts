@@ -2,10 +2,12 @@ import {DeviceType, deviceType} from "expo-device";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {DeviceMotion} from "expo-sensors";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {BackHandler, Platform} from "react-native";
+import {BackHandler, Platform, useWindowDimensions} from "react-native";
 
 import {
+  FULLSCREEN_ROTATION_TIMEOUT_MS,
   classifyDeviceOrientation,
+  getPresentedFullscreen,
   getRotationFullscreenAction,
   type GravityVector,
   initialRotationState,
@@ -43,7 +45,9 @@ interface PlayerFullscreenOptions {
  * The player itself only grows to fill the screen; this hook handles what
  * belongs to the screen around it: the hardware back button leaves full
  * screen first, and a phone turns to landscape. The status bar and the
- * Android navigation bar are hidden declaratively by the watch view. A tablet
+ * Android navigation bar are hidden declaratively by the watch view. On a
+ * phone, the returned `fullscreen` follows the interface orientation so the
+ * layout switches together with the turn rather than before it. A tablet
  * keeps its orientation — it has room for a 16:9 player either way, and
  * forcing a rotation there would be surprising.
  */
@@ -54,6 +58,30 @@ export default function usePlayerFullscreen({
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(fullscreen);
   fullscreenRef.current = fullscreen;
+
+  // The requested state for which the rotation timeout has run out; see
+  // `getPresentedFullscreen`. It starts settled, so a phone that is already in
+  // landscape when the player opens does not show the full screen layout.
+  const [timedOutFor, setTimedOutFor] = useState(fullscreen);
+  const {width, height} = useWindowDimensions();
+  const presentedFullscreen = isPhone
+    ? getPresentedFullscreen(
+        fullscreen,
+        width > height,
+        timedOutFor === fullscreen,
+      )
+    : fullscreen;
+
+  useEffect(() => {
+    if (!isPhone) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setTimedOutFor(fullscreen),
+      FULLSCREEN_ROTATION_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [fullscreen]);
 
   const toggleFullscreen = useCallback(
     () => setFullscreen(value => !value),
@@ -152,7 +180,7 @@ export default function usePlayerFullscreen({
     };
   }, [active, followRotation]);
 
-  return {fullscreen, setFullscreen, toggleFullscreen};
+  return {fullscreen: presentedFullscreen, setFullscreen, toggleFullscreen};
 }
 
 /** `OTHER` and `UNKNOWN` cannot be passed back to `lockAsync`. */

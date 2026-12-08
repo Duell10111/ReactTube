@@ -48,6 +48,7 @@ export function ChannelAvatar({
           {borderColor: selected ? theme.colors.brand : "transparent"},
         ]}>
         <Image
+          cachePolicy={"memory-disk"}
           contentFit={"cover"}
           source={channel.thumbnail ? {uri: channel.thumbnail.url} : undefined}
           style={[styles.avatar, {backgroundColor: theme.colors.surfaceRaised}]}

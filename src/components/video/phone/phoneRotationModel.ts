@@ -150,3 +150,32 @@ export function getRotationFullscreenAction(
   }
   return undefined;
 }
+
+/**
+ * How long the full screen layout waits for the interface to turn. The
+ * rotation normally arrives within a few hundred milliseconds; the timeout
+ * only keeps the layout from getting stuck when an orientation lock fails.
+ */
+export const FULLSCREEN_ROTATION_TIMEOUT_MS = 1000;
+
+/**
+ * Whether a phone shows the full screen layout.
+ *
+ * Full screen on a phone is two steps: the layout grows the player and the
+ * orientation lock turns the interface. Switching the layout right away shows
+ * the full screen player squeezed into portrait for a moment before the turn,
+ * and leaving shows the portrait watch page stretched across landscape. So the
+ * layout follows the interface: it enters once the window is landscape and
+ * leaves once it is portrait again, or when the turn takes too long
+ * (`timedOut`).
+ */
+export function getPresentedFullscreen(
+  requested: boolean,
+  landscape: boolean,
+  timedOut: boolean,
+): boolean {
+  if (requested) {
+    return landscape || timedOut;
+  }
+  return landscape && !timedOut;
+}
