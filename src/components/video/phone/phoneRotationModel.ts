@@ -159,6 +159,17 @@ export function getRotationFullscreenAction(
 export const FULLSCREEN_ROTATION_TIMEOUT_MS = 1000;
 
 /**
+ * How long the details around the player fade out before the interface turns
+ * to full screen. iOS turns a still image of the screen as it was, so without
+ * the fade the portrait watch page shows up sideways until the full screen
+ * layout has been drawn.
+ */
+export const FULLSCREEN_FADE_MS = 150;
+
+/** How long the player takes to grow into, or shrink out of, full screen. */
+export const FULLSCREEN_RESIZE_MS = 250;
+
+/**
  * Whether a phone shows the full screen layout.
  *
  * Full screen on a phone is two steps: the layout grows the player and the

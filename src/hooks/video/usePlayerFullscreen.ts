@@ -5,6 +5,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {BackHandler, Platform, useWindowDimensions} from "react-native";
 
 import {
+  FULLSCREEN_FADE_MS,
   FULLSCREEN_ROTATION_TIMEOUT_MS,
   classifyDeviceOrientation,
   getPresentedFullscreen,
@@ -78,7 +79,8 @@ export default function usePlayerFullscreen({
     }
     const timer = setTimeout(
       () => setTimedOutFor(fullscreen),
-      FULLSCREEN_ROTATION_TIMEOUT_MS,
+      // Entering starts the turn only after the fade; see below.
+      (fullscreen ? FULLSCREEN_FADE_MS : 0) + FULLSCREEN_ROTATION_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
   }, [fullscreen]);
@@ -116,6 +118,9 @@ export default function usePlayerFullscreen({
     const previousLock = ScreenOrientation.getOrientationLockAsync()
       .then(restorableLock, () => ScreenOrientation.OrientationLock.PORTRAIT_UP)
       .then(async lock => {
+        // The watch view fades the details around the player out first, so
+        // the still image iOS turns shows only the player on black.
+        await new Promise(resolve => setTimeout(resolve, FULLSCREEN_FADE_MS));
         await ScreenOrientation.lockAsync(
           ScreenOrientation.OrientationLock.LANDSCAPE,
         );
@@ -180,7 +185,17 @@ export default function usePlayerFullscreen({
     };
   }, [active, followRotation]);
 
-  return {fullscreen: presentedFullscreen, setFullscreen, toggleFullscreen};
+  return {
+    fullscreen: presentedFullscreen,
+    /**
+     * Full screen as the user asked for it. It changes before `fullscreen`
+     * while a phone is still turning, which is when the watch view fades the
+     * details around the player.
+     */
+    requestedFullscreen: fullscreen,
+    setFullscreen,
+    toggleFullscreen,
+  };
 }
 
 /** `OTHER` and `UNKNOWN` cannot be passed back to `lockAsync`. */
