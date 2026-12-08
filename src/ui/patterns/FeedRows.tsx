@@ -15,6 +15,11 @@ interface FeedCardRowProps {
   cardWidth: number;
   /** The feed's horizontal padding. Rows carry it, the scroll view does not. */
   padding: FeedRowPadding;
+  /**
+   * The feed is a grid of only shorts, whose cards already have the narrow
+   * shorts width and keep their portrait shape.
+   */
+  reelGrid?: boolean;
 }
 
 /**
@@ -26,8 +31,14 @@ export function FeedCardRow({
   metrics,
   cardWidth,
   padding,
+  reelGrid = false,
 }: FeedCardRowProps) {
   const missing = metrics.columns - row.items.length;
+  // A short in a video grid gets the full video card width; in portrait shape
+  // that made it several times as tall as its neighbors on TV (e.g. history,
+  // which delivers shorts as regular tiles). It takes the video shape there,
+  // like a short between video cards in a shelf. Touch metrics define no crop.
+  const reelAspectRatio = reelGrid ? undefined : metrics.mixedReelAspectRatio;
 
   return (
     <View style={[styles.row, {gap: metrics.gap}, padding]}>
@@ -36,6 +47,9 @@ export function FeedCardRow({
           element={item}
           key={`${item.id}-${index}`}
           metadataOverlay={metrics.cardPresentation === "overlay"}
+          thumbnailAspectRatio={
+            item.type === "reel" ? reelAspectRatio : undefined
+          }
           width={cardWidth}
         />
       ))}

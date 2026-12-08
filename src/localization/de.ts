@@ -230,6 +230,15 @@ export const de = {
   "history.empty.message":
     "Angesehene Videos erscheinen hier, sobald der Verlauf aktiviert ist.",
   "history.title": "Verlauf",
+  "history.search.placeholder": "In Wiedergabeverlauf suchen",
+  "history.search.clear": "Suche löschen",
+  "history.filter.label": "Verlauf filtern",
+  "history.filter.all": "Alle",
+  "history.filter.videos": "Videos",
+  "history.filter.shorts": "Shorts",
+  "history.noResults.title": "Keine Treffer",
+  "history.noResults.message":
+    "Im bisher geladenen Verlauf passt nichts dazu. Versuche einen anderen Begriff oder Filter.",
   "channel.title": "Kanal",
   "channel.tab.live": "Live",
   "channel.moreAbout": "Über diesen Kanal",

@@ -168,12 +168,13 @@ export function MediaFeed({
               cardWidth={cardWidth}
               metrics={metrics}
               padding={rowPadding}
+              reelGrid={reelGrid}
               row={item}
             />
           );
       }
     },
-    [cardWidth, getShelfSeeAll, listRows, metrics, rowPadding],
+    [cardWidth, getShelfSeeAll, listRows, metrics, reelGrid, rowPadding],
   );
 
   const empty = loading ? (

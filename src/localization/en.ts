@@ -224,6 +224,15 @@ export const en = {
   "history.empty.message":
     "Videos you watch appear here once history is enabled.",
   "history.title": "History",
+  "history.search.placeholder": "Search watch history",
+  "history.search.clear": "Clear search",
+  "history.filter.label": "Filter history",
+  "history.filter.all": "All",
+  "history.filter.videos": "Videos",
+  "history.filter.shorts": "Shorts",
+  "history.noResults.title": "No matches",
+  "history.noResults.message":
+    "Nothing in the history loaded so far matches. Try another term or filter.",
   "channel.title": "Channel",
   "channel.tab.live": "Live",
   "channel.moreAbout": "About this channel",

@@ -5,19 +5,32 @@ import {MediaCardThumbnail} from "./MediaCardThumbnail";
 import {createMediaCardViewModel, mediaCardAspectRatio} from "./mediaCardModel";
 import {useMediaCardPress} from "./useMediaCardPress";
 
+import {useVideoMenu} from "@/context/VideoMenuContext";
 import type {ElementData} from "@/extraction/Types";
 import {useTranslation} from "@/localization";
-import {AppText} from "@/ui/components";
+import {AppIconButton, AppText} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 
 /** Share of the row the thumbnail takes, close to the YouTube app's lists. */
 const thumbnailShare = 0.4;
 const thumbnailMaxWidth = 240;
 
+/** Thumbnail width of a list row `rowWidth` wide; skeletons reuse it. */
+export function getMediaListRowThumbnailWidth(rowWidth: number): number {
+  return Math.min(rowWidth * thumbnailShare, thumbnailMaxWidth);
+}
+
 interface MediaListRowProps {
   element: ElementData;
   /** Width of the whole row; the thumbnail is sized from it. */
   width: number;
+  /**
+   * Adds the overflow action and a long press that open the video menu, as
+   * the history list does. Off by default, so other lists keep their layout.
+   */
+  showVideoMenu?: boolean;
+  /** Lines the title may take; the history list uses three like YouTube. */
+  titleLines?: number;
   testID?: string;
 }
 
@@ -30,11 +43,20 @@ interface MediaListRowProps {
 export const MediaListRow = React.memo(function MediaListRow({
   element,
   width,
+  showVideoMenu = false,
+  titleLines = 2,
   testID,
 }: MediaListRowProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
   const onPress = useMediaCardPress(element);
+  const {open: openVideoMenu} = useVideoMenu();
+  const videoMenu =
+    showVideoMenu &&
+    openVideoMenu &&
+    (element.type === "video" || element.type === "reel")
+      ? () => openVideoMenu(element)
+      : undefined;
   const model = useMemo(
     () =>
       createMediaCardViewModel(element, {
@@ -43,7 +65,7 @@ export const MediaListRow = React.memo(function MediaListRow({
       }),
     [element, t],
   );
-  const thumbnailWidth = Math.min(width * thumbnailShare, thumbnailMaxWidth);
+  const thumbnailWidth = getMediaListRowThumbnailWidth(width);
   // The channel gets a line of its own, as in the YouTube app; the counts
   // follow below it.
   const [first, ...rest] = model.metadata;
@@ -55,6 +77,7 @@ export const MediaListRow = React.memo(function MediaListRow({
       accessibilityHint={model.accessibilityHint}
       accessibilityLabel={model.accessibilityLabel}
       accessibilityRole={"button"}
+      onLongPress={videoMenu}
       onPress={onPress}
       style={({pressed}) => [
         styles.row,
@@ -74,7 +97,7 @@ export const MediaListRow = React.memo(function MediaListRow({
         />
       </View>
       <View style={[styles.text, {gap: theme.spacing.xs}]}>
-        <AppText numberOfLines={2} variant={"titleSmall"}>
+        <AppText numberOfLines={titleLines} variant={"titleSmall"}>
           {model.title}
         </AppText>
         {authorLine ? (
@@ -94,6 +117,14 @@ export const MediaListRow = React.memo(function MediaListRow({
           </AppText>
         ) : null}
       </View>
+      {videoMenu ? (
+        <AppIconButton
+          accessibilityLabel={t("media.moreOptions")}
+          icon={"more-vert"}
+          onPress={videoMenu}
+          testID={"media-list-row-overflow"}
+        />
+      ) : null}
     </Pressable>
   );
 });
