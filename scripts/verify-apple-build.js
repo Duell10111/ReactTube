@@ -410,4 +410,10 @@ if (require.main === module) {
   );
 }
 
-module.exports = {verifyProject, verifyBundle, verifyIpa, verifyWatchPackages};
+module.exports = {
+  verifyProject,
+  verifyBundle,
+  verifyIpa,
+  verifyWatchPackages,
+  readPlist,
+};

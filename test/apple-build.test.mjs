@@ -213,6 +213,24 @@ test("each Apple workflow variant has a distinct artifact and explicit Siri opti
     step => step.name === "Upload APK to Release",
   );
   assert.equal(apkRelease.with.tag_name, "${{ env.RELEASE_TAG }}");
+  const phoneSteps = workflow.jobs.build_ios_without_signing_phone.steps;
+  const sourceStep = phoneSteps.find(
+    step => step.name === "Generate SideStore source",
+  );
+  const sourceUpload = phoneSteps.find(
+    step => step.name === "Upload SideStore source to release",
+  );
+  // The SideStore source must follow the IPA archive in the same job.
+  assert.ok(
+    phoneSteps.indexOf(sourceStep) >
+      phoneSteps.findIndex(step => step.with?.["artifact-name"]),
+  );
+  assert.equal(sourceStep.if, "env.RELEASE_TAG != ''");
+  assert.match(sourceStep.run, /generate-sidestore-source.js/);
+  assert.match(sourceStep.run, /reacttube-ios-no-siri.ipa/);
+  assert.equal(sourceUpload.if, "env.RELEASE_TAG != ''");
+  assert.equal(sourceUpload.with.tag_name, "${{ env.RELEASE_TAG }}");
+  assert.equal(sourceUpload.with.files, "build-artifacts/apps.json");
   const prebuild = YAML.parse(
     readFileSync(
       path.join(root, ".github/actions/prebuild/action.yml"),

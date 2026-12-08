@@ -143,6 +143,17 @@ with its pairing file. SideStore can then install `reacttube-ios-no-siri.ipa`
 and refresh it on the device without a computer. Note that SideStore itself also
 counts towards the 3-app limit.
 
+Instead of importing the IPA manually, add the ReactTube source in SideStore
+(**Sources > +**) so that new releases show up as updates:
+
+```text
+https://github.com/Duell10111/ReactTube/releases/latest/download/apps.json
+```
+
+Every release attaches its own `apps.json`, which points at that release's
+`reacttube-ios-no-siri.ipa`. When SideStore offers to remove app extensions,
+removing them saves the App ID of the embedded Apple Watch app.
+
 ## Apple TV
 
 Sideloadly also lists Apple TV (tvOS) sideloading with
