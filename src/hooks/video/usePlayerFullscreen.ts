@@ -9,6 +9,7 @@ import {
   FULLSCREEN_ROTATION_TIMEOUT_MS,
   classifyDeviceOrientation,
   getPresentedFullscreen,
+  getTabletPresentedFullscreen,
   getRotationFullscreenAction,
   type GravityVector,
   initialRotationState,
@@ -48,7 +49,8 @@ interface PlayerFullscreenOptions {
  * screen first, and a phone turns to landscape. The status bar and the
  * Android navigation bar are hidden declaratively by the watch view. On a
  * phone, the returned `fullscreen` follows the interface orientation so the
- * layout switches together with the turn rather than before it. A tablet
+ * layout switches together with the turn rather than before it; on a tablet
+ * it follows the fade of the details around the player. A tablet
  * keeps its orientation — it has room for a 16:9 player either way, and
  * forcing a rotation there would be surprising.
  */
@@ -60,9 +62,11 @@ export default function usePlayerFullscreen({
   const fullscreenRef = useRef(fullscreen);
   fullscreenRef.current = fullscreen;
 
-  // The requested state for which the rotation timeout has run out; see
-  // `getPresentedFullscreen`. It starts settled, so a phone that is already in
-  // landscape when the player opens does not show the full screen layout.
+  // The requested state for which the wait has run out: the rotation timeout
+  // on a phone (`getPresentedFullscreen`), the fade on a tablet
+  // (`getTabletPresentedFullscreen`). It starts settled, so a phone that is
+  // already in landscape when the player opens does not show the full screen
+  // layout.
   const [timedOutFor, setTimedOutFor] = useState(fullscreen);
   const {width, height} = useWindowDimensions();
   const presentedFullscreen = isPhone
@@ -71,16 +75,15 @@ export default function usePlayerFullscreen({
         width > height,
         timedOutFor === fullscreen,
       )
-    : fullscreen;
+    : getTabletPresentedFullscreen(fullscreen, timedOutFor === fullscreen);
 
   useEffect(() => {
-    if (!isPhone) {
-      return;
-    }
     const timer = setTimeout(
       () => setTimedOutFor(fullscreen),
-      // Entering starts the turn only after the fade; see below.
-      (fullscreen ? FULLSCREEN_FADE_MS : 0) + FULLSCREEN_ROTATION_TIMEOUT_MS,
+      isPhone
+        ? // Entering starts the turn only after the fade; see below.
+          (fullscreen ? FULLSCREEN_FADE_MS : 0) + FULLSCREEN_ROTATION_TIMEOUT_MS
+        : FULLSCREEN_FADE_MS,
     );
     return () => clearTimeout(timer);
   }, [fullscreen]);

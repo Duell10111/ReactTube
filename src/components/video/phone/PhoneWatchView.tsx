@@ -377,25 +377,37 @@ export default function PhoneWatchView({
     resizeTargetWidth,
     resizeWidth,
   ]);
-  const playerResizeStyle = useAnimatedStyle(() =>
-    resizeActive ? {width: resizeWidth.value, height: resizeHeight.value} : {},
-  );
-
   // Layout, not a scale transform: Android's video surface does not follow
   // transforms reliably, and the player keeps its node either way.
-  const playerFrameStyle = useAnimatedStyle(() => ({
-    width: interpolate(
+  // One style sets both sizes in every state. Reanimated keeps a prop an
+  // animated style stops returning, so a separate resize style that went
+  // back to `{}` left the player at its last animated size — after leaving
+  // full screen on a tablet it reached into the column beside it.
+  const playerFrameStyle = useAnimatedStyle(() => {
+    if (resizeActive) {
+      return {width: resizeWidth.value, height: resizeHeight.value};
+    }
+    const frameWidth = interpolate(
       progress.value,
       [0, 1],
       [expandedPlayerWidth, miniSize.width],
       Extrapolation.CLAMP,
-    ),
-  }));
+    );
+    return {width: frameWidth, height: frameWidth / playerAspectRatio};
+  });
+  // The top inset gives way to the player in full screen at the pace of the
+  // resize; switching it with the layout made the player jump up first.
+  const fullscreenProgress = useSharedValue(fullscreen ? 1 : 0);
+  useEffect(() => {
+    fullscreenProgress.value = withTiming(fullscreen ? 1 : 0, {
+      duration: reduceMotion ? 0 : FULLSCREEN_RESIZE_MS,
+    });
+  }, [fullscreen, fullscreenProgress, reduceMotion]);
   const containerStyle = useAnimatedStyle(() => ({
     paddingTop: interpolate(
       progress.value,
       [0, 1],
-      [fullscreen ? 0 : insets.top, 0],
+      [insets.top * (1 - fullscreenProgress.value), 0],
       Extrapolation.CLAMP,
     ),
   }));
@@ -560,7 +572,6 @@ export default function PhoneWatchView({
             ? styles.playerFullscreen
             : {aspectRatio: playerAspectRatio},
         playerFrameStyle,
-        playerResizeStyle,
       ]}>
       {videoUrl && overlayEnabled ? (
         <PhoneOverlayPlayer

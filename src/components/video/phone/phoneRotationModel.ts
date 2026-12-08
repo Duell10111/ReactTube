@@ -190,3 +190,16 @@ export function getPresentedFullscreen(
   }
   return landscape && !timedOut;
 }
+
+/**
+ * Whether a tablet shows the full screen layout. A tablet does not turn, but
+ * switching the layout at once cut the details away mid-fade, so entering
+ * waits for the fade (`faded`); leaving switches back at once and the details
+ * fade in around the shrinking player.
+ */
+export function getTabletPresentedFullscreen(
+  requested: boolean,
+  faded: boolean,
+): boolean {
+  return requested && faded;
+}
