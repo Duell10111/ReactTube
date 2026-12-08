@@ -447,6 +447,7 @@ export const en = {
   "video.action.queue": "Queue",
   "video.description.title": "Description",
   "video.description.empty": "This video has no description.",
+  "video.description.jumpTo": "Jump to {time}",
   "video.comments.title": "Comments",
   "video.comments.count": "{count} comments",
   "video.comments.empty.title": "No comments",

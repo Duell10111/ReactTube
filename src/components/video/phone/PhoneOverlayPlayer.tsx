@@ -125,6 +125,8 @@ interface PhoneOverlayPlayerProps<T> {
 /** What the watch view can do with the player from outside. */
 export interface PhoneOverlayPlayerRef extends VideoPlayerRefs {
   togglePlay: () => void;
+  /** Plays on, also out of the ended state. */
+  play: () => void;
 }
 
 interface SeekIndicator {
@@ -261,6 +263,10 @@ const PhoneOverlayPlayer = forwardRef<
           (await videoRef.current?.getCurrentPositionSeconds()) ??
           currentTimeRef.current,
         togglePlay: () => togglePlayRef.current(),
+        play: () => {
+          setEnded(false);
+          setPaused(false);
+        },
       }),
       [seek],
     );
