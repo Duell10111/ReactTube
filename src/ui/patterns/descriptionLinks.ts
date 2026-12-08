@@ -1,19 +1,24 @@
 export type DescriptionSegment =
   | {kind: "text"; text: string}
   | {kind: "link"; text: string; url: string}
-  | {kind: "timestamp"; text: string; seconds: number};
+  | {kind: "timestamp"; text: string; seconds: number}
+  /** `tag` is the hashtag without its `#`. */
+  | {kind: "hashtag"; text: string; tag: string};
 
 export interface DescriptionSplitOptions {
   /** Also turns `1:23` and `1:02:03` into segments that seek the video. */
   timestamps?: boolean;
   /** Timestamps past the end of the video stay plain text, as on YouTube. */
   maxSeconds?: number;
+  /** Also turns `#tag` into segments that search for the hashtag. */
+  hashtags?: boolean;
 }
 
 export type DescriptionLinkTarget =
   | {kind: "video"; videoId: string; startSeconds?: number}
   | {kind: "playlist"; playlistId: string}
   | {kind: "channel"; channelId: string}
+  | {kind: "hashtag"; tag: string}
   /** A YouTube page (handle, custom URL) whose id only the API can tell. */
   | {kind: "resolve"; url: string}
   | {kind: "external"; url: string};
@@ -69,23 +74,28 @@ function timestampSeconds(match: RegExpMatchArray): number | undefined {
   );
 }
 
-function splitTimestamps(
+/**
+ * Replaces every match of `pattern` in `text` that `toSegment` accepts with
+ * that segment and keeps the text around it.
+ */
+function splitMatches(
   text: string,
-  maxSeconds: number | undefined,
+  pattern: RegExp,
+  toSegment: (match: RegExpMatchArray) => DescriptionSegment | undefined,
 ): DescriptionSegment[] {
   const segments: DescriptionSegment[] = [];
   let textStart = 0;
 
-  for (const match of text.matchAll(timestampPattern)) {
-    const seconds = timestampSeconds(match);
-    if (seconds === undefined || (maxSeconds && seconds > maxSeconds)) {
+  for (const match of text.matchAll(pattern)) {
+    const segment = toSegment(match);
+    if (!segment) {
       continue;
     }
     const start = match.index ?? 0;
     if (start > textStart) {
       segments.push({kind: "text", text: text.slice(textStart, start)});
     }
-    segments.push({kind: "timestamp", text: match[0], seconds});
+    segments.push(segment);
     textStart = start + match[0].length;
   }
 
@@ -96,23 +106,54 @@ function splitTimestamps(
   return segments;
 }
 
+// As on YouTube: letters, digits and underscores, at least one letter (so
+// `#1` stays text), and not glued to a preceding word or entity like `&#39;`.
+const hashtagPattern =
+  /(?<![\p{L}\p{N}_&#/])#([\p{L}\p{M}\p{N}_]*\p{L}[\p{L}\p{M}\p{N}_]*)/gu;
+
 /**
  * Splits a plain-text description into text runs, tappable links and, when
- * asked for, timestamps.
+ * asked for, timestamps and hashtags.
  */
 export function splitDescriptionLinks(
   description: string,
   options: DescriptionSplitOptions = {},
 ): DescriptionSegment[] {
-  const segments = splitLinks(description);
-  if (!options.timestamps) {
-    return segments;
+  let segments = splitLinks(description);
+
+  const refine = (
+    pattern: RegExp,
+    toSegment: (match: RegExpMatchArray) => DescriptionSegment | undefined,
+  ) => {
+    segments = segments.flatMap(segment =>
+      segment.kind === "text"
+        ? splitMatches(segment.text, pattern, toSegment)
+        : [segment],
+    );
+  };
+
+  if (options.timestamps) {
+    refine(timestampPattern, match => {
+      const seconds = timestampSeconds(match);
+      if (
+        seconds === undefined ||
+        (options.maxSeconds && seconds > options.maxSeconds)
+      ) {
+        return undefined;
+      }
+      return {kind: "timestamp", text: match[0], seconds};
+    });
   }
-  return segments.flatMap(segment =>
-    segment.kind === "text"
-      ? splitTimestamps(segment.text, options.maxSeconds)
-      : [segment],
-  );
+
+  if (options.hashtags) {
+    refine(hashtagPattern, match => ({
+      kind: "hashtag",
+      text: match[0],
+      tag: match[1],
+    }));
+  }
+
+  return segments;
 }
 
 function splitLinks(description: string): DescriptionSegment[] {
@@ -223,6 +264,13 @@ export function resolveDescriptionLink(link: string): DescriptionLinkTarget {
   if (first === "playlist") {
     const playlistId = url.searchParams.get("list");
     return playlistId ? {kind: "playlist", playlistId} : external;
+  }
+  if (first === "hashtag" && second) {
+    try {
+      return {kind: "hashtag", tag: decodeURIComponent(second)};
+    } catch {
+      return external;
+    }
   }
   if (first === "channel" && second?.startsWith("UC")) {
     return {kind: "channel", channelId: second};

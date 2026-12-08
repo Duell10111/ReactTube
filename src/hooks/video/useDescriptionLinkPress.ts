@@ -1,6 +1,6 @@
-import {useNavigation} from "@react-navigation/native";
+import {StackActions, useNavigation} from "@react-navigation/native";
 import * as Linking from "expo-linking";
-import {useCallback} from "react";
+import {useCallback, useMemo} from "react";
 
 import {useYoutubeContext} from "@/context/YoutubeContext";
 import useOpenVideo from "@/hooks/video/useOpenVideo";
@@ -22,7 +22,8 @@ export interface DescriptionLinkOptions {
 
 /**
  * Opens a link from a description: YouTube videos, playlists and channels in
- * the app, any other address in the system browser.
+ * the app, any other address in the system browser. Hashtags open a search for
+ * the tag.
  */
 export function useDescriptionLinkPress({
   currentVideoId,
@@ -35,6 +36,20 @@ export function useDescriptionLinkPress({
   const openExternal = useCallback((url: string) => {
     Linking.openURL(url).catch(LOGGER.warn);
   }, []);
+
+  // The app has no hashtag page, so a hashtag searches for itself instead.
+  // Pushed rather than navigated to: when the video was opened from search,
+  // `navigate` would only update that screen underneath the expanded player,
+  // which then has no new route to make room for. Dispatched as an action
+  // because the watch host sits outside the stack and its navigation object
+  // has no `push`.
+  const openHashtag = useCallback(
+    (tag: string) =>
+      navigation.dispatch(
+        StackActions.push("Search", {initialQuery: `#${tag}`}),
+      ),
+    [navigation],
+  );
 
   const openTarget = useCallback(
     (target: DescriptionLinkTarget) => {
@@ -56,6 +71,9 @@ export function useDescriptionLinkPress({
           return;
         case "channel":
           navigation.navigate("ChannelScreen", {channelId: target.channelId});
+          return;
+        case "hashtag":
+          openHashtag(target.tag);
           return;
         case "resolve":
           if (!innerTube) {
@@ -82,11 +100,21 @@ export function useDescriptionLinkPress({
           openExternal(target.url);
       }
     },
-    [currentVideoId, innerTube, navigation, onSeek, openExternal, openVideo],
+    [
+      currentVideoId,
+      innerTube,
+      navigation,
+      onSeek,
+      openExternal,
+      openHashtag,
+      openVideo,
+    ],
   );
 
-  return useCallback(
+  const openLink = useCallback(
     (url: string) => openTarget(resolveDescriptionLink(url)),
     [openTarget],
   );
+
+  return useMemo(() => ({openLink, openHashtag}), [openHashtag, openLink]);
 }

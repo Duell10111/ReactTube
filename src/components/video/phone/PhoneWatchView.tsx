@@ -248,7 +248,7 @@ export default function PhoneWatchView({
       nativePlayerRef.current?.resume();
     }
   }, []);
-  const openDescriptionLink = useDescriptionLinkPress({
+  const descriptionLinks = useDescriptionLinkPress({
     currentVideoId: YTVideoInfo?.id,
     onSeek: seekTo,
   });
@@ -739,7 +739,11 @@ export default function PhoneWatchView({
           durationSeconds={YTVideoInfo?.durationSeconds}
           onLinkPress={url => {
             setPanel(undefined);
-            openDescriptionLink(url);
+            descriptionLinks.openLink(url);
+          }}
+          onHashtagPress={tag => {
+            setPanel(undefined);
+            descriptionLinks.openHashtag(tag);
           }}
           onTimestampPress={seconds => {
             setPanel(undefined);

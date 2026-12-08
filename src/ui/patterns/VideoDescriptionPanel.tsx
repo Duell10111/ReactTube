@@ -3,7 +3,10 @@ import React, {useMemo, useState} from "react";
 import {Platform, ScrollView, StyleSheet, Text, View} from "react-native";
 
 import {splitDescriptionBlocks} from "./descriptionBlocks";
-import {splitDescriptionLinks} from "./descriptionLinks";
+import {
+  type DescriptionSegment,
+  splitDescriptionLinks,
+} from "./descriptionLinks";
 
 import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
@@ -17,6 +20,8 @@ interface VideoDescriptionPanelProps {
   onLinkPress?: (url: string) => void;
   /** Makes timestamps such as `1:23` tappable. Not offered on TV. */
   onTimestampPress?: (seconds: number) => void;
+  /** Makes `#tags` tappable; receives the tag without `#`. Not on TV. */
+  onHashtagPress?: (tag: string) => void;
   /** Timestamps past this point stay plain text. */
   durationSeconds?: number;
 }
@@ -27,6 +32,7 @@ export function VideoDescriptionPanel({
   inSheet = false,
   onLinkPress,
   onTimestampPress,
+  onHashtagPress,
   durationSeconds,
 }: VideoDescriptionPanelProps) {
   const {theme} = useAppTheme();
@@ -41,13 +47,22 @@ export function VideoDescriptionPanel({
   const stepped = Platform.isTV && !inSheet && blocks.length > 0;
   const segments = useMemo(
     () =>
-      description && (onLinkPress || onTimestampPress) && !Platform.isTV
+      description &&
+      (onLinkPress || onTimestampPress || onHashtagPress) &&
+      !Platform.isTV
         ? splitDescriptionLinks(description, {
             timestamps: Boolean(onTimestampPress),
+            hashtags: Boolean(onHashtagPress),
             maxSeconds: durationSeconds,
           })
         : undefined,
-    [description, durationSeconds, onLinkPress, onTimestampPress],
+    [
+      description,
+      durationSeconds,
+      onHashtagPress,
+      onLinkPress,
+      onTimestampPress,
+    ],
   );
 
   return (
@@ -73,10 +88,11 @@ export function VideoDescriptionPanel({
                   return segment.text;
                 }
                 const timestamp = segment.kind === "timestamp";
-                const onPress = timestamp
-                  ? onTimestampPress &&
-                    (() => onTimestampPress(segment.seconds))
-                  : onLinkPress && (() => onLinkPress(segment.url));
+                const onPress = pressHandler(segment, {
+                  onLinkPress,
+                  onTimestampPress,
+                  onHashtagPress,
+                });
                 if (!onPress) {
                   return segment.text;
                 }
@@ -101,6 +117,25 @@ export function VideoDescriptionPanel({
       )}
     </Container>
   );
+}
+
+type SegmentHandlers = Pick<
+  VideoDescriptionPanelProps,
+  "onLinkPress" | "onTimestampPress" | "onHashtagPress"
+>;
+
+function pressHandler(
+  segment: Exclude<DescriptionSegment, {kind: "text"}>,
+  {onLinkPress, onTimestampPress, onHashtagPress}: SegmentHandlers,
+): (() => void) | undefined {
+  switch (segment.kind) {
+    case "link":
+      return onLinkPress && (() => onLinkPress(segment.url));
+    case "timestamp":
+      return onTimestampPress && (() => onTimestampPress(segment.seconds));
+    case "hashtag":
+      return onHashtagPress && (() => onHashtagPress(segment.tag));
+  }
 }
 
 interface DescriptionBlockProps {

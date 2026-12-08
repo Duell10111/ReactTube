@@ -118,3 +118,37 @@ test("skips times that are invalid, past the end or part of something else", () 
     ["10:00"],
   );
 });
+
+test("turns hashtags into search segments only when asked for", () => {
+  const text = "Mehr dazu: #Tech und #größte_Liste!";
+  assert.deepEqual(splitDescriptionLinks(text), [{kind: "text", text}]);
+  assert.deepEqual(splitDescriptionLinks(text, {hashtags: true}), [
+    {kind: "text", text: "Mehr dazu: "},
+    {kind: "hashtag", text: "#Tech", tag: "Tech"},
+    {kind: "text", text: " und "},
+    {kind: "hashtag", text: "#größte_Liste", tag: "größte_Liste"},
+    {kind: "text", text: "!"},
+  ]);
+});
+
+test("leaves numbers, entities, URL fragments and glued words alone", () => {
+  const hashtags = splitDescriptionLinks(
+    "#1 fan&#39;s C# https://example.com/#anchor word#tag ##double (#ok)",
+    {hashtags: true, timestamps: true},
+  ).filter(segment => segment.kind === "hashtag");
+  assert.deepEqual(
+    hashtags.map(segment => segment.tag),
+    ["ok"],
+  );
+});
+
+test("sends YouTube hashtag links to the hashtag search", () => {
+  assert.deepEqual(
+    resolveDescriptionLink("https://www.youtube.com/hashtag/f%C3%BC%C3%9Fe"),
+    {kind: "hashtag", tag: "füße"},
+  );
+  assert.deepEqual(
+    resolveDescriptionLink("https://www.youtube.com/hashtag/%E0%A4%A"),
+    {kind: "external", url: "https://www.youtube.com/hashtag/%E0%A4%A"},
+  );
+});

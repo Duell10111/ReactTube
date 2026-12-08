@@ -51,7 +51,7 @@ export function Channel({channel, channelId}: Props) {
     tabs[0],
   );
   const [aboutOpen, setAboutOpen] = useState(false);
-  const openDescriptionLink = useDescriptionLinkPress();
+  const descriptionLinks = useDescriptionLinkPress();
   const [tabBarOffset, setTabBarOffset] = useState<number>();
   const [pinned, setPinned] = useState(false);
   const {contentPadding, rowPadding} = useFeedGeometry();
@@ -184,7 +184,11 @@ export function Channel({channel, channelId}: Props) {
           inSheet
           onLinkPress={url => {
             setAboutOpen(false);
-            openDescriptionLink(url);
+            descriptionLinks.openLink(url);
+          }}
+          onHashtagPress={tag => {
+            setAboutOpen(false);
+            descriptionLinks.openHashtag(tag);
           }}
         />
       </SheetPanel>
