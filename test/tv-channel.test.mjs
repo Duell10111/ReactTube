@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import {channelMetadataText} from "../src/components/channel/channelMetadata.ts";
 import {
   getTVChannelLayout,
   getTVChannelTabs,
@@ -86,7 +87,12 @@ test("prefers TV channel art and the largest supplied avatar without mutating da
   assert.equal(result.avatar, "large");
   assert.equal(result.banner, "tv-banner");
   assert.equal(result.wideBanner, "web-banner");
-  assert.equal(result.metadata, "@creator · 1 Mio. Abonnenten · 100 Videos");
+  assert.deepEqual(result.metadataItems, [
+    {text: "@creator"},
+    {text: "1 Mio. Abonnenten"},
+    {text: "100 Videos"},
+  ]);
+  assert.equal(result.metadataDelimiter, "·");
   assert.equal(result.description, "Original description");
   assert.equal(thumbnails[0].url, "small");
 });
@@ -115,13 +121,114 @@ test("reads modern page-header art and metadata while tolerating incomplete rows
   });
   assert.equal(result.banner, "page-banner");
   assert.equal(result.wideBanner, "page-banner");
-  assert.equal(result.metadata, "@creator • 20 videos");
+  assert.deepEqual(result.metadataItems, [
+    {text: "@creator"},
+    {text: "20 videos"},
+  ]);
+  assert.equal(result.metadataDelimiter, "•");
   const empty = getTVChannelHeader({metadata: {}});
   assert.equal(empty.avatar, undefined);
   assert.equal(empty.banner, undefined);
   assert.equal(empty.wideBanner, undefined);
-  assert.equal(empty.metadata, undefined);
+  assert.deepEqual(empty.metadataItems, []);
 });
+
+test("separates values that the compact page header divides only by icons", () => {
+  const result = getTVChannelHeader({
+    metadata: {title: "Terra X History"},
+    header: {
+      content: {
+        metadata: {
+          metadata_rows: [
+            {
+              metadata_parts: [
+                {text: textWithRuns([{text: "@TerraXHistory"}])},
+                {
+                  text: textWithRuns([
+                    {
+                      text: "1.44M907",
+                      attachment: {
+                        startIndex: 5,
+                        length: 0,
+                        element: iconElement("YTICON_OUTLINE_VIDEO_S24"),
+                      },
+                    },
+                  ]),
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  });
+  assert.deepEqual(result.metadataItems, [
+    {text: "@TerraXHistory"},
+    {text: "1.44M", icon: "subscribers"},
+    {text: "907", icon: "videos"},
+  ]);
+  assert.equal(
+    channelMetadataText(
+      result.metadataItems,
+      result.metadataDelimiter,
+      (icon, count) => `${count} ${icon}`,
+    ),
+    "@TerraXHistory · 1.44M subscribers · 907 videos",
+  );
+});
+
+test("splits at unknown inline icons without guessing a unit", () => {
+  const result = getTVChannelHeader({
+    metadata: {},
+    header: {
+      content: {
+        metadata: {
+          metadata_rows: [
+            {
+              metadata_parts: [
+                {
+                  text: textWithRuns([
+                    {
+                      text: "AB",
+                      attachment: {
+                        startIndex: 1,
+                        length: 0,
+                        element: iconElement("YTICON_SOMETHING_ELSE"),
+                      },
+                    },
+                  ]),
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  });
+  assert.deepEqual(result.metadataItems, [{text: "A"}, {text: "B"}]);
+  assert.equal(
+    channelMetadataText([], "·", () => "unused"),
+    undefined,
+  );
+});
+
+function iconElement(icon) {
+  return {
+    type: {
+      imageType: {
+        image: {
+          sources: [
+            {customImageSource: {youtubeIconSource: {clientResource: {icon}}}},
+          ],
+        },
+      },
+    },
+  };
+}
+
+function textWithRuns(runs) {
+  return {runs, toString: () => runs.map(run => run.text).join("")};
+}
 
 test("turns first-page failure into a retryable error, then replaces it on success", async () => {
   let fail = true;

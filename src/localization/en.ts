@@ -238,6 +238,8 @@ export const en = {
   "channel.moreAbout": "About this channel",
   "channel.aboutTitle": "About {channel}",
   "channel.noDescription": "This channel has no description.",
+  "channel.subscriberCount": "{count} subscribers",
+  "channel.videoCount": "{count} videos",
   "channel.empty.title": "No content yet",
   "channel.empty.message":
     "This channel has no content in this section yet. Try another tab.",

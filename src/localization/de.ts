@@ -244,6 +244,8 @@ export const de = {
   "channel.moreAbout": "Über diesen Kanal",
   "channel.aboutTitle": "Über {channel}",
   "channel.noDescription": "Dieser Kanal hat keine Beschreibung.",
+  "channel.subscriberCount": "{count} Abonnenten",
+  "channel.videoCount": "{count} Videos",
   "channel.empty.title": "Noch keine Inhalte",
   "channel.empty.message":
     "Dieser Kanal hat hier noch keine Inhalte. Wähle einen anderen Tab.",

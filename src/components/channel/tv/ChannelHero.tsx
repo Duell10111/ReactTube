@@ -11,6 +11,7 @@ import Svg, {Defs, LinearGradient, Rect, Stop} from "react-native-svg";
 
 import {getTVChannelLayout} from "./channelModel";
 
+import {ChannelMetadataLine} from "@/components/channel/ChannelMetadataLine";
 import type {getTVChannelHeader} from "@/extraction/tvChannelHeader";
 import {useTranslation} from "@/localization";
 import {AppButton, AppText} from "@/ui/components";
@@ -162,13 +163,12 @@ export function ChannelHero({
               }}>
               {header.title ?? t("channel.title")}
             </AppText>
-            {!collapsed && header.metadata ? (
-              <AppText
-                color={"textSecondary"}
-                variant={"bodySmall"}
-                numberOfLines={1}>
-                {header.metadata}
-              </AppText>
+            {!collapsed ? (
+              <ChannelMetadataLine
+                delimiter={header.metadataDelimiter}
+                items={header.metadataItems}
+                numberOfLines={1}
+              />
             ) : null}
           </View>
         </View>

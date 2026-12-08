@@ -5,6 +5,26 @@ interface ImageSource {
 
 interface TextSource {
   toString(): string;
+  runs?: {
+    text: string;
+    attachment?: {
+      startIndex?: number;
+      length?: number;
+      element?: {
+        type?: {
+          imageType?: {
+            image?: {
+              sources?: {
+                customImageSource?: {
+                  youtubeIconSource?: {clientResource?: {icon?: string}};
+                };
+              }[];
+            };
+          };
+        };
+      };
+    };
+  }[];
 }
 
 interface ChannelHeaderSource {
@@ -40,19 +60,86 @@ function largestImage(images?: ImageSource[]) {
   )?.url;
 }
 
+export type ChannelMetadataIcon = "subscribers" | "videos";
+
+export interface ChannelMetadataItem {
+  text: string;
+  /** Drawn before the text in place of a unit, as on YouTube. */
+  icon?: ChannelMetadataIcon;
+}
+
+type InlineAttachment = NonNullable<
+  NonNullable<TextSource["runs"]>[number]["attachment"]
+>;
+
+function iconOf(attachment: InlineAttachment): ChannelMetadataIcon | undefined {
+  const name =
+    attachment.element?.type?.imageType?.image?.sources?.[0]?.customImageSource
+      ?.youtubeIconSource?.clientResource?.icon ?? "";
+  if (name.includes("VIDEO")) {
+    return "videos";
+  }
+  if (name.includes("PERSON")) {
+    return "subscribers";
+  }
+  return undefined;
+}
+
+/**
+ * Splits a text where YouTube draws inline icons between values.
+ *
+ * The compact channel header sends e.g. "1.44M907" with a zero-length video
+ * icon at index 5 as the only separator, and a person icon in front of the
+ * whole text. youtubei.js keeps the inline icon on the run without cutting the
+ * text, and drops the leading icon. A text that holds a video icon is that
+ * compact count line, so its first value is taken as the subscriber count.
+ */
+function splitAtInlineIcons(text: TextSource): ChannelMetadataItem[] {
+  const runs = text.runs ?? [];
+  const content = runs.map(run => run.text).join("");
+  const cuts = runs
+    .flatMap(run => (run.attachment ? [run.attachment] : []))
+    .filter(attachment => attachment.length === 0)
+    .map(attachment => ({
+      index: attachment.startIndex ?? 0,
+      icon: iconOf(attachment),
+    }))
+    .filter(cut => cut.index > 0 && cut.index < content.length)
+    .sort((a, b) => a.index - b.index);
+
+  if (cuts.length === 0) {
+    return [{text: text.toString()}];
+  }
+
+  const leadingIcon: ChannelMetadataIcon | undefined = cuts.some(
+    cut => cut.icon === "videos",
+  )
+    ? "subscribers"
+    : undefined;
+
+  return [{index: 0, icon: leadingIcon}, ...cuts]
+    .map((cut, i) => ({
+      text: content.slice(cut.index, cuts[i]?.index).trim(),
+      ...(cut.icon ? {icon: cut.icon} : {}),
+    }))
+    .filter(item => item.text.length > 0);
+}
+
 /** Supports both the classic channel header and YouTube's page-header view. */
 export function getTVChannelHeader(channel: ChannelHeaderSource) {
   const {metadata, header} = channel;
   const pageMetadata = header?.content?.metadata;
-  const metadataParts = pageMetadata
+  const metadataItems: ChannelMetadataItem[] = pageMetadata
     ? pageMetadata.metadata_rows.flatMap(row =>
-        (row.metadata_parts ?? [])
-          .map(part => part.text?.toString())
-          .filter(Boolean),
+        (row.metadata_parts ?? []).flatMap(part =>
+          part.text ? splitAtInlineIcons(part.text) : [],
+        ),
       )
     : [header?.channel_handle, header?.subscribers, header?.videos_count]
         .map(part => part?.toString())
-        .filter(Boolean);
+        .filter((text): text is string => Boolean(text))
+        .map(text => ({text}));
+  const fallback = header?.metadata?.toString();
   const wideBanner =
     largestImage(header?.banner) ??
     largestImage(header?.content?.banner?.image);
@@ -63,9 +150,13 @@ export function getTVChannelHeader(channel: ChannelHeaderSource) {
     banner: largestImage(header?.tv_banner) ?? wideBanner,
     // Phones show the banner as a wide strip, which the web artwork is cut for.
     wideBanner: wideBanner ?? largestImage(header?.tv_banner),
-    metadata:
-      // YouTube sends the page-header delimiter without surrounding spaces.
-      metadataParts.join(` ${pageMetadata?.delimiter?.trim() || "·"} `) ||
-      header?.metadata?.toString(),
+    metadataItems:
+      metadataItems.length > 0
+        ? metadataItems
+        : fallback
+          ? [{text: fallback}]
+          : [],
+    // YouTube sends the page-header delimiter without surrounding spaces.
+    metadataDelimiter: pageMetadata?.delimiter?.trim() || "·",
   };
 }
