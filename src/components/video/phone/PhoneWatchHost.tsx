@@ -400,8 +400,23 @@ function WatchSheet({
       }),
   );
 
+  // Expanded, the sheet and its content fill the host by layout rather than
+  // by the measured size. iOS starts turning the window before JS hears of
+  // the new size; a fixed size kept the portrait shape for those frames and
+  // the screen underneath showed beside the player.
   const sheetStyle = useAnimatedStyle(() => {
     const p = progress.value;
+    if (p === 0) {
+      return {
+        left: 0,
+        top: 0,
+        width: "100%",
+        height: "100%",
+        borderRadius: 0,
+        opacity: fade.value,
+        transform: [{translateY: enter.value}],
+      };
+    }
     return {
       left: p * miniX.value,
       top: p * miniY.value,
@@ -412,6 +427,9 @@ function WatchSheet({
       transform: [{translateY: enter.value}],
     };
   });
+  const contentStyle = useAnimatedStyle(() =>
+    progress.value === 0 ? {width: "100%", height: "100%"} : {width, height},
+  );
 
   return (
     <Animated.View
@@ -421,7 +439,7 @@ function WatchSheet({
        * The content keeps the full screen size while the sheet clips it, so
        * the feed is not laid out again on every frame of the transition.
        */}
-      <View style={{width, height}}>
+      <Animated.View style={contentStyle}>
         <PhoneWatchView
           minimizable={minimizable}
           miniGesture={miniGesture}
@@ -436,7 +454,7 @@ function WatchSheet({
           progress={progress}
           target={session.target}
         />
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
