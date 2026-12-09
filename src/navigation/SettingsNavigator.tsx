@@ -15,6 +15,7 @@ import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSe
 import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
+import {AppIconButton} from "@/ui/components";
 
 export type SettingsStackParamList = {
   Root: undefined;
@@ -43,7 +44,18 @@ export default function SettingsNavigator() {
       <Stack.Screen
         name={"Root"}
         component={SettingsScreen}
-        options={{title: t("navigation.settings")}}
+        options={({navigation}) => ({
+          title: t("navigation.settings"),
+          // The first screen of this nested stack has nothing to pop, so
+          // the header needs its own button to leave the settings.
+          headerLeft: () => (
+            <AppIconButton
+              accessibilityLabel={t("common.back")}
+              icon={Platform.OS === "ios" ? "arrow-back-ios-new" : "arrow-back"}
+              onPress={() => navigation.getParent()?.goBack()}
+            />
+          ),
+        })}
       />
       <Stack.Screen
         name={"LanguageSelector"}
