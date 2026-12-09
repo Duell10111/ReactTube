@@ -16,6 +16,7 @@ import {
   getFeedMetrics,
   getTVCardThumbnailWidth,
   getTVCardWidthForVideoHeight,
+  getTouchReelWidthForVideoHeight,
   isReelGrid,
   isShelfItem,
   resolveFeedWidth,
@@ -530,6 +531,21 @@ test("TV shorts between videos take the shape of a video card", () => {
     tvThumbnailHeight(tv.mixedReelCardWidth, tv.mixedReelAspectRatio),
     tvThumbnailHeight(tv.shelfCardWidth, 16 / 9),
   );
+});
+
+test("Touch shorts between videos are as tall as a whole video card", () => {
+  for (const layout of ["compact", "medium", "expanded"]) {
+    const metrics = getFeedMetrics(layout);
+    const reelHeight = metrics.mixedReelCardWidth / (9 / 16);
+    // Video thumbnail plus the two-line title and two-line metadata block.
+    const videoHeight = metrics.shelfCardWidth / (16 / 9) + 8 + 44 + 40;
+
+    assert.equal(metrics.mixedReelAspectRatio, undefined);
+    assert.equal(metrics.mixedReelMetadataOverlay, true);
+    assert.ok(metrics.mixedReelCardWidth < metrics.shelfCardWidth);
+    assert.ok(Math.abs(reelHeight - videoHeight) < 2);
+  }
+  assert.equal(getTouchReelWidthForVideoHeight(220), 121);
 });
 
 test("TV shorts-only cards stay readable and fit below a channel's tabs", () => {

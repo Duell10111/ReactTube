@@ -71,10 +71,12 @@ export function MediaCardRow({
           width={metrics.reelCardWidth}
         />
       ) : (
-        // Between video cards a short takes their shape, cropped so its title
-        // keeps a readable width.
+        // Between video cards a short matches their height: on TV cropped to
+        // their shape so its title keeps a readable width, on touch as a
+        // narrower portrait card with its title on the thumbnail.
         <MediaCard
           element={item}
+          metadataOverlay={metrics.mixedReelMetadataOverlay}
           thumbnailAspectRatio={metrics.mixedReelAspectRatio}
           width={metrics.mixedReelCardWidth}
         />
@@ -83,6 +85,7 @@ export function MediaCardRow({
       metrics.channelCardWidth,
       metrics.mixedReelAspectRatio,
       metrics.mixedReelCardWidth,
+      metrics.mixedReelMetadataOverlay,
       metrics.reelCardWidth,
       metrics.shelfCardWidth,
       onlyChannels,
