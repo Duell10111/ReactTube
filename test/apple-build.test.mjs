@@ -209,10 +209,32 @@ test("each Apple workflow variant has a distinct artifact and explicit Siri opti
     // Release builds must compile the tagged commit, not the default branch.
     assert.equal(checkout.with.ref, "${{ env.RELEASE_TAG }}");
   }
-  const apkRelease = workflow.jobs.build_apk_without_signing_phone.steps.find(
-    step => step.name === "Upload APK to Release",
+  const apkBuilds = Object.values(workflow.jobs)
+    .map(job =>
+      job.steps.find(step => step.uses === "./.github/actions/android-apk"),
+    )
+    .filter(Boolean);
+  assert.deepEqual(
+    apkBuilds.map(step => [step.with["artifact-name"], step.with["is-tv"]]),
+    [
+      ["reacttube-android", "false"],
+      ["reacttube-android-tv", "true"],
+    ],
   );
-  assert.equal(apkRelease.with.tag_name, "${{ env.RELEASE_TAG }}");
+  for (const step of apkBuilds)
+    assert.equal(step.with["release-tag"], "${{ env.RELEASE_TAG }}");
+  const apkAction = YAML.parse(
+    readFileSync(
+      path.join(root, ".github/actions/android-apk/action.yml"),
+      "utf8",
+    ),
+  );
+  const apkRelease = apkAction.runs.steps.find(
+    step => step.name === "Upload APK to release",
+  );
+  assert.equal(apkRelease.if, "inputs.release-tag != ''");
+  assert.equal(apkRelease.with.tag_name, "${{ inputs.release-tag }}");
+  assert.equal(apkRelease.with.fail_on_unmatched_files, true);
   const phoneSteps = workflow.jobs.build_ios_without_signing_phone.steps;
   const sourceStep = phoneSteps.find(
     step => step.name === "Generate SideStore source",
