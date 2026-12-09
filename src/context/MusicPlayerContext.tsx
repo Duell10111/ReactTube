@@ -10,6 +10,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -20,6 +21,7 @@ import Logger from "../utils/Logger";
 import {YTNodes} from "../utils/Youtube";
 
 import {useAppData} from "@/context/AppDataContext";
+import {useNetworkStatus} from "@/context/NetworkContext";
 import {useYoutubeContext} from "@/context/YoutubeContext";
 import {
   getTrackInfoForVideo,
@@ -51,6 +53,7 @@ import {
   clampPlaybackPosition,
   shouldResumeAudioAfterVideo,
 } from "@/utils/music/MusicVideoMode";
+import {NetworkRecovery} from "@/utils/music/NetworkRecovery";
 import {
   getNextPlaylistItem,
   getPreviousPlaylistItem,
@@ -58,6 +61,7 @@ import {
   shouldRepeatCurrent,
   shufflePlaylistAfterCurrent,
 } from "@/utils/music/PlaylistPlayback";
+import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
 
 export type {RepeatOption} from "@/utils/music/PlaylistPlayback";
 
@@ -132,6 +136,8 @@ interface MusicPlayerContextType {
   playbackStatus: MusicPlaybackStatus;
   playbackError?: MusicPlaybackError;
   play: () => void;
+  /** Reloads the current track after a failure, or loads the one that failed. */
+  retryPlayback: () => void;
   pause: () => void;
   previous: () => Promise<void>;
   next: () => Promise<void>;
@@ -147,6 +153,9 @@ interface MusicPlayerContextType {
 }
 
 const LOGGER = Logger.extend("MUSIC_CTX");
+
+/** How long playback may keep buffering after a reconnect before reloading. */
+const STALLED_AFTER_RECONNECT_MS = 8_000;
 
 // @ts-ignore
 const MusicPlayerCtx = createContext<MusicPlayerContextType>({});
@@ -239,6 +248,35 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   /** The latest selected track, already set while its state update is pending. */
   const selectedTrack = useRef<YTTrackInfo | undefined>(undefined);
 
+  // On the go the connection drops between cells or in tunnels. A failure
+  // caused by that says nothing about the track, so instead of ending in an
+  // error state the player remembers what failed and repeats it once the
+  // connection is back; see `NetworkRecovery`.
+  const {offline, connectionLost} = useNetworkStatus();
+  const networkDown = offline || connectionLost;
+  const networkDownRef = useRef(networkDown);
+  networkDownRef.current = networkDown;
+  const recovery = useMemo(
+    () => new NetworkRecovery({delayMs: retryDelayMs}),
+    [],
+  );
+  useEffect(() => {
+    recovery.setNetworkDown(networkDown);
+  }, [networkDown, recovery]);
+  useEffect(() => () => recovery.cancel(), [recovery]);
+  const isConnectivityFailure = useCallback(
+    (error?: unknown) => networkDownRef.current || isNetworkError(error),
+    [],
+  );
+  const showWaitingForNetwork = useCallback((trackId?: string) => {
+    setPlaybackStatus("error");
+    setPlaybackError({
+      code: "network",
+      message: translationRef.current("music.error.network.message"),
+      trackId,
+    });
+  }, []);
+
   // Video mode
   const [videoMode, setVideoMode] = useState(false);
   const playbackOwner = useRef<MusicPlaybackOwner>("audio");
@@ -255,18 +293,19 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
 
   const selectResolvedTrack = useCallback(
     async (
-      request: Promise<YTTrackInfo>,
+      request: () => Promise<YTTrackInfo>,
       onSelected?: (track: YTTrackInfo) => void,
     ): Promise<YTTrackInfo | undefined> => {
       const generation = ++selectionGeneration.current;
 
       try {
-        const track = await request;
+        const track = await request();
         if (generation !== selectionGeneration.current) {
           LOGGER.debug(`Discarding stale track request for ${track.id}`);
           return undefined;
         }
 
+        recovery.succeeded();
         selectedTrack.current = track;
         setCurrentVideoData(track);
         onSelected?.(track);
@@ -277,6 +316,32 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         }
 
         LOGGER.warn(error);
+        if (isConnectivityFailure(error)) {
+          // Load the track once the connection is back, unless the user
+          // picked another one in the meantime.
+          recovery.schedule(() => {
+            if (generation === selectionGeneration.current) {
+              selectResolvedTrack(request, onSelected).catch(LOGGER.warn);
+            }
+          });
+          // Offline, the app-wide notice already says why; a flaky
+          // connection that still looks online gets its own hint.
+          if (!networkDownRef.current) {
+            showMessage({
+              type: "warning",
+              message: translationRef.current("music.error.network.title"),
+              description: translationRef.current(
+                "music.error.network.message",
+              ),
+            });
+          }
+          // A track that keeps playing is not interrupted; one that ended
+          // shows that the next one is on its way.
+          if (!TrackPlayer.isPlaying()) {
+            showWaitingForNetwork(selectedTrack.current?.id);
+          }
+          return undefined;
+        }
         showMessage({
           type: "warning",
           message: translationRef.current("music.error.loading"),
@@ -285,7 +350,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         return undefined;
       }
     },
-    [],
+    [isConnectivityFailure, recovery, showWaitingForNetwork],
   );
 
   // Automix data
@@ -521,46 +586,49 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     upNextUpdate = true,
     addToUpNext = false,
   ) => {
-    selectResolvedTrack(videoExtractor(videoData), curVideoData => {
-      if (upNextUpdate) {
-        fetchUpNextPlaylist(curVideoData);
-        automix && fetchUpNextAutomixPlaylist(curVideoData);
-      } else if (addToUpNext && playlist) {
-        const playlistItem: YTPlaylistPanelItem = {
-          ...videoData,
-          selected: false,
-        };
-        setPlaylist(prevState => {
-          // Fallback for typechecks
-          if (!prevState) {
-            return undefined;
-          }
-          return {
-            ...prevState,
-            items: [...prevState?.items, playlistItem],
+    selectResolvedTrack(
+      () => videoExtractor(videoData),
+      curVideoData => {
+        if (upNextUpdate) {
+          fetchUpNextPlaylist(curVideoData);
+          automix && fetchUpNextAutomixPlaylist(curVideoData);
+        } else if (addToUpNext && playlist) {
+          const playlistItem: YTPlaylistPanelItem = {
+            ...videoData,
+            selected: false,
           };
-        });
+          setPlaylist(prevState => {
+            // Fallback for typechecks
+            if (!prevState) {
+              return undefined;
+            }
+            return {
+              ...prevState,
+              items: [...prevState?.items, playlistItem],
+            };
+          });
 
-        // Update Automix Playlist to remove selected item
-        setAutomixPlaylist(prevState => {
-          // Skip if automix not fetched
-          if (!prevState) {
-            return undefined;
-          }
-          return {
-            ...prevState,
-            items: [...prevState.items.filter(i => i.id !== playlistItem.id)],
-          };
-        });
-      }
-    }).catch(LOGGER.warn);
+          // Update Automix Playlist to remove selected item
+          setAutomixPlaylist(prevState => {
+            // Skip if automix not fetched
+            if (!prevState) {
+              return undefined;
+            }
+            return {
+              ...prevState,
+              items: [...prevState.items.filter(i => i.id !== playlistItem.id)],
+            };
+          });
+        }
+      },
+    ).catch(LOGGER.warn);
   };
   const setPlaylistViaEndpoint = (
     endpoint: YTNodes.NavigationEndpoint,
     upNextUpdate = true,
   ) => {
     selectResolvedTrack(
-      videoExtractorNavigationEndpoint(endpoint),
+      () => videoExtractorNavigationEndpoint(endpoint),
       curVideoData => {
         if (upNextUpdate) {
           fetchUpNextPlaylist(curVideoData);
@@ -571,24 +639,22 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   };
 
   const setPlaylistViaLocalDownload = async (id: string) => {
-    await selectResolvedTrack(
-      (async () => {
-        const localTrack = await getTrackInfoForVideo(id);
-        if (!localTrack?.localFileUrl) {
-          throw new Error("Downloaded audio file is not available");
-        }
+    await selectResolvedTrack(async () => {
+      const localTrack = await getTrackInfoForVideo(id);
+      if (!localTrack?.localFileUrl) {
+        throw new Error("Downloaded audio file is not available");
+      }
 
-        const resolved = await resolveAudioStreamingSource(youtube, id, {
-          localUrl: localTrack.localFileUrl,
-          localLoudnessDb: localTrack.localLoudnessDb,
-        });
-        if (!resolved) {
-          throw new Error("Downloaded audio source is not playable");
-        }
+      const resolved = await resolveAudioStreamingSource(youtube, id, {
+        localUrl: localTrack.localFileUrl,
+        localLoudnessDb: localTrack.localLoudnessDb,
+      });
+      if (!resolved) {
+        throw new Error("Downloaded audio source is not playable");
+      }
 
-        return {...localTrack, audioSource: resolved.source};
-      })(),
-    );
+      return {...localTrack, audioSource: resolved.source};
+    });
   };
 
   const refreshActiveSource = useCallback(
@@ -650,12 +716,29 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         }
 
         activeTrack.current = refreshedTrack;
+        recovery.succeeded();
         setSourceExpiresAt(resolved.source.expires?.getTime());
         LOGGER.info(`Refreshed ${reason} audio source for ${track.id}`);
         return true;
       })()
         .catch((error: any) => {
           if (generation !== playbackGeneration.current) {
+            return false;
+          }
+
+          if (isConnectivityFailure(error)) {
+            LOGGER.warn(
+              `Refreshing ${reason} audio source for ${
+                activeTrack.current?.id ?? "unknown"
+              } waits for the connection: `,
+              error,
+            );
+            showWaitingForNetwork(activeTrack.current?.id);
+            recovery.schedule(() => {
+              if (generation === playbackGeneration.current) {
+                refreshActiveSource(generation, reason).catch(LOGGER.warn);
+              }
+            });
             return false;
           }
 
@@ -688,8 +771,35 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       refreshInFlight.current = {generation, promise};
       return promise;
     },
-    [youtube],
+    [isConnectivityFailure, recovery, showWaitingForNetwork, youtube],
   );
+
+  // A player that lost its connection may not report an error at all and
+  // keep buffering instead. If it has not picked up again a while after the
+  // connection came back, the source is loaded again at the same position.
+  const wasNetworkDown = useRef(networkDown);
+  useEffect(() => {
+    const reconnected = wasNetworkDown.current && !networkDown;
+    wasNetworkDown.current = networkDown;
+    if (!reconnected) {
+      return;
+    }
+    const generation = playbackGeneration.current;
+    const timer = setTimeout(() => {
+      if (
+        generation === playbackGeneration.current &&
+        playbackOwner.current === "audio" &&
+        playbackIntent.current &&
+        TrackPlayer.getPlaybackState() === PlaybackState.Buffering
+      ) {
+        LOGGER.info("Still buffering after the reconnect, reloading source");
+        refreshActiveSource(generation, "error").catch(LOGGER.warn);
+      }
+    }, STALLED_AFTER_RECONNECT_MS);
+    return () => clearTimeout(timer);
+    // Only the transition back online matters, not every new callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [networkDown]);
 
   const loudnessNormalization = parseLoudnessNormalizationMode(
     appSettings.musicLoudnessNormalization,
@@ -708,6 +818,8 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
 
   useEffect(() => {
     const generation = ++playbackGeneration.current;
+    // A waiting reload belonged to the previous track.
+    recovery.cancel();
     retryGeneration.current = undefined;
     endedGeneration.current = undefined;
     refreshInFlight.current = undefined;
@@ -824,7 +936,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
             return undefined;
           });
           if (contData) {
-            await selectResolvedTrack(videoExtractor(contData.items[0]));
+            await selectResolvedTrack(() => videoExtractor(contData.items[0]));
             return; // Return to skip Repeat All
           } else if (!repeat && automix && automixPlaylist) {
             // Set first Automix item as next item
@@ -844,7 +956,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
             if (!nextElement) {
               return;
             }
-            await selectResolvedTrack(videoExtractor(nextElement));
+            await selectResolvedTrack(() => videoExtractor(nextElement));
           }
         } else {
           const nextElement = getNextPlaylistItem(
@@ -855,7 +967,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
           if (!nextElement) {
             return;
           }
-          await selectResolvedTrack(videoExtractor(nextElement));
+          await selectResolvedTrack(() => videoExtractor(nextElement));
         }
       } else if (repeat) {
         // Item not found in playlist repeat the current item if repeat is set
@@ -967,6 +1079,19 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
           return;
         }
 
+        // Without a connection a reload fails too and would use up the one
+        // automatic retry; wait for the connection instead.
+        if (networkDownRef.current) {
+          LOGGER.info(`Music playback for ${trackId} waits for the connection`);
+          showWaitingForNetwork(trackId);
+          recovery.schedule(() => {
+            if (generation === playbackGeneration.current) {
+              refreshActiveSource(generation, "error").catch(LOGGER.warn);
+            }
+          });
+          return;
+        }
+
         setPlaybackStatus("error");
         setPlaybackError({code, message, trackId});
 
@@ -997,9 +1122,30 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       transitionSubscription.remove();
       errorSubscription.remove();
     };
-  }, [onEndReached, refreshActiveSource]);
+  }, [onEndReached, recovery, refreshActiveSource, showWaitingForNetwork]);
+
+  /**
+   * After a failure a plain `play()` would restart the failed item, so the
+   * waiting action runs now, or the current source is loaded again.
+   */
+  const retryPlayback = useCallback(() => {
+    playbackIntent.current = true;
+    if (recovery.runNow()) {
+      return;
+    }
+    if (activeTrack.current?.audioSource) {
+      retryGeneration.current = undefined;
+      refreshActiveSource(playbackGeneration.current, "error").catch(
+        LOGGER.warn,
+      );
+    }
+  }, [recovery, refreshActiveSource]);
 
   const play = () => {
+    if (playbackStatus === "error" && playbackOwner.current === "audio") {
+      retryPlayback();
+      return;
+    }
     playbackIntent.current = true;
     setPlaybackError(undefined);
     if (playbackOwner.current === "video") {
@@ -1141,7 +1287,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       );
       if (previousElement) {
         LOGGER.debug(`Switching to previous item: ${previousElement.id}`);
-        await selectResolvedTrack(videoExtractor(previousElement));
+        await selectResolvedTrack(() => videoExtractor(previousElement));
       }
     } else if (
       currentVideoData?.playlist &&
@@ -1151,7 +1297,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       LOGGER.debug(`Switching to newIndex: ${newIndex}`);
       const nextElement = currentVideoData.playlist.content[newIndex];
       if (nextElement.type === "video") {
-        await selectResolvedTrack(videoExtractor(nextElement));
+        await selectResolvedTrack(() => videoExtractor(nextElement));
       }
     }
   }, [currentVideoData, playlist, selectResolvedTrack, videoExtractor]);
@@ -1233,6 +1379,7 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         playbackError,
         // Actions
         play,
+        retryPlayback,
         pause,
         previous,
         next,

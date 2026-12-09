@@ -1,4 +1,4 @@
-import {useNetworkState} from "expo-network";
+import {getNetworkStateAsync, useNetworkState} from "expo-network";
 import React, {
   createContext,
   useContext,
@@ -8,7 +8,7 @@ import React, {
   useState,
 } from "react";
 
-import {isOffline} from "@/utils/network/connectivity";
+import {isOffline, onRequestSucceeded} from "@/utils/network/connectivity";
 
 interface NetworkStatus {
   /** True only while the device is known to have no connection. */
@@ -39,9 +39,66 @@ const Context = createContext<NetworkStatus>({
  */
 const OFFLINE_DEBOUNCE_MS = 1_500;
 
+/** A request answered this soon after the drop may have been in flight. */
+const PROOF_GRACE_MS = 3_000;
+/** How often the platform is asked again while it reports offline. */
+const OFFLINE_POLL_MS = 10_000;
+
+/**
+ * Guards against an offline state that outlives the outage. The platform's
+ * path monitor can miss the update that the connection is back (seen in the
+ * iOS simulator), and every screen would then wait for a reconnect that never
+ * comes. While offline is reported, the state is therefore asked for again
+ * periodically, and any answered request counts as proof that the network
+ * works. A new report from the platform starts over.
+ */
+function useProvenOnline(nativeOffline: boolean) {
+  const [provenOnline, setProvenOnline] = useState(false);
+  const offlineSinceRef = useRef<number | undefined>(undefined);
+  const nativeOfflineRef = useRef(nativeOffline);
+  nativeOfflineRef.current = nativeOffline;
+
+  useEffect(() => {
+    setProvenOnline(false);
+    offlineSinceRef.current = nativeOffline ? Date.now() : undefined;
+    if (!nativeOffline) {
+      return;
+    }
+    const timer = setInterval(() => {
+      getNetworkStateAsync()
+        .then(current => {
+          if (!isOffline(current)) {
+            setProvenOnline(true);
+          }
+        })
+        .catch(() => undefined);
+    }, OFFLINE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [nativeOffline]);
+
+  useEffect(
+    () =>
+      onRequestSucceeded(() => {
+        const since = offlineSinceRef.current;
+        if (
+          nativeOfflineRef.current &&
+          since !== undefined &&
+          Date.now() - since > PROOF_GRACE_MS
+        ) {
+          setProvenOnline(true);
+        }
+      }),
+    [],
+  );
+
+  return provenOnline;
+}
+
 export function NetworkStatusProvider({children}: {children: React.ReactNode}) {
   const state = useNetworkState();
-  const rawOffline = isOffline(state);
+  const nativeOffline = isOffline(state);
+  const provenOnline = useProvenOnline(nativeOffline);
+  const rawOffline = nativeOffline && !provenOnline;
   const [offline, setOffline] = useState(rawOffline);
   const [reconnectCount, setReconnectCount] = useState(0);
   const offlineRef = useRef(offline);

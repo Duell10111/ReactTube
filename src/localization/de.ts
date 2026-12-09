@@ -177,6 +177,9 @@ export const de = {
   "music.autoplay.hint":
     "Fügt ähnliche Titel für eine fortlaufende Wiedergabe hinzu.",
   "music.openArtist": "Interpret öffnen",
+  "music.error.network.title": "Warte auf die Verbindung",
+  "music.error.network.message":
+    "Die Wiedergabe geht weiter, sobald du wieder online bist.",
   "music.error.loading": "Fehler beim Laden des Titels",
   "music.error.reload": "Titel konnte nicht neu geladen werden",
   "music.error.unavailable": "Titel kann nicht abgespielt werden",

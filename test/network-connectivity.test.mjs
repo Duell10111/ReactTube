@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   RequestTimeoutError,
   isNetworkError,
+  onRequestSucceeded,
   isOffline,
   retryDelayMs,
   shouldTimeoutRequest,
@@ -172,4 +173,22 @@ test("a deadline rejects slow work and passes fast work through", async () => {
     RequestTimeoutError,
   );
   assert.equal(await withDeadline(Promise.resolve(7), 1_000, "fast"), 7);
+});
+
+test("an answered request is reported, a failed one is not", async () => {
+  let reports = 0;
+  const unsubscribe = onRequestSucceeded(() => reports++);
+  const timers = manualTimers();
+  const ok = withRequestTimeout(async () => "ok", timers);
+  await ok("https://www.youtube.com/youtubei/v1/browse", {});
+  await ok("https://i.ytimg.com/vi/x/default.jpg", {});
+  const failing = withRequestTimeout(async () => {
+    throw new TypeError("Network request failed");
+  }, timers);
+  await assert.rejects(
+    failing("https://www.youtube.com/youtubei/v1/browse", {}),
+  );
+  unsubscribe();
+  await ok("https://www.youtube.com/youtubei/v1/browse", {});
+  assert.equal(reports, 2);
 });

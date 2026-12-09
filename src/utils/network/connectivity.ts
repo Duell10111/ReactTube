@@ -124,6 +124,24 @@ export function withDeadline<T>(
   });
 }
 
+const successListeners = new Set<() => void>();
+
+/**
+ * Called whenever a request through `withRequestTimeout` got an answer — any
+ * HTTP status proves that the network works. The app uses it to leave an
+ * offline state the platform failed to clear.
+ */
+export function onRequestSucceeded(listener: () => void) {
+  successListeners.add(listener);
+  return () => {
+    successListeners.delete(listener);
+  };
+}
+
+function notifyRequestSucceeded() {
+  successListeners.forEach(listener => listener());
+}
+
 type FetchLike = (input: any, init?: any) => Promise<any>;
 
 function requestUrl(input: unknown): string {
@@ -172,7 +190,10 @@ export function withRequestTimeout<F extends FetchLike>(
   const wrapped = (input: unknown, init?: {signal?: AbortSignal}) => {
     const url = requestUrl(input);
     if (!shouldTimeout(url) || typeof AbortController === "undefined") {
-      return fetchImpl(input, init);
+      return fetchImpl(input, init).then(response => {
+        notifyRequestSucceeded();
+        return response;
+      });
     }
 
     const controller = new AbortController();
@@ -202,6 +223,7 @@ export function withRequestTimeout<F extends FetchLike>(
     return fetchImpl(input, {...init, signal: controller.signal}).then(
       response => {
         cleanup();
+        notifyRequestSucceeded();
         return response;
       },
       error => {

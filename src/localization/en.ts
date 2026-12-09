@@ -172,6 +172,9 @@ export const en = {
   "music.autoplay": "Autoplay {state}",
   "music.autoplay.hint": "Add similar songs for continuous playback.",
   "music.openArtist": "Open artist",
+  "music.error.network.title": "Waiting for the connection",
+  "music.error.network.message":
+    "Playback continues as soon as you are back online.",
   "music.error.loading": "Error loading track",
   "music.error.reload": "Could not reload track",
   "music.error.unavailable": "Track cannot be played",

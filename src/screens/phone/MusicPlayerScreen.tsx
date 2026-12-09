@@ -36,7 +36,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "MusicPlayerScreen">;
 
 export function MusicPlayerScreen({navigation}: Props) {
   const {bottom} = useSafeAreaInsets();
-  const {currentItem, playbackError, videoMode, setVideoMode} =
+  const {currentItem, playbackError, retryPlayback, videoMode, setVideoMode} =
     useMusikPlayerContext();
   const videoSource = useMusicVideoSource(currentItem);
   const {download} = useDownloaderContext();
@@ -148,7 +148,17 @@ export function MusicPlayerScreen({navigation}: Props) {
           },
         ]}>
         <MusicPlayerTitle />
-        {playbackError ? <ErrorState message={playbackError.message} /> : null}
+        {playbackError ? (
+          <ErrorState
+            message={playbackError.message}
+            onRetry={retryPlayback}
+            title={
+              playbackError.code === "network"
+                ? t("music.error.network.title")
+                : undefined
+            }
+          />
+        ) : null}
         <MusicPlayerSlider />
         {/* Scrolls horizontally when the actions do not fit the device width. */}
         <ScrollView

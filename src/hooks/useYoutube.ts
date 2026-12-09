@@ -75,6 +75,9 @@ export interface YoutubeSession {
   retry: () => void;
 }
 
+/** Retry interval for the session while the device reports being offline. */
+const OFFLINE_RETRY_MS = 30_000;
+
 /** InnerTube API requests give up instead of hanging on a dead connection. */
 const sessionFetch = withRequestTimeout(fetch);
 
@@ -136,14 +139,16 @@ export default function useYoutube(): YoutubeSession {
   }, [attempt, youtube]);
 
   // Without a session the app has nothing to show but downloads, so a failed
-  // creation is retried with a growing delay. While the device is known to be
-  // offline the timer waits for the reconnect instead.
+  // creation is retried with a growing delay, and at once on a reconnect.
   useEffect(() => {
-    if (status !== "failed" || offline) {
+    if (status !== "failed") {
       return;
     }
-    const delay = retryDelayMs(failuresRef.current);
-    failuresRef.current += 1;
+    // Offline, a slow attempt still runs: if the platform's offline report is
+    // wrong, the session would otherwise never be created.
+    const delay = offline
+      ? OFFLINE_RETRY_MS
+      : retryDelayMs(failuresRef.current++);
     const timer = setTimeout(retry, delay);
     return () => clearTimeout(timer);
   }, [status, offline, retry]);
