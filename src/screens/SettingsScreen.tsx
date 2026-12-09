@@ -1,7 +1,8 @@
 import {CompositeScreenProps} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import React, {useCallback} from "react";
-import {Platform, StyleSheet, View} from "react-native";
+import {Platform, ScrollView, StyleSheet} from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import SettingsItem, {
   SettingsButton,
@@ -33,6 +34,7 @@ export default function SettingsScreen({navigation}: Props) {
   const signedIn = !!useYoutubeTVContext()?.session.logged_in;
   const {language, t} = useTranslation();
   const {theme} = useAppTheme();
+  const insets = useSafeAreaInsets();
   const qualityLabel = videoQualityLabel(parseVideoQuality(appSettings), {
     short: true,
   });
@@ -50,7 +52,11 @@ export default function SettingsScreen({navigation}: Props) {
   );
 
   return (
-    <View style={styles.containerStyle}>
+    // The list outgrew small phones, so it scrolls; the bottom inset keeps
+    // the last buttons clear of the home indicator.
+    <ScrollView
+      contentContainerStyle={{paddingBottom: insets.bottom + 16}}
+      style={styles.containerStyle}>
       <SettingsSection sectionTitle={t("settings.general")}>
         <SettingsItem
           icon={"globe"}
@@ -144,7 +150,7 @@ export default function SettingsScreen({navigation}: Props) {
         />
         <SettingsButton label={t("settings.logout")} onPress={() => logout()} />
       </SettingsSection>
-    </View>
+    </ScrollView>
   );
 }
 

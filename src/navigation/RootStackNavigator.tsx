@@ -218,7 +218,8 @@ export default function RootStackNavigator() {
           <Stack.Screen
             name={"SettingsScreen"}
             component={SettingsNavigator}
-            options={{headerTitle: t("navigation.settings")}}
+            // The nested settings stack renders its own header.
+            options={{headerShown: false}}
           />
           <Stack.Screen
             name={"LoginScreen"}
