@@ -71,6 +71,7 @@ import {
 } from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 import Logger from "@/utils/Logger";
+import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
 
@@ -541,9 +542,16 @@ export default function PhoneWatchView({
     if (error) {
       return stateView(
         <ErrorState
-          message={t(playbackFailureKey ?? "video.unavailable.message")}
+          error={error}
+          message={
+            isNetworkError(error)
+              ? undefined
+              : t(playbackFailureKey ?? "video.unavailable.message")
+          }
           onRetry={() => refresh()}
-          title={t("video.unavailable.title")}
+          title={
+            isNetworkError(error) ? undefined : t("video.unavailable.title")
+          }
         />,
       );
     }

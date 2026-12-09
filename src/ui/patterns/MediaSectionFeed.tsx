@@ -13,6 +13,7 @@ import {buildFeedSections, type FeedItem, type FeedRow} from "./feedLayout";
 import {useFeedGeometry} from "./useFeedGeometry";
 import {useFeedPagination} from "./useFeedPagination";
 
+import {useNetworkStatus} from "@/context/NetworkContext";
 import ShelfVideoSelectorProvider from "@/context/ShelfVideoSelector";
 import {useTranslation} from "@/localization";
 import {AppText, EmptyState, ErrorState} from "@/ui/components";
@@ -51,6 +52,7 @@ export function MediaSectionFeed({
   testID,
 }: MediaSectionFeedProps) {
   const {theme} = useAppTheme();
+  const {offline} = useNetworkStatus();
   const {t} = useTranslation();
   const {
     metrics,
@@ -86,20 +88,25 @@ export function MediaSectionFeed({
     [cardWidth, metrics, rowPadding],
   );
 
-  const empty = loading ? (
-    <FeedSkeleton
-      cardWidth={cardWidth}
-      metrics={metrics}
-      padding={rowPadding}
-    />
-  ) : error ? (
-    <ErrorState onRetry={onRetry} />
-  ) : (
-    <EmptyState
-      message={emptyMessage ?? t("feed.empty.message")}
-      title={emptyTitle ?? t("feed.empty.title")}
-    />
-  );
+  // A first page that cannot arrive offline would leave the skeleton up
+  // forever; the error state explains it and reloads on reconnect.
+  const empty =
+    loading && offline ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : loading ? (
+      <FeedSkeleton
+        cardWidth={cardWidth}
+        metrics={metrics}
+        padding={rowPadding}
+      />
+    ) : error ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : (
+      <EmptyState
+        message={emptyMessage ?? t("feed.empty.message")}
+        title={emptyTitle ?? t("feed.empty.title")}
+      />
+    );
 
   return (
     <ShelfVideoSelectorProvider>

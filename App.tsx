@@ -21,10 +21,12 @@ import YoutubeContextProvider from "./src/context/YoutubeContext";
 import Navigation from "./src/navigation/Navigation";
 import BackgroundWrapper from "./src/utils/BackgroundWrapper";
 
+import OfflineNotice from "@/components/general/OfflineNotice";
 import PoTokenWebViewHost from "@/components/potoken/PoTokenWebViewHost";
 import {VideoPlayerSettingsContext} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {DownloaderContext} from "@/context/DownloaderContext";
 import {MusicPlayerContext} from "@/context/MusicPlayerContext";
+import {NetworkStatusProvider} from "@/context/NetworkContext";
 import {VideoSessionProvider} from "@/context/VideoSessionContext";
 import {VideoSidePanelProvider} from "@/context/VideoSidePanelContext";
 import {WatchLibraryProvider} from "@/context/WatchLibraryContext";
@@ -72,35 +74,39 @@ function ThemedApp() {
       <BackgroundWrapper>
         <AppDataContextProvider>
           <LocalizationProvider>
-            <YoutubeContextProvider>
-              <AccountContextProvider>
-                <MusicPlayerContext>
-                  <DownloaderContext>
-                    <WatchLibraryProvider>
-                      <StatusBar barStyle={appStatusBarStyle} />
-                      <VideoPlayerSettingsContext>
-                        <VideoSidePanelProvider>
-                          <VideoSessionProvider>
-                            <Navigation />
-                          </VideoSessionProvider>
-                        </VideoSidePanelProvider>
-                      </VideoPlayerSettingsContext>
-                      <FlashMessage
-                        backgroundColor={theme.colors.surfaceRaised}
-                        color={theme.colors.textPrimary}
-                        position={"top"}
-                        statusBarHeight={safeAreaTop}
-                        style={{borderRadius: theme.radii.control}}
-                        textStyle={theme.typography.bodySmall}
-                        titleStyle={theme.typography.label}
-                      />
-                      <PoTokenWebViewHost />
-                      <SiriMediaBridgeHost />
-                    </WatchLibraryProvider>
-                  </DownloaderContext>
-                </MusicPlayerContext>
-              </AccountContextProvider>
-            </YoutubeContextProvider>
+            <NetworkStatusProvider>
+              <YoutubeContextProvider>
+                <AccountContextProvider>
+                  <MusicPlayerContext>
+                    <DownloaderContext>
+                      <WatchLibraryProvider>
+                        <StatusBar barStyle={appStatusBarStyle} />
+                        <VideoPlayerSettingsContext>
+                          <VideoSidePanelProvider>
+                            <VideoSessionProvider>
+                              <Navigation />
+                            </VideoSessionProvider>
+                          </VideoSidePanelProvider>
+                        </VideoPlayerSettingsContext>
+                        <FlashMessage
+                          backgroundColor={theme.colors.surfaceRaised}
+                          color={theme.colors.textPrimary}
+                          position={"top"}
+                          statusBarHeight={safeAreaTop}
+                          style={{borderRadius: theme.radii.control}}
+                          textStyle={theme.typography.bodySmall}
+                          titleStyle={theme.typography.label}
+                        />
+                        {/* After FlashMessage, which it shows its notice through. */}
+                        <OfflineNotice />
+                        <PoTokenWebViewHost />
+                        <SiriMediaBridgeHost />
+                      </WatchLibraryProvider>
+                    </DownloaderContext>
+                  </MusicPlayerContext>
+                </AccountContextProvider>
+              </YoutubeContextProvider>
+            </NetworkStatusProvider>
           </LocalizationProvider>
         </AppDataContextProvider>
       </BackgroundWrapper>

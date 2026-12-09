@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
 import {useAppData} from "@/context/AppDataContext";
+import {useNetworkStatus} from "@/context/NetworkContext";
 import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {HorizontalData} from "@/extraction/ShelfExtraction";
 import {ElementData, YTVideoInfo} from "@/extraction/Types";
@@ -883,6 +884,53 @@ export default function useVideoDetails(
 
   LOGGER.debug("Video: ", httpVideoURL);
 
+  const reload = useCallback((continueAtSeconds?: number) => {
+    positionRef.current = continueAtSeconds ?? positionRef.current;
+    setStartTime(playbackStartAt(positionRef.current));
+    setRefresh(previous => !previous);
+  }, []);
+
+  /**
+   * A player that stalls or errors because the connection dropped says
+   * nothing about the source. Reporting it would move on to the next source
+   * type for every drop, and a longer outage would end in "unavailable".
+   * Instead the failure is held back and the same source is reloaded at the
+   * current position once the connection returns.
+   */
+  const {offline, connectionLost} = useNetworkStatus();
+  const connectionLostRef = useRef(false);
+  connectionLostRef.current = offline || connectionLost;
+  const waitingForNetworkRef = useRef(false);
+  const sourceFailure = automatic
+    ? automaticCallbacks.fail
+    : reportPlaybackFailure;
+  const reportFailureUnlessOffline = useCallback(
+    (reason: string) => {
+      if (connectionLostRef.current) {
+        LOGGER.info(
+          `Playback stopped while offline (${reason}) — waiting for the connection.`,
+        );
+        waitingForNetworkRef.current = true;
+        return;
+      }
+      sourceFailure(reason);
+    },
+    [sourceFailure],
+  );
+  // Follows the undebounced state too: a drop shorter than the debounce
+  // never counts as a reconnect, yet the player may already be waiting.
+  const networkDown = offline || connectionLost;
+  useEffect(() => {
+    if (networkDown || !waitingForNetworkRef.current) {
+      return;
+    }
+    waitingForNetworkRef.current = false;
+    LOGGER.info(
+      `Connection is back — reloading at ${Math.floor(positionRef.current ?? 0)} s.`,
+    );
+    reload();
+  }, [networkDown, reload]);
+
   const fetchNextVideoContinue = useCallback(() => {
     if (videoRef.current) {
       videoRef.current
@@ -1080,9 +1128,7 @@ export default function useVideoDetails(
     playbackLadderStep: automatic
       ? (automaticState?.index ?? 0) + 1
       : Math.min(ladderIndex, Math.max(ladder.length - 1, 0)) + 1,
-    reportPlaybackFailure: automatic
-      ? automaticCallbacks.fail
-      : reportPlaybackFailure,
+    reportPlaybackFailure: reportFailureUnlessOffline,
     onPlaybackActive: automatic ? automaticCallbacks.active : undefined,
     onPlaybackAdvanced: automatic ? automaticCallbacks.advance : undefined,
     playbackAttemptKey: automaticState
@@ -1103,10 +1149,6 @@ export default function useVideoDetails(
     addToWatchHistory,
     trackWatchProgress,
     trackWatchEnded,
-    refresh: (continueAtSeconds?: number) => {
-      positionRef.current = continueAtSeconds ?? positionRef.current;
-      setStartTime(playbackStartAt(positionRef.current));
-      setRefresh(previous => !previous);
-    },
+    refresh: reload,
   };
 }

@@ -188,6 +188,15 @@ export const de = {
   "state.empty.message": "Verfügbare Inhalte werden hier angezeigt.",
   "state.error.title": "Etwas ist schiefgelaufen",
   "state.error.message": "Der Inhalt konnte nicht geladen werden.",
+  "state.offline.title": "Keine Internetverbindung",
+  "state.offline.message":
+    "Wird automatisch neu geladen, sobald du wieder online bist.",
+  "state.networkError.message":
+    "YouTube war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "network.offline.title": "Du bist offline",
+  "network.offline.message":
+    "Downloads lassen sich weiter abspielen. Alles andere lädt wieder, sobald die Verbindung zurück ist.",
+  "network.online.title": "Wieder online",
   "database.error.title": "Lokale Datenbank konnte nicht vorbereitet werden",
   "database.error.message":
     "Die Download-Datenbank konnte nicht migriert werden. Du kannst es erneut versuchen, die Datenbank reparieren oder zurücksetzen.",

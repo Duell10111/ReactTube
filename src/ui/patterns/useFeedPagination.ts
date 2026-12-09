@@ -1,5 +1,7 @@
 import {useCallback, useRef, useState} from "react";
 
+import {useOnReconnect} from "@/context/NetworkContext";
+
 export interface FeedPagination {
   loadingMore: boolean;
   handleEndReached: () => void;
@@ -16,6 +18,9 @@ export function useFeedPagination(
 ): FeedPagination {
   const [loadingMore, setLoadingMore] = useState(false);
   const pending = useRef(false);
+  // A list fires `onEndReached` once per content length. When that page
+  // fails, the end of the list stays dead until something else changes it.
+  const failed = useRef(false);
 
   const handleEndReached = useCallback(() => {
     if (!onEndReached || pending.current || !hasItems) {
@@ -23,16 +28,27 @@ export function useFeedPagination(
     }
 
     pending.current = true;
+    failed.current = false;
     setLoadingMore(true);
 
     Promise.resolve()
       .then(onEndReached)
-      .catch(() => undefined)
+      .catch(() => {
+        failed.current = true;
+      })
       .finally(() => {
         pending.current = false;
         setLoadingMore(false);
       });
   }, [hasItems, onEndReached]);
+
+  // The usual reason for a failed page on the go is a lost connection, so the
+  // page is requested again once it is back.
+  useOnReconnect(() => {
+    if (failed.current) {
+      handleEndReached();
+    }
+  });
 
   return {loadingMore, handleEndReached};
 }

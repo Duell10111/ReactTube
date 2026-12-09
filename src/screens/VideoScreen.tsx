@@ -25,6 +25,7 @@ import {ErrorState} from "@/ui/components";
 import {VideoDetailSkeleton, createVideoDetailViewModel} from "@/ui/patterns";
 import {useTVRemoteEvent} from "@/ui/tv";
 import {formatResolutionLabel} from "@/utils/PlaybackSize";
+import {isNetworkError} from "@/utils/network/connectivity";
 
 type Props = NativeStackScreenProps<RootStackParamList, "VideoScreen">;
 
@@ -129,9 +130,16 @@ export default function VideoScreen({route, navigation}: Props) {
     if (error) {
       return (
         <ErrorState
-          message={t(playbackFailureKey ?? "video.unavailable.message")}
+          error={error}
+          message={
+            isNetworkError(error)
+              ? undefined
+              : t(playbackFailureKey ?? "video.unavailable.message")
+          }
           onRetry={() => refresh()}
-          title={t("video.unavailable.title")}
+          title={
+            isNetworkError(error) ? undefined : t("video.unavailable.title")
+          }
         />
       );
     }
