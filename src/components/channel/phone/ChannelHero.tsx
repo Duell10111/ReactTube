@@ -2,6 +2,7 @@ import {MaterialIcons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import {PixelRatio, Pressable, StyleSheet, View} from "react-native";
 
+import {ChannelMetadataLine} from "@/components/channel/ChannelMetadataLine";
 import type {getTVChannelHeader} from "@/extraction/tvChannelHeader";
 import {useTranslation} from "@/localization";
 import {AppButton, AppText} from "@/ui/components";
@@ -89,14 +90,11 @@ export function ChannelHero({
             variant={"titleLarge"}>
             {header.title ?? t("channel.title")}
           </AppText>
-          {header.metadata ? (
-            <AppText
-              color={"textSecondary"}
-              numberOfLines={2}
-              variant={"bodySmall"}>
-              {header.metadata}
-            </AppText>
-          ) : null}
+          <ChannelMetadataLine
+            delimiter={header.metadataDelimiter}
+            items={header.metadataItems}
+            numberOfLines={2}
+          />
         </View>
       </View>
       <Pressable

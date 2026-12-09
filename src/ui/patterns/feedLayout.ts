@@ -7,6 +7,7 @@ import {
 import {tvControlMetrics} from "../theme/controls.ts";
 import {motion} from "../theme/motion.ts";
 import {spacing} from "../theme/spacing.ts";
+import {phoneTypography} from "../theme/typography.ts";
 
 import type {HorizontalData} from "@/extraction/ShelfExtraction";
 import type {ElementData} from "@/extraction/Types";
@@ -55,6 +56,12 @@ export interface FeedMetrics {
    * so on TV the short takes the shape of the video cards around it.
    */
   mixedReelAspectRatio?: number;
+  /**
+   * Puts title and views of a short between video cards on its thumbnail. Touch
+   * keeps the portrait shape there, so the card is too narrow for a readable
+   * text block below it, like the shorts row of the YouTube app's history.
+   */
+  mixedReelMetadataOverlay?: boolean;
   /**
    * Width of a channel card in a shelf that holds only channels. On touch it
    * is narrow, so several avatars share one row like in the YouTube app; TV
@@ -246,6 +253,29 @@ export function getTVCardWidthForVideoHeight(
 }
 
 /**
+ * Height of the text block below a touch video card: the gap above it, a
+ * two-line title, and a two-line metadata line.
+ */
+const touchCardTextHeight =
+  spacing.sm +
+  phoneTypography.titleSmall.lineHeight * phoneTypography.titleSmall.maxLines +
+  phoneTypography.bodySmall.lineHeight * phoneTypography.bodySmall.maxLines;
+
+/**
+ * Width of a portrait touch card that is as tall as a whole video card
+ * `videoCardWidth` wide, thumbnail and text block together. A short between
+ * video cards at their full width was about twice as tall as its neighbors.
+ */
+export function getTouchReelWidthForVideoHeight(
+  videoCardWidth: number,
+): number {
+  const videoCardHeight =
+    videoCardWidth / mediaCardAspectRatio.wide + touchCardTextHeight;
+
+  return Math.round(videoCardHeight * mediaCardAspectRatio.portrait);
+}
+
+/**
  * Width of a TV shorts card in a shelf or grid of only shorts.
  *
  * A portrait card at the width of a video card is more than three times as
@@ -418,7 +448,8 @@ export function getFeedMetrics(layout: LayoutClass): FeedMetrics {
         shelfCardWidth: 180,
         shelfPresentation: "flattened",
         reelCardWidth: 180,
-        mixedReelCardWidth: 180,
+        mixedReelCardWidth: getTouchReelWidthForVideoHeight(180),
+        mixedReelMetadataOverlay: true,
         channelCardWidth: 112,
       };
     case "medium":
@@ -431,7 +462,8 @@ export function getFeedMetrics(layout: LayoutClass): FeedMetrics {
         shelfCardWidth: 220,
         shelfPresentation: "flattened",
         reelCardWidth: 220,
-        mixedReelCardWidth: 220,
+        mixedReelCardWidth: getTouchReelWidthForVideoHeight(220),
+        mixedReelMetadataOverlay: true,
         channelCardWidth: 128,
       };
   }

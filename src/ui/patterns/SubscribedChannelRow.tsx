@@ -113,7 +113,7 @@ export function SubscribedChannelRow({
           initialNumToRender={8}
           keyExtractor={channel => channel.id}
           renderItem={renderItem}
-          showsHorizontalScrollIndicator={!Platform.isTV}
+          showsHorizontalScrollIndicator={false}
           testID={"subscribed-channels-row"}
         />
       </TVFocusRegion>

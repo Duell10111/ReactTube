@@ -35,6 +35,7 @@ import {
   getSharedAlbum,
   withAlbumCover,
 } from "./albumTracks";
+import {getChannelDescription} from "./channelDescription";
 import {
   parseClassicPlaylistPrivacy,
   parseTVPlaylistBylines,
@@ -514,7 +515,7 @@ export function getElementDataFromYTChannel(channel: YT.Channel) {
     originalData: channel,
     id: channel.metadata.external_id,
     title: channel.metadata.title,
-    description: channel.metadata.description,
+    description: getChannelDescription(channel),
     thumbnail: channel.metadata?.thumbnail
       ? getThumbnail(channel.metadata?.thumbnail[0])
       : undefined,

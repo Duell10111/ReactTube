@@ -10,6 +10,7 @@ import {
 import {ChannelHero} from "./ChannelHero";
 import {ChannelTabBar} from "./ChannelTabBar";
 
+import {useChannelMetadataText} from "@/components/channel/ChannelMetadataLine";
 import {getTVChannelTabs} from "@/components/channel/tv/channelModel";
 import {getTVChannelHeader} from "@/extraction/tvChannelHeader";
 import useChannelData, {
@@ -40,6 +41,10 @@ export function Channel({channel, channelId}: Props) {
   const {theme} = useAppTheme();
   const navigation = useNavigation<RootNavProp>();
   const header = useMemo(() => getTVChannelHeader(channel), [channel]);
+  const metadataText = useChannelMetadataText(
+    header.metadataItems,
+    header.metadataDelimiter,
+  );
   const tabs = useMemo(
     () =>
       getTVChannelTabs(channel).filter(
@@ -177,7 +182,7 @@ export function Channel({channel, channelId}: Props) {
       <SheetPanel
         onClose={() => setAboutOpen(false)}
         open={aboutOpen}
-        subtitle={header.metadata}
+        subtitle={metadataText}
         title={t("channel.aboutTitle", {channel: title})}>
         <VideoDescriptionPanel
           description={header.description || t("channel.noDescription")}

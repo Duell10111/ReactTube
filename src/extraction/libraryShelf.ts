@@ -4,6 +4,7 @@ import type {ElementData} from "./Types";
 /** Where the "see all" action of a library shelf leads. */
 export type LibraryShelfTarget =
   | {type: "history"}
+  | {type: "playlists"}
   | {type: "playlist"; playlistId: string};
 
 export const watchLaterPlaylistId = "WL";
@@ -43,10 +44,22 @@ export function isWatchLaterShelf(shelf: HorizontalData): boolean {
 }
 
 /**
+ * The playlists overview of the TV library. Like Watch later, its header
+ * carries no endpoint, so it is recognised by its entries: all playlists.
+ */
+export function isPlaylistsShelf(shelf: HorizontalData): boolean {
+  return (
+    shelf.parsedData.length > 0 &&
+    shelf.parsedData.every(item => item.type === "playlist")
+  );
+}
+
+/**
  * Target of a library shelf's "see all" action. History and playlist shelves
- * name their browse id in the header endpoint; Watch later is recognised by
- * its entries. Shelves without a full list, such as the playlists overview,
- * have no target.
+ * name their browse id in the header endpoint; Watch later and the playlists
+ * overview are recognised by their entries. The overview delivers only its
+ * first page and cannot be continued in place, so its full list is the
+ * account's playlists feed.
  */
 export function getLibraryShelfTarget(
   shelf: HorizontalData,
@@ -66,6 +79,10 @@ export function getLibraryShelfTarget(
 
   if (isWatchLaterShelf(shelf)) {
     return {type: "playlist", playlistId: watchLaterPlaylistId};
+  }
+
+  if (isPlaylistsShelf(shelf)) {
+    return {type: "playlists"};
   }
 
   return undefined;

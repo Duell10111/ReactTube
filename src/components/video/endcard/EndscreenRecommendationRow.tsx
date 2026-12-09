@@ -1,5 +1,5 @@
 import React from "react";
-import {Platform, ScrollView, StyleSheet, View} from "react-native";
+import {ScrollView, StyleSheet, View} from "react-native";
 
 import {EndscreenCard} from "./EndscreenCard";
 import {useEndscreenElementPress} from "./useEndscreenElementPress";
@@ -49,7 +49,7 @@ export function EndscreenRecommendationRow({
             padding,
           ]}
           horizontal
-          showsHorizontalScrollIndicator={!Platform.isTV}>
+          showsHorizontalScrollIndicator={false}>
           {elements.map(element => (
             <EndscreenCard
               element={element}

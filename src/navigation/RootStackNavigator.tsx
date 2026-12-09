@@ -32,6 +32,7 @@ import PlaylistScreen from "@/screens/PlaylistScreen";
 import SearchScreen from "@/screens/SearchScreen";
 import SubscribedChannelsScreen from "@/screens/SubscribedChannelsScreen";
 import {ActiveDownloadScreen} from "@/screens/phone/ActiveDownloadScreen";
+import {LibraryPlaylistsScreen} from "@/screens/phone/LibraryPlaylistsScreen";
 import {MusicAlbumScreen} from "@/screens/phone/MusicAlbumScreen";
 import {MusicChannelScreen} from "@/screens/phone/MusicChannelScreen";
 import {MusicLibraryScreen} from "@/screens/phone/MusicLibraryScreen";
@@ -60,6 +61,7 @@ export type RootStackParamList = {
   SubscribedChannelsScreen: {channels: SubscribedChannel[]};
   History: undefined;
   LibraryScreen: undefined;
+  LibraryPlaylists: undefined;
   SettingsScreen: NavigatorScreenParams<SettingsStackParamList> | undefined;
   LoginScreen: undefined;
   // TV
@@ -207,6 +209,11 @@ export default function RootStackNavigator() {
             name={"LibraryScreen"}
             component={LibraryScreen}
             options={{title: t("navigation.library")}}
+          />
+          <Stack.Screen
+            name={"LibraryPlaylists"}
+            component={LibraryPlaylistsScreen}
+            options={{title: t("navigation.playlists")}}
           />
           <Stack.Screen
             name={"SettingsScreen"}
