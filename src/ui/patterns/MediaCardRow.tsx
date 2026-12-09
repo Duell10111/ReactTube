@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo} from "react";
-import {FlatList, Platform, type ListRenderItem} from "react-native";
+import {FlatList, type ListRenderItem} from "react-native";
 
 import {MediaCard} from "./MediaCard";
 import {
@@ -115,7 +115,7 @@ export function MediaCardRow({
         onEndReachedThreshold={0.8}
         removeClippedSubviews={performance.removeClippedSubviews}
         renderItem={renderItem}
-        showsHorizontalScrollIndicator={!Platform.isTV}
+        showsHorizontalScrollIndicator={false}
         testID={testID}
         updateCellsBatchingPeriod={performance.updateCellsBatchingPeriod}
         windowSize={performance.windowSize}
