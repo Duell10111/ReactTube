@@ -114,36 +114,32 @@ jobs:
           # No release-tag: the Siri IPA is never attached to releases.
           artifact-name: reacttube-ios-siri
 
-  build_apk_without_signing_phone:
-    name: Build Expo Android Phone
+  build_apk_phone:
+    name: Build Android phone APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
           ref: ${{ env.RELEASE_TAG }}
-      - name: Setup JDK
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Setup
-        uses: ./.github/actions/prebuild
+      - name: Build Android phone APK
+        uses: ./.github/actions/android-apk
         with:
           is-tv: "false"
-          platform: android
-      - name: Build Expo Android
-        run: |
-          cd android
-          ./gradlew assembleRelease
-      - name: Upload APK
-        uses: actions/upload-artifact@v5
+          artifact-name: reacttube-android
+          release-tag: ${{ env.RELEASE_TAG }}
+
+  build_apk_tv:
+    name: Build Android TV APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
         with:
-          name: android_phone_apk
-          path: android/app/build/outputs/apk/release/*.apk
-      - name: Upload APK to Release
-        if: env.RELEASE_TAG != ''
-        uses: softprops/action-gh-release@v2
+          ref: ${{ env.RELEASE_TAG }}
+      - name: Build Android TV APK
+        uses: ./.github/actions/android-apk
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          files: android/app/build/outputs/apk/release/*.apk
+          is-tv: "true"
+          artifact-name: reacttube-android-tv
+          release-tag: ${{ env.RELEASE_TAG }}

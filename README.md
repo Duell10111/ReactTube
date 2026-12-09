@@ -54,12 +54,13 @@ client. An experimental native Apple Watch companion is also included.
 
 Download the files from the [latest release](https://github.com/Duell10111/ReactTube/releases/latest):
 
-| Platform          | File                         | Notes                                                                                             |
-| ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| Android phone     | `*.apk`                      | Install directly on the device; attached to releases after v0.5.0                                 |
-| iPhone and iPad   | `reacttube-ios-no-siri.ipa`  | Unsigned; see the draft [sideloading guide](docs/IOS_SIDELOADING.md) for signing and installation |
-| Apple TV          | `reacttube-tvos-no-siri.ipa` | Unsigned; needs signing before installation on a physical Apple TV                                |
-| Android TV, Watch | —                            | No prebuilt files yet; [build from source](#building-from-source)                                 |
+| Platform        | File                         | Notes                                                                                             |
+| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| Android phone   | `reacttube-android.apk`      | Install directly on the device; attached to releases after v0.5.0                                 |
+| iPhone and iPad | `reacttube-ios-no-siri.ipa`  | Unsigned; see the draft [sideloading guide](docs/IOS_SIDELOADING.md) for signing and installation |
+| Apple TV        | `reacttube-tvos-no-siri.ipa` | Unsigned; needs signing before installation on a physical Apple TV                                |
+| Android TV      | `reacttube-android-tv.apk`   | Experimental; sideload with `adb install`; attached to releases after v0.5.0                      |
+| Apple Watch     | —                            | No prebuilt files yet; [build from source](#building-from-source)                                 |
 
 ## Features
 
