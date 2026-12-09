@@ -2,18 +2,21 @@ import {useCallback, useEffect, useState} from "react";
 
 import Logger from "../../utils/Logger";
 
-import {useYoutubeContext} from "@/context/YoutubeContext";
+import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {getPlaylistAsYTPlaylist, isLocalPlaylist} from "@/downloader/DBData";
-import {ElementData} from "@/extraction/Types";
-import {getElementDataFromYTMusicPlaylist} from "@/extraction/YTElements";
+import {ElementData, YTPlaylist} from "@/extraction/Types";
+import {
+  getElementDataFromYTMusicPlaylist,
+  getElementDataFromYTTVPlaylist,
+} from "@/extraction/YTElements";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
 
 const LOGGER = Logger.extend("PLAYLIST");
 
 export default function usePlaylistDetails(playlistId: string) {
   const youtube = useYoutubeContext();
-  const [playlist, setPlaylist] =
-    useState<ReturnType<typeof getElementDataFromYTMusicPlaylist>>();
+  const youtubeTV = useYoutubeTVContext();
+  const [playlist, setPlaylist] = useState<MusicPlaylistDetails>();
   // Kept apart from the playlist object: it is a class instance that grows
   // and changes in place, which React would not see as a change.
   const [items, setItems] = useState<ElementData[]>([]);
@@ -30,17 +33,11 @@ export default function usePlaylistDetails(playlistId: string) {
   const reload = useCallback(() => {
     setLoading(true);
     setError(undefined);
-    const request = isLocalPlaylist(playlistId)
-      ? getPlaylistAsYTPlaylist(playlistId)
-      : youtube?.music
-          ?.getPlaylist(playlistId)
-          .then(getElementDataFromYTMusicPlaylist);
-
-    if (!request) {
+    if (!youtube && !isLocalPlaylist(playlistId)) {
       return;
     }
 
-    request
+    getMusicPlaylistDetails(playlistId, youtube, youtubeTV)
       .then(parsedPlaylist => {
         setPlaylist(parsedPlaylist);
         setItems([...parsedPlaylist.items]);
@@ -51,7 +48,7 @@ export default function usePlaylistDetails(playlistId: string) {
         LOGGER.warn(loadError);
       })
       .finally(() => setLoading(false));
-  }, [playlistId, youtube]);
+  }, [playlistId, youtube, youtubeTV]);
 
   useEffect(() => {
     reload();
@@ -104,17 +101,43 @@ export default function usePlaylistDetails(playlistId: string) {
   };
 }
 
+/** Music playlist page; a playlist read through the TV client has no subtitle. */
+export type MusicPlaylistDetails = YTPlaylist & {subtitle?: string};
+
+/**
+ * Loads a playlist for the music screens.
+ *
+ * Only the TV session is signed in. The classic session reports the account's
+ * private playlists as nonexistent, so those are read through the TV client
+ * when one is given.
+ */
 export async function getMusicPlaylistDetails(
   playlistId: string,
   youtube: ReturnType<typeof useYoutubeContext>,
-) {
+  youtubeTV?: ReturnType<typeof useYoutubeTVContext>,
+): Promise<MusicPlaylistDetails> {
   if (isLocalPlaylist(playlistId)) {
     return getPlaylistAsYTPlaylist(playlistId);
-  } else {
-    if (!youtube) {
-      throw new Error("Innertube object is undefined!");
-    }
+  }
+  if (!youtube) {
+    throw new Error("Innertube object is undefined!");
+  }
+  try {
     const playlist = await youtube.music.getPlaylist(playlistId);
-    return getElementDataFromYTMusicPlaylist(playlist);
+    // A playlist the session may not see can also come back as a page
+    // without header instead of an error.
+    if (playlist.header || !youtubeTV?.session.logged_in) {
+      return getElementDataFromYTMusicPlaylist(playlist);
+    }
+    throw new Error(`Playlist ${playlistId} returned without header`);
+  } catch (classicError) {
+    if (!youtubeTV?.session.logged_in) {
+      throw classicError;
+    }
+    LOGGER.debug(
+      `Playlist ${playlistId} not available to the classic session, trying the TV session`,
+    );
+    const playlist = await youtubeTV.tv.getPlaylist(playlistId);
+    return getElementDataFromYTTVPlaylist(playlist);
   }
 }

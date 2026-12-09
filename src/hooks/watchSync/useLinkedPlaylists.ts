@@ -19,7 +19,7 @@ import {
 } from "./WatchLibraryProtocol";
 import {planPlaylistMoves} from "./watchPlaylistMerge";
 
-import {useYoutubeContext} from "@/context/YoutubeContext";
+import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {isLocalPlaylist} from "@/downloader/DBData";
 import {
   db,
@@ -56,6 +56,8 @@ function normalizePlaylistId(id: string) {
 async function loadPhonePlaylist(
   id: string,
   youtube: InnerTube,
+  // The signed-in session; private account playlists are only readable there.
+  youtubeTV?: InnerTube,
 ): Promise<PhonePlaylist | null> {
   if (isLocalPlaylist(id)) {
     const playlist = await getPlaylist(id);
@@ -75,7 +77,7 @@ async function loadPhonePlaylist(
     };
   }
 
-  const playlist = await getMusicPlaylistDetails(id, youtube);
+  const playlist = await getMusicPlaylistDetails(id, youtube, youtubeTV);
   for (
     let page = 0;
     page < MAX_PLAYLIST_PAGES && playlist.originalData.has_continuation;
@@ -131,9 +133,10 @@ export default function useLinkedPlaylists({
   queueCommand,
 }: Options) {
   const youtube = useYoutubeContext();
+  const youtubeTV = useYoutubeTVContext();
   const playlistManager = usePlaylistManager();
-  const depsRef = useRef({youtube, playlistManager});
-  depsRef.current = {youtube, playlistManager};
+  const depsRef = useRef({youtube, youtubeTV, playlistManager});
+  depsRef.current = {youtube, youtubeTV, playlistManager};
   // Syncs of the same playlist run one after another.
   const queuesRef = useRef(new Map<string, Promise<void>>());
 
@@ -161,7 +164,11 @@ export default function useLinkedPlaylists({
       update: {add: string[]; remove: string[]; reorder: boolean},
       target: string[],
     ) => {
-      const {playlistManager: manager, youtube: innertube} = depsRef.current;
+      const {
+        playlistManager: manager,
+        youtube: innertube,
+        youtubeTV: innertubeTV,
+      } = depsRef.current;
       if (update.add.length > 0) {
         await manager.saveVideoToPlaylist(update.add, id);
       }
@@ -176,7 +183,7 @@ export default function useLinkedPlaylists({
         return;
       }
       // YouTube appends new titles; read the real order before moving.
-      const current = await loadPhonePlaylist(id, innertube);
+      const current = await loadPhonePlaylist(id, innertube, innertubeTV);
       const currentIds = current ? toState(current).videoIds : [];
       for (const move of planPlaylistMoves(currentIds, target)) {
         await manager.moveVideo(id, move.videoId, move.predecessorId);
@@ -191,11 +198,11 @@ export default function useLinkedPlaylists({
       if (!link) {
         return;
       }
-      const {youtube: innertube} = depsRef.current;
+      const {youtube: innertube, youtubeTV: innertubeTV} = depsRef.current;
 
       let phone: PhonePlaylist | null;
       try {
-        phone = await loadPhonePlaylist(id, innertube);
+        phone = await loadPhonePlaylist(id, innertube, innertubeTV);
       } catch (error) {
         LOGGER.warn(`Loading linked playlist ${id} failed`, error);
         updateLink(id, current => ({...current, lastError: String(error)}));
@@ -215,7 +222,7 @@ export default function useLinkedPlaylists({
       if (plan.phoneUpdate) {
         try {
           await applyWatchEdits(id, plan.phoneUpdate, plan.desired.videoIds);
-          const updated = await loadPhonePlaylist(id, innertube);
+          const updated = await loadPhonePlaylist(id, innertube, innertubeTV);
           videos = updated?.videos ?? videos;
         } catch (error) {
           // Stays pending and is retried on the next trigger.
