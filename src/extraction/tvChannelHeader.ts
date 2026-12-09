@@ -1,3 +1,5 @@
+import {getChannelDescription} from "./channelDescription.ts";
+
 interface ImageSource {
   url: string;
   width?: number;
@@ -33,6 +35,9 @@ interface ChannelHeaderSource {
     description?: string;
     thumbnail?: ImageSource[];
     avatar?: ImageSource[];
+  };
+  page?: {
+    metadata?: {is_node: boolean; item(): unknown};
   };
   header?: {
     type?: string;
@@ -159,7 +164,7 @@ export function getTVChannelHeader(channel: ChannelHeaderSource) {
     largestImage(header?.content?.banner?.image);
   return {
     title: metadata.title,
-    description: metadata.description,
+    description: getChannelDescription(channel),
     avatar: largestImage(metadata.avatar ?? metadata.thumbnail),
     banner: largestImage(header?.tv_banner) ?? wideBanner,
     // Phones show the banner as a wide strip, which the web artwork is cut for.

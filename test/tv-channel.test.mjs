@@ -377,3 +377,30 @@ test("keeps TV channel actions and states translated in both UI languages", () =
     assert.notEqual(en[key], de[key]);
   }
 });
+
+test("reads the full channel description instead of the cut microformat text", () => {
+  const full = "Line one.\n\nSponsorship Inquiries: partners@example.com\n";
+  const pageMetadata = node => ({is_node: true, item: () => node});
+  const result = getTVChannelHeader({
+    metadata: {description: "Line one. Sponso..."},
+    page: {
+      metadata: pageMetadata({type: "ChannelMetadata", description: full}),
+    },
+  });
+  assert.equal(result.description, full);
+
+  // Falls back to the merged value when the page holds no usable node.
+  for (const page of [
+    undefined,
+    {},
+    {metadata: {is_node: false, item: () => assert.fail("array")}},
+    {metadata: pageMetadata(null)},
+    {metadata: pageMetadata({type: "ChannelMetadata", description: " "})},
+    {metadata: pageMetadata({type: "Other", description: full})},
+  ]) {
+    assert.equal(
+      getTVChannelHeader({metadata: {description: "Merged"}, page}).description,
+      "Merged",
+    );
+  }
+});
