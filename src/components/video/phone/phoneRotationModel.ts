@@ -150,3 +150,56 @@ export function getRotationFullscreenAction(
   }
   return undefined;
 }
+
+/**
+ * How long the full screen layout waits for the interface to turn. The
+ * rotation normally arrives within a few hundred milliseconds; the timeout
+ * only keeps the layout from getting stuck when an orientation lock fails.
+ */
+export const FULLSCREEN_ROTATION_TIMEOUT_MS = 1000;
+
+/**
+ * How long the details around the player fade out before the interface turns
+ * to full screen. iOS turns a still image of the screen as it was, so without
+ * the fade the portrait watch page shows up sideways until the full screen
+ * layout has been drawn.
+ */
+export const FULLSCREEN_FADE_MS = 150;
+
+/** How long the player takes to grow into, or shrink out of, full screen. */
+export const FULLSCREEN_RESIZE_MS = 250;
+
+/**
+ * Whether a phone shows the full screen layout.
+ *
+ * Full screen on a phone is two steps: the layout grows the player and the
+ * orientation lock turns the interface. Switching the layout right away shows
+ * the full screen player squeezed into portrait for a moment before the turn,
+ * and leaving shows the portrait watch page stretched across landscape. So the
+ * layout follows the interface: it enters once the window is landscape and
+ * leaves once it is portrait again, or when the turn takes too long
+ * (`timedOut`).
+ */
+export function getPresentedFullscreen(
+  requested: boolean,
+  landscape: boolean,
+  timedOut: boolean,
+): boolean {
+  if (requested) {
+    return landscape || timedOut;
+  }
+  return landscape && !timedOut;
+}
+
+/**
+ * Whether a tablet shows the full screen layout. A tablet does not turn, but
+ * switching the layout at once cut the details away mid-fade, so entering
+ * waits for the fade (`faded`); leaving switches back at once and the details
+ * fade in around the shrinking player.
+ */
+export function getTabletPresentedFullscreen(
+  requested: boolean,
+  faded: boolean,
+): boolean {
+  return requested && faded;
+}

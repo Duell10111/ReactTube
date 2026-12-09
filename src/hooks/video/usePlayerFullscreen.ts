@@ -2,10 +2,14 @@ import {DeviceType, deviceType} from "expo-device";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {DeviceMotion} from "expo-sensors";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {BackHandler, Platform} from "react-native";
+import {BackHandler, Platform, useWindowDimensions} from "react-native";
 
 import {
+  FULLSCREEN_FADE_MS,
+  FULLSCREEN_ROTATION_TIMEOUT_MS,
   classifyDeviceOrientation,
+  getPresentedFullscreen,
+  getTabletPresentedFullscreen,
   getRotationFullscreenAction,
   type GravityVector,
   initialRotationState,
@@ -43,7 +47,10 @@ interface PlayerFullscreenOptions {
  * The player itself only grows to fill the screen; this hook handles what
  * belongs to the screen around it: the hardware back button leaves full
  * screen first, and a phone turns to landscape. The status bar and the
- * Android navigation bar are hidden declaratively by the watch view. A tablet
+ * Android navigation bar are hidden declaratively by the watch view. On a
+ * phone, the returned `fullscreen` follows the interface orientation so the
+ * layout switches together with the turn rather than before it; on a tablet
+ * it follows the fade of the details around the player. A tablet
  * keeps its orientation — it has room for a 16:9 player either way, and
  * forcing a rotation there would be surprising.
  */
@@ -54,6 +61,32 @@ export default function usePlayerFullscreen({
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(fullscreen);
   fullscreenRef.current = fullscreen;
+
+  // The requested state for which the wait has run out: the rotation timeout
+  // on a phone (`getPresentedFullscreen`), the fade on a tablet
+  // (`getTabletPresentedFullscreen`). It starts settled, so a phone that is
+  // already in landscape when the player opens does not show the full screen
+  // layout.
+  const [timedOutFor, setTimedOutFor] = useState(fullscreen);
+  const {width, height} = useWindowDimensions();
+  const presentedFullscreen = isPhone
+    ? getPresentedFullscreen(
+        fullscreen,
+        width > height,
+        timedOutFor === fullscreen,
+      )
+    : getTabletPresentedFullscreen(fullscreen, timedOutFor === fullscreen);
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setTimedOutFor(fullscreen),
+      isPhone
+        ? // Entering starts the turn only after the fade; see below.
+          (fullscreen ? FULLSCREEN_FADE_MS : 0) + FULLSCREEN_ROTATION_TIMEOUT_MS
+        : FULLSCREEN_FADE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [fullscreen]);
 
   const toggleFullscreen = useCallback(
     () => setFullscreen(value => !value),
@@ -88,6 +121,9 @@ export default function usePlayerFullscreen({
     const previousLock = ScreenOrientation.getOrientationLockAsync()
       .then(restorableLock, () => ScreenOrientation.OrientationLock.PORTRAIT_UP)
       .then(async lock => {
+        // The watch view fades the details around the player out first, so
+        // the still image iOS turns shows only the player on black.
+        await new Promise(resolve => setTimeout(resolve, FULLSCREEN_FADE_MS));
         await ScreenOrientation.lockAsync(
           ScreenOrientation.OrientationLock.LANDSCAPE,
         );
@@ -152,7 +188,17 @@ export default function usePlayerFullscreen({
     };
   }, [active, followRotation]);
 
-  return {fullscreen, setFullscreen, toggleFullscreen};
+  return {
+    fullscreen: presentedFullscreen,
+    /**
+     * Full screen as the user asked for it. It changes before `fullscreen`
+     * while a phone is still turning, which is when the watch view fades the
+     * details around the player.
+     */
+    requestedFullscreen: fullscreen,
+    setFullscreen,
+    toggleFullscreen,
+  };
 }
 
 /** `OTHER` and `UNKNOWN` cannot be passed back to `lockAsync`. */

@@ -18,6 +18,7 @@ import {
   getTVCardWidthForVideoHeight,
   isReelGrid,
   isShelfItem,
+  resolveFeedWidth,
 } from "../src/ui/patterns/feedLayout.ts";
 import {createMediaCardViewModel} from "../src/ui/patterns/mediaCardModel.ts";
 
@@ -583,4 +584,12 @@ test("touch grids of videos keep their regular columns and metadata below", () =
     assert.equal(grid.metrics.cardPresentation, undefined);
     assert.equal(grid.cardWidth, getFeedCardWidth(1000, metrics, 0));
   }
+});
+
+test("a feed width measured in another window gives way to the estimate", () => {
+  const measurement = {width: 780, windowWidth: 834};
+  assert.equal(resolveFeedWidth(measurement, 834, 834), 780);
+  // Rotated: the old width would lay landscape out with portrait columns.
+  assert.equal(resolveFeedWidth(measurement, 1210, 1210), 1210);
+  assert.equal(resolveFeedWidth(undefined, 834, 834), 834);
 });

@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   ROTATION_SETTLE_MS,
   classifyDeviceOrientation,
+  getPresentedFullscreen,
+  getTabletPresentedFullscreen,
   getRotationFullscreenAction,
   initialRotationState,
   smoothGravity,
@@ -173,4 +175,26 @@ test("the first reading after opening the video is no turn", () => {
     getRotationFullscreenAction({from: undefined, to: "landscape"}, false),
     undefined,
   );
+});
+
+test("full screen waits for the interface to turn to landscape", () => {
+  // Requested, still portrait: the portrait watch page stays until the turn.
+  assert.equal(getPresentedFullscreen(true, false, false), false);
+  assert.equal(getPresentedFullscreen(true, true, false), true);
+  // A lock that never turns the interface must not block full screen.
+  assert.equal(getPresentedFullscreen(true, false, true), true);
+});
+
+test("leaving full screen keeps its layout until the interface is portrait", () => {
+  assert.equal(getPresentedFullscreen(false, true, false), true);
+  assert.equal(getPresentedFullscreen(false, false, false), false);
+  // Settled in landscape without a request, e.g. when the player opens.
+  assert.equal(getPresentedFullscreen(false, true, true), false);
+});
+
+test("a tablet enters full screen after the fade and leaves at once", () => {
+  assert.equal(getTabletPresentedFullscreen(true, false), false);
+  assert.equal(getTabletPresentedFullscreen(true, true), true);
+  assert.equal(getTabletPresentedFullscreen(false, false), false);
+  assert.equal(getTabletPresentedFullscreen(false, true), false);
 });

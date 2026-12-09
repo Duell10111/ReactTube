@@ -2,6 +2,7 @@ import {NavigationBar} from "expo-navigation-bar";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   AccessibilityActionEvent,
+  LayoutChangeEvent,
   Platform,
   ScrollView,
   StatusBar,
@@ -15,6 +16,7 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -36,6 +38,7 @@ import {
   resolveUpNext,
   type UpNextVideo,
 } from "./phoneAutoplayModel";
+import {FULLSCREEN_FADE_MS, FULLSCREEN_RESIZE_MS} from "./phoneRotationModel";
 
 import VideoPlayerNative from "@/components/video/VideoPlayerNative";
 import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
@@ -115,10 +118,10 @@ export default function PhoneWatchView({
   miniSize,
   onExpand,
 }: PhoneWatchViewProps) {
-  const {theme} = useAppTheme();
+  const {theme, reduceMotion} = useAppTheme();
   const {t} = useTranslation();
   const {layout} = useAppChrome();
-  const {width} = useWindowDimensions();
+  const {width, height} = useWindowDimensions();
   const expanded = presentation === "expanded";
 
   const {
@@ -158,13 +161,65 @@ export default function PhoneWatchView({
   // The same player setting as on TV: the own overlay draws YouTube's
   // controls above the native player, and VLC always runs behind it.
   const overlayEnabled = isOverlayPlayerEnabled(appSettings);
-  const {fullscreen: fullscreenState, toggleFullscreen} = usePlayerFullscreen({
+  const {
+    fullscreen: fullscreenState,
+    requestedFullscreen,
+    toggleFullscreen,
+  } = usePlayerFullscreen({
     followRotation: overlayEnabled,
     active: expanded,
   });
   const insets = useSafeAreaInsets();
   // The native controls bring their own full screen.
   const fullscreen = overlayEnabled && fullscreenState;
+
+  // Entering full screen fades the details around the player out before the
+  // phone turns, and they come back only once it has turned back; in between
+  // the player is alone on black. See `FULLSCREEN_FADE_MS`.
+  const hideDetails = overlayEnabled && (requestedFullscreen || fullscreen);
+  const detailsHidden = useSharedValue(0);
+  useEffect(() => {
+    detailsHidden.value = withTiming(hideDetails ? 1 : 0, {
+      duration: reduceMotion ? 0 : FULLSCREEN_FADE_MS,
+    });
+  }, [detailsHidden, hideDetails, reduceMotion]);
+
+  // The player grows into full screen and shrinks back instead of jumping.
+  // Its size is taken over by `resizeWidth`/`resizeHeight` from the moment
+  // full screen is asked for until shortly after it has been left; outside
+  // of that the regular layout (and the mini player drag) sizes it directly.
+  // It stays in charge a little longer than the details are hidden, so the
+  // shrink after leaving can finish.
+  const [resizeActive, setResizeActive] = useState(false);
+  if (hideDetails && !resizeActive) {
+    setResizeActive(true);
+  }
+  useEffect(() => {
+    if (hideDetails) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setResizeActive(false),
+      FULLSCREEN_RESIZE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [hideDetails]);
+  const resizeActiveRef = useRef(resizeActive);
+  resizeActiveRef.current = resizeActive;
+  // Follow the laid out size while the regular layout is in charge, so a
+  // resize starts exactly where the player was.
+  const resizeWidth = useSharedValue(0);
+  const resizeHeight = useSharedValue(0);
+  const onPlayerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      if (resizeActiveRef.current) {
+        return;
+      }
+      resizeWidth.value = event.nativeEvent.layout.width;
+      resizeHeight.value = event.nativeEvent.layout.height;
+    },
+    [resizeHeight, resizeWidth],
+  );
 
   const [landscape, setLandscape] = useState(false);
   useOrientationChange(orientation => {
@@ -299,26 +354,67 @@ export default function PhoneWatchView({
     ? width * detailLayout.playerColumnRatio
     : width;
 
+  // The target of a full screen resize, in layout like the mini player
+  // transition below for the same reason. On a phone the turn has finished by
+  // the time `fullscreen` changes (see `usePlayerFullscreen`), so the window
+  // size is already the one to grow into or shrink back within.
+  const resizeTargetWidth = fullscreen ? width : expandedPlayerWidth;
+  const resizeTargetHeight = fullscreen
+    ? height
+    : expandedPlayerWidth / playerAspectRatio;
+  useEffect(() => {
+    if (!resizeActive) {
+      return;
+    }
+    const config = {duration: reduceMotion ? 0 : FULLSCREEN_RESIZE_MS};
+    resizeWidth.value = withTiming(resizeTargetWidth, config);
+    resizeHeight.value = withTiming(resizeTargetHeight, config);
+  }, [
+    reduceMotion,
+    resizeActive,
+    resizeHeight,
+    resizeTargetHeight,
+    resizeTargetWidth,
+    resizeWidth,
+  ]);
   // Layout, not a scale transform: Android's video surface does not follow
   // transforms reliably, and the player keeps its node either way.
-  const playerFrameStyle = useAnimatedStyle(() => ({
-    width: interpolate(
+  // One style sets both sizes in every state. Reanimated keeps a prop an
+  // animated style stops returning, so a separate resize style that went
+  // back to `{}` left the player at its last animated size — after leaving
+  // full screen on a tablet it reached into the column beside it.
+  const playerFrameStyle = useAnimatedStyle(() => {
+    if (resizeActive) {
+      return {width: resizeWidth.value, height: resizeHeight.value};
+    }
+    const frameWidth = interpolate(
       progress.value,
       [0, 1],
       [expandedPlayerWidth, miniSize.width],
       Extrapolation.CLAMP,
-    ),
-  }));
+    );
+    return {width: frameWidth, height: frameWidth / playerAspectRatio};
+  });
+  // The top inset gives way to the player in full screen at the pace of the
+  // resize; switching it with the layout made the player jump up first.
+  const fullscreenProgress = useSharedValue(fullscreen ? 1 : 0);
+  useEffect(() => {
+    fullscreenProgress.value = withTiming(fullscreen ? 1 : 0, {
+      duration: reduceMotion ? 0 : FULLSCREEN_RESIZE_MS,
+    });
+  }, [fullscreen, fullscreenProgress, reduceMotion]);
   const containerStyle = useAnimatedStyle(() => ({
     paddingTop: interpolate(
       progress.value,
       [0, 1],
-      [fullscreen ? 0 : insets.top, 0],
+      [insets.top * (1 - fullscreenProgress.value), 0],
       Extrapolation.CLAMP,
     ),
   }));
   const detailFadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.5], [1, 0], Extrapolation.CLAMP),
+    opacity:
+      interpolate(progress.value, [0, 0.5], [1, 0], Extrapolation.CLAMP) *
+      (1 - detailsHidden.value),
   }));
   const miniLayerStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0.6, 1], [0, 1], Extrapolation.CLAMP),
@@ -467,9 +563,14 @@ export default function PhoneWatchView({
 
   const player = (
     <Animated.View
+      onLayout={onPlayerLayout}
       style={[
         styles.playerFrame,
-        fullscreen ? styles.playerFullscreen : {aspectRatio: playerAspectRatio},
+        resizeActive
+          ? undefined
+          : fullscreen
+            ? styles.playerFullscreen
+            : {aspectRatio: playerAspectRatio},
         playerFrameStyle,
       ]}>
       {videoUrl && overlayEnabled ? (

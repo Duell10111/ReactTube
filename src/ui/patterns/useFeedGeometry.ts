@@ -1,4 +1,4 @@
-import {useCallback, useState} from "react";
+import {useCallback, useLayoutEffect, useRef, useState} from "react";
 import {useWindowDimensions, type LayoutChangeEvent} from "react-native";
 
 import {
@@ -7,11 +7,13 @@ import {
   getFeedLayoutClass,
   getFeedMetrics,
   getFeedRowPadding,
+  resolveFeedWidth,
   splitFeedRowPadding,
   type FeedContentPadding,
   type FeedEdgeInsets,
   type FeedMetrics,
   type FeedRowPadding,
+  type FeedWidthMeasurement,
 } from "./feedLayout";
 import {getFeedListPerformance, type ListPerformance} from "./feedPerformance";
 
@@ -49,9 +51,20 @@ export function useFeedGeometry(
 ): FeedGeometry {
   const {layout, railWidth, insets, contentInsets} = useAppChrome();
   const {width: windowWidth} = useWindowDimensions();
-  const [measuredWidth, setMeasuredWidth] = useState(() =>
-    Math.max(0, windowWidth - railWidth - insets.left - insets.right),
+  const estimatedWidth = Math.max(
+    0,
+    windowWidth - railWidth - insets.left - insets.right,
   );
+  const [measurement, setMeasurement] = useState<FeedWidthMeasurement>();
+  const measuredWidth = resolveFeedWidth(
+    measurement,
+    windowWidth,
+    estimatedWidth,
+  );
+  const windowWidthRef = useRef(windowWidth);
+  windowWidthRef.current = windowWidth;
+  const listRef =
+    useRef<Extract<LayoutChangeEvent["currentTarget"], object>>(null);
   const feedLayout = getFeedLayoutClass(measuredWidth, layout);
   const baseMetrics = getFeedMetrics(feedLayout);
   const contentPadding = getFeedContentPadding(
@@ -64,11 +77,37 @@ export function useFeedGeometry(
     getFeedRowPadding(contentPadding, spacing.sm),
   );
 
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    const {width} = event.nativeEvent.layout;
-
-    setMeasuredWidth(previous => (previous === width ? previous : width));
+  const storeWidth = useCallback((width: number) => {
+    const current = windowWidthRef.current;
+    setMeasurement(previous =>
+      previous?.width === width && previous.windowWidth === current
+        ? previous
+        : {width, windowWidth: current},
+    );
   }, []);
+
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const target = event.currentTarget;
+      if (typeof target === "object") {
+        listRef.current = target;
+      }
+      storeWidth(event.nativeEvent.layout.width);
+    },
+    [storeWidth],
+  );
+
+  // A list whose width does not change with the window (a fixed column, say)
+  // reports no new layout after a rotation, so its measurement is taken again
+  // here instead of being replaced by the estimate for good. The same applies
+  // when the list reported its new width before the new window size arrived.
+  useLayoutEffect(() => {
+    listRef.current?.measure((_x, _y, width) => {
+      if (width > 0) {
+        storeWidth(width);
+      }
+    });
+  }, [storeWidth, windowWidth]);
 
   const {metrics, cardWidth} = getFeedGridLayout(
     feedLayout,

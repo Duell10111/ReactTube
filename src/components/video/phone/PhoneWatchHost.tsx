@@ -62,6 +62,14 @@ function readFocusedRoute(): FocusedRoute {
 /** The mini player shows videos at this ratio, whatever their own. */
 const MINI_ASPECT_RATIO = 16 / 9;
 
+interface MeasuredHostSize {
+  width: number;
+  height: number;
+  /** Window size at the time of the measurement. */
+  windowWidth: number;
+  windowHeight: number;
+}
+
 /**
  * The persistent home of the phone/tablet video player. It sits above the
  * navigator and keeps the player mounted across every tab and screen change:
@@ -83,10 +91,19 @@ export default function PhoneWatchHost() {
   } = useVideoSession();
   const {headerTotalHeight} = useAppChrome();
   const window = useWindowDimensions();
-  const [size, setSize] = useState({
-    width: window.width,
-    height: window.height,
-  });
+  const [measured, setMeasured] = useState<MeasuredHostSize>();
+  // A measurement only counts for the window it was taken in. After a turn
+  // the window size arrives first, and keeping the old size for the frames
+  // until the host is measured again left the sheet in its portrait shape,
+  // with the screen underneath showing beside it.
+  const size =
+    measured &&
+    measured.windowWidth === window.width &&
+    measured.windowHeight === window.height
+      ? measured
+      : {width: window.width, height: window.height};
+  const windowRef = useRef(window);
+  windowRef.current = window;
   const insets = useSafeAreaInsets();
   const [focusedRoute, setFocusedRoute] =
     useState<FocusedRoute>(readFocusedRoute);
@@ -125,10 +142,14 @@ export default function PhoneWatchHost() {
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const {width, height} = event.nativeEvent.layout;
-    setSize(previous =>
-      previous.width === width && previous.height === height
+    const {width: windowWidth, height: windowHeight} = windowRef.current;
+    setMeasured(previous =>
+      previous?.width === width &&
+      previous.height === height &&
+      previous.windowWidth === windowWidth &&
+      previous.windowHeight === windowHeight
         ? previous
-        : {width, height},
+        : {width, height, windowWidth, windowHeight},
     );
   }, []);
 
@@ -379,8 +400,23 @@ function WatchSheet({
       }),
   );
 
+  // Expanded, the sheet and its content fill the host by layout rather than
+  // by the measured size. iOS starts turning the window before JS hears of
+  // the new size; a fixed size kept the portrait shape for those frames and
+  // the screen underneath showed beside the player.
   const sheetStyle = useAnimatedStyle(() => {
     const p = progress.value;
+    if (p === 0) {
+      return {
+        left: 0,
+        top: 0,
+        width: "100%",
+        height: "100%",
+        borderRadius: 0,
+        opacity: fade.value,
+        transform: [{translateY: enter.value}],
+      };
+    }
     return {
       left: p * miniX.value,
       top: p * miniY.value,
@@ -391,6 +427,9 @@ function WatchSheet({
       transform: [{translateY: enter.value}],
     };
   });
+  const contentStyle = useAnimatedStyle(() =>
+    progress.value === 0 ? {width: "100%", height: "100%"} : {width, height},
+  );
 
   return (
     <Animated.View
@@ -400,7 +439,7 @@ function WatchSheet({
        * The content keeps the full screen size while the sheet clips it, so
        * the feed is not laid out again on every frame of the transition.
        */}
-      <View style={{width, height}}>
+      <Animated.View style={contentStyle}>
         <PhoneWatchView
           minimizable={minimizable}
           miniGesture={miniGesture}
@@ -415,7 +454,7 @@ function WatchSheet({
           progress={progress}
           target={session.target}
         />
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

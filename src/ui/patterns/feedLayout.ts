@@ -356,6 +356,34 @@ export function getFeedLayoutClass(
   return getLayoutClass(measuredWidth, false);
 }
 
+export interface FeedWidthMeasurement {
+  /** Width the list reported in its last layout pass. */
+  width: number;
+  /** Window width at the time of that layout pass. */
+  windowWidth: number;
+}
+
+/**
+ * Width a feed lays itself out for.
+ *
+ * A measurement only counts for the window it was taken in. When the device
+ * rotates, the window size arrives before the list reports its new width, and
+ * laying the new window out with the old width shows a frame of the previous
+ * column count before the grid jumps to the right one. The estimate from the
+ * new window is exact for a full-width feed, and the next measurement corrects
+ * it for a feed in a narrower column.
+ */
+export function resolveFeedWidth(
+  measurement: FeedWidthMeasurement | undefined,
+  windowWidth: number,
+  estimatedWidth: number,
+): number {
+  if (measurement && measurement.windowWidth === windowWidth) {
+    return measurement.width;
+  }
+  return estimatedWidth;
+}
+
 /**
  * Feed geometry per layout class. TV gets fewer, larger cards at a larger
  * reading distance; compact widths keep a single column so the thumbnail stays
