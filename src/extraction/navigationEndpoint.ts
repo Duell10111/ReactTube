@@ -2,12 +2,15 @@
  * Guards against navigation endpoints youtubei.js builds from data that is
  * not there.
  *
- * A `MusicPlayButton` always gets a `NavigationEndpoint`, even when the
- * response carries no `playNavigationEndpoint` — signed-in YouTube Music
- * responses do that for curated playlists such as `RDCLAK5uy_…`. The result
- * has neither a name nor a payload, and calling it throws "Expected an
- * api_url, but none was found." Because the empty object is still defined,
- * `overlayEndpoint ?? endpoint` never reaches the working fallback.
+ * Before youtubei.js 18.3.0-beta.3, a `MusicPlayButton` always got a
+ * `NavigationEndpoint`, even when the response carried no
+ * `playNavigationEndpoint` — signed-in YouTube Music responses do that for
+ * curated playlists such as `RDCLAK5uy_…`. The result had neither a name nor
+ * a payload, and calling it threw "Expected an api_url, but none was found."
+ * Because the empty object was still defined, `overlayEndpoint ?? endpoint`
+ * never reached the working fallback. The library now leaves that endpoint
+ * undefined; this guard stays for other nodes that build an endpoint from
+ * missing data the same way.
  */
 
 interface EndpointLike {
