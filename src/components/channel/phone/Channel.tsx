@@ -16,6 +16,7 @@ import useChannelData, {
   type ChannelContentTypes,
 } from "@/hooks/channel/useChannelData";
 import {useTVChannelSubscription} from "@/hooks/channel/useTVChannelSubscription";
+import {useDescriptionLinkPress} from "@/hooks/video/useDescriptionLinkPress";
 import {useTranslation} from "@/localization";
 import type {RootNavProp} from "@/navigation/RootStackNavigator";
 import {AppButton, AppText} from "@/ui/components";
@@ -50,6 +51,7 @@ export function Channel({channel, channelId}: Props) {
     tabs[0],
   );
   const [aboutOpen, setAboutOpen] = useState(false);
+  const descriptionLinks = useDescriptionLinkPress();
   const [tabBarOffset, setTabBarOffset] = useState<number>();
   const [pinned, setPinned] = useState(false);
   const {contentPadding, rowPadding} = useFeedGeometry();
@@ -180,6 +182,14 @@ export function Channel({channel, channelId}: Props) {
         <VideoDescriptionPanel
           description={header.description || t("channel.noDescription")}
           inSheet
+          onLinkPress={url => {
+            setAboutOpen(false);
+            descriptionLinks.openLink(url);
+          }}
+          onHashtagPress={tag => {
+            setAboutOpen(false);
+            descriptionLinks.openHashtag(tag);
+          }}
         />
       </SheetPanel>
     </View>

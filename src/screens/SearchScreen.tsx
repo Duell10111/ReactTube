@@ -101,8 +101,21 @@ export default function SearchScreen() {
     if (!initialQuery) {
       return;
     }
-    searchBarRef.current?.setText(initialQuery);
     performSearchRef.current(initialQuery);
+
+    // On a freshly opened screen the native search bar in the header mounts
+    // after this effect, so the text is applied once its ref is there.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const applyText = (attemptsLeft: number) => {
+      if (searchBarRef.current) {
+        searchBarRef.current.setText(initialQuery);
+      } else if (attemptsLeft > 0) {
+        timer = setTimeout(() => applyText(attemptsLeft - 1), 50);
+      }
+    };
+    applyText(20);
+
+    return () => clearTimeout(timer);
   }, [initialQuery]);
 
   useLayoutEffect(() => {

@@ -1,8 +1,12 @@
 import {BottomSheetScrollView} from "@gorhom/bottom-sheet";
 import React, {useMemo, useState} from "react";
-import {Platform, ScrollView, StyleSheet, View} from "react-native";
+import {Platform, ScrollView, StyleSheet, Text, View} from "react-native";
 
 import {splitDescriptionBlocks} from "./descriptionBlocks";
+import {
+  type DescriptionSegment,
+  splitDescriptionLinks,
+} from "./descriptionLinks";
 
 import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
@@ -12,12 +16,24 @@ interface VideoDescriptionPanelProps {
   description?: string;
   /** Inside a bottom sheet the view has to be the sheet's own scrollable. */
   inSheet?: boolean;
+  /** Makes web addresses in the text tappable. Not offered on TV. */
+  onLinkPress?: (url: string) => void;
+  /** Makes timestamps such as `1:23` tappable. Not offered on TV. */
+  onTimestampPress?: (seconds: number) => void;
+  /** Makes `#tags` tappable; receives the tag without `#`. Not on TV. */
+  onHashtagPress?: (tag: string) => void;
+  /** Timestamps past this point stay plain text. */
+  durationSeconds?: number;
 }
 
 /** The full description, which no surface shows inline any more. */
 export function VideoDescriptionPanel({
   description,
   inSheet = false,
+  onLinkPress,
+  onTimestampPress,
+  onHashtagPress,
+  durationSeconds,
 }: VideoDescriptionPanelProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
@@ -29,6 +45,25 @@ export function VideoDescriptionPanel({
   // A remote scrolls by moving focus, so on TV the text is handed out in
   // focusable pieces instead of as one block nothing can focus.
   const stepped = Platform.isTV && !inSheet && blocks.length > 0;
+  const segments = useMemo(
+    () =>
+      description &&
+      (onLinkPress || onTimestampPress || onHashtagPress) &&
+      !Platform.isTV
+        ? splitDescriptionLinks(description, {
+            timestamps: Boolean(onTimestampPress),
+            hashtags: Boolean(onHashtagPress),
+            maxSeconds: durationSeconds,
+          })
+        : undefined,
+    [
+      description,
+      durationSeconds,
+      onHashtagPress,
+      onLinkPress,
+      onTimestampPress,
+    ],
+  );
 
   return (
     <Container
@@ -47,11 +82,60 @@ export function VideoDescriptionPanel({
           color={description ? "textPrimary" : "textSecondary"}
           numberOfLines={0}
           variant={"body"}>
-          {description ?? t("video.description.empty")}
+          {segments
+            ? segments.map((segment, index) => {
+                if (segment.kind === "text") {
+                  return segment.text;
+                }
+                const timestamp = segment.kind === "timestamp";
+                const onPress = pressHandler(segment, {
+                  onLinkPress,
+                  onTimestampPress,
+                  onHashtagPress,
+                });
+                if (!onPress) {
+                  return segment.text;
+                }
+                return (
+                  <Text
+                    accessibilityLabel={
+                      timestamp
+                        ? t("video.description.jumpTo", {time: segment.text})
+                        : undefined
+                    }
+                    accessibilityRole={timestamp ? "button" : "link"}
+                    key={index}
+                    onPress={onPress}
+                    style={{color: theme.colors.brand}}
+                    suppressHighlighting={false}>
+                    {segment.text}
+                  </Text>
+                );
+              })
+            : (description ?? t("video.description.empty"))}
         </AppText>
       )}
     </Container>
   );
+}
+
+type SegmentHandlers = Pick<
+  VideoDescriptionPanelProps,
+  "onLinkPress" | "onTimestampPress" | "onHashtagPress"
+>;
+
+function pressHandler(
+  segment: Exclude<DescriptionSegment, {kind: "text"}>,
+  {onLinkPress, onTimestampPress, onHashtagPress}: SegmentHandlers,
+): (() => void) | undefined {
+  switch (segment.kind) {
+    case "link":
+      return onLinkPress && (() => onLinkPress(segment.url));
+    case "timestamp":
+      return onTimestampPress && (() => onTimestampPress(segment.seconds));
+    case "hashtag":
+      return onHashtagPress && (() => onHashtagPress(segment.tag));
+  }
 }
 
 interface DescriptionBlockProps {

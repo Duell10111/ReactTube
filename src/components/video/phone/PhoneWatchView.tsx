@@ -20,7 +20,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import type {OnProgressData} from "react-native-video";
+import type {OnProgressData, VideoRef} from "react-native-video";
 
 import {PhoneMiniPlayerControls} from "./PhoneMiniPlayerControls";
 import PhoneOverlayPlayer, {
@@ -51,6 +51,7 @@ import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
+import {useDescriptionLinkPress} from "@/hooks/video/useDescriptionLinkPress";
 import usePlayerFullscreen from "@/hooks/video/usePlayerFullscreen";
 import {isOverlayPlayerEnabled} from "@/hooks/video/videoScreenHeader";
 import {useTranslation} from "@/localization";
@@ -235,6 +236,22 @@ export default function PhoneWatchView({
   const [subscribed, setSubscribed] = useState(false);
   const [paused, setPaused] = useState(false);
   const playerRef = useRef<PhoneOverlayPlayerRef>(null);
+  // The fallback player with native controls, used when the overlay is off.
+  const nativePlayerRef = useRef<VideoRef>(null);
+  // Jumping to a point in the video plays it from there, as on YouTube.
+  const seekTo = useCallback((seconds: number) => {
+    if (playerRef.current) {
+      playerRef.current.seek(seconds);
+      playerRef.current.play();
+    } else {
+      nativePlayerRef.current?.seek(seconds);
+      nativePlayerRef.current?.resume();
+    }
+  }, []);
+  const descriptionLinks = useDescriptionLinkPress({
+    currentVideoId: YTVideoInfo?.id,
+    onSeek: seekTo,
+  });
   const playFraction = useSharedValue(0);
 
   // The sheets belong to the expanded screen; the mini player has no room.
@@ -621,6 +638,7 @@ export default function PhoneWatchView({
         />
       ) : videoUrl ? (
         <VideoPlayerPhone
+          ref={nativePlayerRef}
           sourceURL={videoUrl}
           startPositionSeconds={startTime}
           onPlaybackFailure={reportPlaybackFailure}
@@ -715,7 +733,23 @@ export default function PhoneWatchView({
         open={panel === "description"}
         subtitle={model?.metadataLine}
         title={t("video.description.title")}>
-        <VideoDescriptionPanel description={model?.description} inSheet />
+        <VideoDescriptionPanel
+          description={model?.description}
+          inSheet
+          durationSeconds={YTVideoInfo?.durationSeconds}
+          onLinkPress={url => {
+            setPanel(undefined);
+            descriptionLinks.openLink(url);
+          }}
+          onHashtagPress={tag => {
+            setPanel(undefined);
+            descriptionLinks.openHashtag(tag);
+          }}
+          onTimestampPress={seconds => {
+            setPanel(undefined);
+            seekTo(seconds);
+          }}
+        />
       </SheetPanel>
       <SheetPanel
         {...sheetPlacement}

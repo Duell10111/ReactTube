@@ -457,6 +457,7 @@ export const de = {
   "video.action.queue": "Warteschlange",
   "video.description.title": "Beschreibung",
   "video.description.empty": "Dieses Video hat keine Beschreibung.",
+  "video.description.jumpTo": "Zu {time} springen",
   "video.comments.title": "Kommentare",
   "video.comments.count": "{count} Kommentare",
   "video.comments.empty.title": "Keine Kommentare",
