@@ -46,7 +46,12 @@ interface ChannelHeaderSource {
       banner?: {image: ImageSource[]} | null;
       metadata?: {
         delimiter: string;
-        metadata_rows: {metadata_parts?: {text: TextSource | null}[]}[];
+        metadata_rows: {
+          metadata_parts?: {
+            text: TextSource | null;
+            leading_icon_name?: string;
+          }[];
+        }[];
       } | null;
     } | null;
   };
@@ -72,10 +77,7 @@ type InlineAttachment = NonNullable<
   NonNullable<TextSource["runs"]>[number]["attachment"]
 >;
 
-function iconOf(attachment: InlineAttachment): ChannelMetadataIcon | undefined {
-  const name =
-    attachment.element?.type?.imageType?.image?.sources?.[0]?.customImageSource
-      ?.youtubeIconSource?.clientResource?.icon ?? "";
+function iconFromName(name = ""): ChannelMetadataIcon | undefined {
   if (name.includes("VIDEO")) {
     return "videos";
   }
@@ -85,16 +87,29 @@ function iconOf(attachment: InlineAttachment): ChannelMetadataIcon | undefined {
   return undefined;
 }
 
+function iconOf(attachment: InlineAttachment): ChannelMetadataIcon | undefined {
+  return iconFromName(
+    attachment.element?.type?.imageType?.image?.sources?.[0]?.customImageSource
+      ?.youtubeIconSource?.clientResource?.icon,
+  );
+}
+
 /**
  * Splits a text where YouTube draws inline icons between values.
  *
- * The compact channel header sends e.g. "1.44M907" with a zero-length video
- * icon at index 5 as the only separator, and a person icon in front of the
- * whole text. youtubei.js keeps the inline icon on the run without cutting the
- * text, and drops the leading icon. A text that holds a video icon is that
- * compact count line, so its first value is taken as the subscriber count.
+ * The compact channel header sends e.g. "1.44M907": a person icon in front of
+ * the text and a zero-length video icon at index 5 are the only separators.
+ * youtubei.js keeps the inline icon on its run without cutting the text, so
+ * the cut happens here.
+ *
+ * The leading icon is named only in some responses (`leading_icon_name`);
+ * others send it as `{name: ""}`. Without a name, a text that holds a video
+ * icon is still that count line, so its first value is the subscriber count.
  */
-function splitAtInlineIcons(text: TextSource): ChannelMetadataItem[] {
+function splitAtInlineIcons(
+  text: TextSource,
+  leadingIconName?: string,
+): ChannelMetadataItem[] {
   const runs = text.runs ?? [];
   const content = runs.map(run => run.text).join("");
   const cuts = runs
@@ -107,19 +122,16 @@ function splitAtInlineIcons(text: TextSource): ChannelMetadataItem[] {
     .filter(cut => cut.index > 0 && cut.index < content.length)
     .sort((a, b) => a.index - b.index);
 
-  if (cuts.length === 0) {
-    return [{text: text.toString()}];
-  }
-
-  const leadingIcon: ChannelMetadataIcon | undefined = cuts.some(
-    cut => cut.icon === "videos",
-  )
-    ? "subscribers"
-    : undefined;
+  const leadingIcon =
+    iconFromName(leadingIconName) ??
+    (cuts.some(cut => cut.icon === "videos") ? "subscribers" : undefined);
 
   return [{index: 0, icon: leadingIcon}, ...cuts]
     .map((cut, i) => ({
-      text: content.slice(cut.index, cuts[i]?.index).trim(),
+      text:
+        cuts.length === 0
+          ? text.toString()
+          : content.slice(cut.index, cuts[i]?.index).trim(),
       ...(cut.icon ? {icon: cut.icon} : {}),
     }))
     .filter(item => item.text.length > 0);
@@ -132,7 +144,9 @@ export function getTVChannelHeader(channel: ChannelHeaderSource) {
   const metadataItems: ChannelMetadataItem[] = pageMetadata
     ? pageMetadata.metadata_rows.flatMap(row =>
         (row.metadata_parts ?? []).flatMap(part =>
-          part.text ? splitAtInlineIcons(part.text) : [],
+          part.text
+            ? splitAtInlineIcons(part.text, part.leading_icon_name)
+            : [],
         ),
       )
     : [header?.channel_handle, header?.subscribers, header?.videos_count]

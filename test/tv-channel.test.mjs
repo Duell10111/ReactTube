@@ -144,6 +144,7 @@ test("separates values that the compact page header divides only by icons", () =
               metadata_parts: [
                 {text: textWithRuns([{text: "@TerraXHistory"}])},
                 {
+                  leading_icon_name: "YTICON_OUTLINE_PERSON2_S24",
                   text: textWithRuns([
                     {
                       text: "1.44M907",
@@ -210,6 +211,47 @@ test("splits at unknown inline icons without guessing a unit", () => {
     channelMetadataText([], "·", () => "unused"),
     undefined,
   );
+});
+
+test("uses named leading icons and falls back for unnamed ones", () => {
+  const result = getTVChannelHeader({
+    metadata: {},
+    header: {
+      content: {
+        metadata: {
+          metadata_rows: [
+            {
+              metadata_parts: [
+                {
+                  text: textWithRuns([
+                    {
+                      text: "1.44M907",
+                      attachment: {
+                        startIndex: 5,
+                        length: 0,
+                        element: iconElement("YTICON_OUTLINE_VIDEO_S24"),
+                      },
+                    },
+                  ]),
+                },
+                {
+                  leading_icon_name: "YTICON_OUTLINE_PERSON2_S24",
+                  text: textWithRuns([{text: "12K"}]),
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  });
+  // The first part has no named leading icon, as in responses that send it as
+  // `{name: ""}`; its video icon still marks it as the count line.
+  assert.deepEqual(result.metadataItems, [
+    {text: "1.44M", icon: "subscribers"},
+    {text: "907", icon: "videos"},
+    {text: "12K", icon: "subscribers"},
+  ]);
 });
 
 function iconElement(icon) {
