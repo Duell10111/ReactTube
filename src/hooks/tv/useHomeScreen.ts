@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {DeviceEventEmitter} from "react-native";
 
+import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {parseArrayHorizontalData} from "@/extraction/ArrayExtraction";
 import {HorizontalData} from "@/extraction/ShelfExtraction";
@@ -17,12 +18,18 @@ export default function useHomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
 
+  // Only the newest request may write the feed: a signed-out answer that
+  // arrives late must not replace the signed-in one requested after it.
+  const requestIdRef = useRef(0);
+
   const fetchHomeContent = useCallback(() => {
     if (youtube) {
       setError(undefined);
+      const requestId = ++requestIdRef.current;
       youtube.tv
         .getHomeFeed()
         .then(value => {
+          if (requestId !== requestIdRef.current) return;
           LOGGER.debug("Fetched HomeFeed");
           homePage.current = value;
           if (value.sections) {
@@ -30,15 +37,20 @@ export default function useHomeScreen() {
           }
         })
         .catch(reason => {
+          if (requestId !== requestIdRef.current) return;
           LOGGER.warn("Error fetching HomeFeed: ", reason);
           setError(reason);
         })
         .finally(() => {
+          if (requestId !== requestIdRef.current) return;
           setRefreshing(false);
           setLoading(false);
         });
     } else {
       LOGGER.warn("Innertube undefined");
+      // Nothing was requested, so nothing would end the pull-to-refresh
+      // spinner; the first fetch follows once the session exists.
+      setRefreshing(false);
     }
   }, [youtube]);
 
@@ -46,12 +58,16 @@ export default function useHomeScreen() {
     fetchHomeContent();
   }, [youtube]);
 
+  // The feed may have been requested before the stored account was signed in
+  // (for example when the session only came up after an offline start); it
+  // then holds the signed-out feed. `session.logged_in` is a plain property
+  // and does not re-render, so the account state drives the refetch.
+  const {loginSuccess} = useAccountContext();
   useEffect(() => {
-    if (youtube?.session.logged_in) {
-      // Refetch once
+    if (loginSuccess) {
       fetchHomeContent();
     }
-  }, [youtube?.session.logged_in]);
+  }, [loginSuccess]);
 
   const fetchMore = useCallback(async () => {
     // Bound to onEndReached, which fires on mount while the list is still empty

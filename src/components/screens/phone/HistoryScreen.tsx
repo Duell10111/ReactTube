@@ -275,7 +275,7 @@ export function HistoryScreen() {
   const empty = loading ? (
     <HistorySkeleton horizontalPadding={horizontalPadding} width={innerWidth} />
   ) : error ? (
-    <ErrorState onRetry={refresh} />
+    <ErrorState error={error} onRetry={refresh} />
   ) : filtering && data.length > 0 ? (
     <EmptyState
       message={t("history.noResults.message")}

@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 
 import Logger from "../../utils/Logger";
 
+import {useNetworkStatus, useOnReconnect} from "@/context/NetworkContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {useTranslation} from "@/localization";
 import {useSettings} from "@/utils/SettingsWrapper";
@@ -11,6 +12,7 @@ import {
   parseAccountChannels,
   type AccountChannel,
 } from "@/utils/accountChannels";
+import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
 
 const accountKey = "accountData";
 
@@ -44,6 +46,12 @@ interface LoginData {
   user_code: string;
   device_code: string;
 }
+
+/**
+ * How often a sign-in that failed for lack of a connection is retried while
+ * the device looks online. A reconnect always tries again.
+ */
+const MAX_AUTO_LOGIN_RETRIES = 5;
 
 /** Shape of the tokens youtubei.js hands out with its auth events. */
 interface SessionCredentials {
@@ -95,6 +103,12 @@ export default function useAccountData() {
   const [channelsError, setChannelsError] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [autoLoginFinished, setAutoLoginFinished] = useState(false);
+  // Bumped to sign in again after the stored credentials could not be applied
+  // because the connection was down.
+  const [autoLoginAttempt, setAutoLoginAttempt] = useState(0);
+  const [autoLoginNetworkFailure, setAutoLoginNetworkFailure] = useState(false);
+  const autoLoginRetriesRef = useRef(0);
+  const {offline} = useNetworkStatus();
 
   // Use TV Context for OAuth2 Login !!!
   const youtube = useYoutubeTVContext();
@@ -194,10 +208,19 @@ export default function useAccountData() {
       .then(() => {
         LOGGER.info("Successfully logged in");
         if (active) {
+          autoLoginRetriesRef.current = 0;
+          setAutoLoginNetworkFailure(false);
           setLoginSuccess(true);
         }
       })
-      .catch(LOGGER.warn)
+      .catch(reason => {
+        LOGGER.warn(reason);
+        // Without a connection the stored tokens cannot be refreshed. That
+        // must not leave the app signed out until the next launch.
+        if (active && isNetworkError(reason)) {
+          setAutoLoginNetworkFailure(true);
+        }
+      })
       // The flag gates the splash screen, so it may only flip once the session
       // really carries the credentials. Screens that read account data fetch
       // once on mount and would otherwise run against a session that is still
@@ -211,7 +234,37 @@ export default function useAccountData() {
     return () => {
       active = false;
     };
-  }, [youtube]);
+    // Settings are read at the time of the attempt; a change to them must not
+    // trigger another sign-in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youtube, autoLoginAttempt]);
+
+  const retryAutoLogin = useCallback(() => {
+    setAutoLoginNetworkFailure(false);
+    setAutoLoginAttempt(attempt => attempt + 1);
+  }, []);
+
+  useEffect(() => {
+    if (
+      !autoLoginNetworkFailure ||
+      offline ||
+      autoLoginRetriesRef.current >= MAX_AUTO_LOGIN_RETRIES
+    ) {
+      return;
+    }
+    const timer = setTimeout(
+      retryAutoLogin,
+      retryDelayMs(autoLoginRetriesRef.current++),
+    );
+    return () => clearTimeout(timer);
+  }, [autoLoginNetworkFailure, offline, retryAutoLogin]);
+
+  useOnReconnect(() => {
+    if (autoLoginNetworkFailure) {
+      autoLoginRetriesRef.current = 0;
+      retryAutoLogin();
+    }
+  });
 
   const login = () => {
     if (!youtube) {

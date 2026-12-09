@@ -27,6 +27,7 @@
     "expo-image": "~58.0.18",
     "expo-linking": "~58.0.15",
     "expo-navigation-bar": "~58.0.4",
+    "expo-network": "~58.0.6",
     "expo-screen-orientation": "~58.0.3",
     "expo-sensors": "~58.0.4",
     "expo-splash-screen": "~58.0.12",
@@ -66,7 +67,7 @@
     "rn-native-search-bar": "1.0.0-beta.14",
     "stream-browserify": "3.0.0",
     "web-streams-polyfill": "4.2.0",
-    "youtubei.js": "npm:@duell10111/youtubei.js@18.3.0-beta.2"
+    "youtubei.js": "npm:@duell10111/youtubei.js@18.3.0-beta.3"
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",

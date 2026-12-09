@@ -10,8 +10,11 @@ import {MusicPlaylistHeader} from "@/components/music/MusicPlaylistHeader";
 import {WatchPlaylistMenu} from "@/components/music/WatchPlaylistMenu";
 import {MusicTrackList} from "@/components/music/sections/MusicTrackList";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
+import {isLocalPlaylist} from "@/downloader/DBData";
 import {VideoData} from "@/extraction/Types";
+import {watchPlaylistId} from "@/extraction/navigationEndpoint";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
+import {YTNodes} from "@/utils/Youtube";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MusicPlaylistScreen">;
 
@@ -41,6 +44,19 @@ export function MusicPlaylistScreen({navigation, route}: Props) {
   const playAll = useCallback(() => {
     if (playlist?.playEndpoint) {
       setPlaylistViaEndpoint(playlist.playEndpoint);
+    } else if (firstTrack && !isLocalPlaylist(playlistId)) {
+      // The header's play button can come without an endpoint (see
+      // `navigationEndpoint.ts`). Starting the first track inside the
+      // playlist keeps YouTube's queue for it; the track alone would get a
+      // radio of similar songs instead.
+      setPlaylistViaEndpoint(
+        new YTNodes.NavigationEndpoint({
+          watchEndpoint: {
+            videoId: firstTrack.id,
+            playlistId: watchPlaylistId(playlistId),
+          },
+        }),
+      );
     } else if (firstTrack) {
       setCurrentItem(firstTrack);
     } else {
@@ -51,6 +67,7 @@ export function MusicPlaylistScreen({navigation, route}: Props) {
     firstTrack,
     navigation,
     playlist,
+    playlistId,
     setCurrentItem,
     setPlaylistViaEndpoint,
   ]);

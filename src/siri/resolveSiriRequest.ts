@@ -8,6 +8,7 @@ import {
 } from "./rankSiriSearchResults";
 
 import {getElementDataFromYTMusicArtist} from "@/extraction/YTElements";
+import {firstCallableEndpoint} from "@/extraction/navigationEndpoint";
 import {Helpers, Innertube, YTNodes} from "@/utils/Youtube";
 
 export type SiriResolution =
@@ -53,7 +54,7 @@ function toCandidate(
 }
 
 function playEndpointOf(item: YTNodes.MusicResponsiveListItem) {
-  return item.overlay?.content?.endpoint ?? item.endpoint;
+  return firstCallableEndpoint(item.overlay?.content?.endpoint, item.endpoint);
 }
 
 async function searchBest(

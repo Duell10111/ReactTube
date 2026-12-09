@@ -29,6 +29,7 @@ import {
 import {useFeedGeometry} from "./useFeedGeometry";
 import {useFeedPagination} from "./useFeedPagination";
 
+import {useNetworkStatus} from "@/context/NetworkContext";
 import ShelfVideoSelectorProvider from "@/context/ShelfVideoSelector";
 import type {HorizontalData} from "@/extraction/ShelfExtraction";
 import {useTranslation} from "@/localization";
@@ -105,6 +106,7 @@ export function MediaFeed({
   listRows = false,
 }: MediaFeedProps) {
   const {theme} = useAppTheme();
+  const {offline} = useNetworkStatus();
   const {t} = useTranslation();
   // The scroll container keeps only the vertical padding. The horizontal part
   // belongs to the rows, so a shelf can run to the screen edge instead of
@@ -177,22 +179,27 @@ export function MediaFeed({
     [cardWidth, getShelfSeeAll, listRows, metrics, reelGrid, rowPadding],
   );
 
-  const empty = loading ? (
-    <FeedSkeleton
-      cardWidth={cardWidth}
-      metrics={metrics}
-      padding={rowPadding}
-    />
-  ) : error ? (
-    <ErrorState onRetry={onRetry} />
-  ) : (
-    <EmptyState
-      actionLabel={emptyActionLabel}
-      message={emptyMessage ?? t("feed.empty.message")}
-      onAction={onEmptyAction}
-      title={emptyTitle ?? t("feed.empty.title")}
-    />
-  );
+  // A first page that cannot arrive offline would leave the skeleton up
+  // forever; the error state explains it and reloads on reconnect.
+  const empty =
+    loading && offline ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : loading ? (
+      <FeedSkeleton
+        cardWidth={cardWidth}
+        metrics={metrics}
+        padding={rowPadding}
+      />
+    ) : error ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : (
+      <EmptyState
+        actionLabel={emptyActionLabel}
+        message={emptyMessage ?? t("feed.empty.message")}
+        onAction={onEmptyAction}
+        title={emptyTitle ?? t("feed.empty.title")}
+      />
+    );
 
   return (
     <ShelfVideoSelectorProvider onElementFocused={onElementFocused}>

@@ -1,10 +1,10 @@
 import React, {createContext, useContext} from "react";
 
-import useYoutube from "../hooks/useYoutube";
+import useYoutube, {type YoutubeSession} from "../hooks/useYoutube";
 
 interface YoutubeContext {
-  classicInnertube?: ReturnType<typeof useYoutube>;
-  tvInnertube?: ReturnType<typeof useYoutube>;
+  classicSession?: YoutubeSession;
+  tvSession?: YoutubeSession;
 }
 
 const Context = createContext<YoutubeContext>({});
@@ -14,14 +14,14 @@ interface Props {
 }
 
 export default function YoutubeContextProvider({children}: Props) {
-  const youtube = useYoutube();
-  const tvInnertube = useYoutube();
+  const classicSession = useYoutube();
+  const tvSession = useYoutube();
 
   return (
     <Context.Provider
       value={{
-        classicInnertube: youtube,
-        tvInnertube,
+        classicSession,
+        tvSession,
       }}>
       {children}
     </Context.Provider>
@@ -29,9 +29,30 @@ export default function YoutubeContextProvider({children}: Props) {
 }
 
 export function useYoutubeContext() {
-  return useContext(Context).classicInnertube;
+  return useContext(Context).classicSession?.instance;
 }
 
 export function useYoutubeTVContext() {
-  return useContext(Context).tvInnertube;
+  return useContext(Context).tvSession?.instance;
+}
+
+/**
+ * Whether the sessions are still being created or failed to be. Screens use it
+ * to tell "still starting" from "cannot reach YouTube".
+ */
+export function useYoutubeSessionStatus() {
+  const {classicSession, tvSession} = useContext(Context);
+  const failed =
+    classicSession?.status === "failed" || tvSession?.status === "failed";
+
+  return {
+    classic: classicSession?.status ?? "loading",
+    tv: tvSession?.status ?? "loading",
+    failed,
+    error: classicSession?.error ?? tvSession?.error,
+    retry: () => {
+      if (classicSession?.status === "failed") classicSession.retry();
+      if (tvSession?.status === "failed") tvSession.retry();
+    },
+  };
 }

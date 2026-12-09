@@ -10,6 +10,7 @@ import {MusicTrackRow} from "./MusicTrackRow";
 import {isCurrentMusicTrack, musicSurfacePadding} from "./musicSectionModel";
 
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
+import {useNetworkStatus} from "@/context/NetworkContext";
 import type {ElementData} from "@/extraction/Types";
 import {useTranslation} from "@/localization";
 import {EmptyState, ErrorState, Skeleton} from "@/ui/components";
@@ -50,6 +51,7 @@ export function MusicTrackList({
   testID,
 }: MusicTrackListProps) {
   const {theme} = useAppTheme();
+  const {offline} = useNetworkStatus();
   const {t} = useTranslation();
   const {currentItem, playing} = useMusikPlayerContext();
   const currentTrackId = currentItem?.id;
@@ -76,16 +78,21 @@ export function MusicTrackList({
     [currentTrackId, editable, onRemoveItem, playing],
   );
 
-  const empty = loading ? (
-    <MusicTrackListSkeleton />
-  ) : error ? (
-    <ErrorState onRetry={onRetry} />
-  ) : (
-    <EmptyState
-      message={t("feed.empty.message")}
-      title={t("feed.empty.title")}
-    />
-  );
+  // A first page that cannot arrive offline would leave the skeleton up
+  // forever; the error state explains it and reloads on reconnect.
+  const empty =
+    loading && offline ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : loading ? (
+      <MusicTrackListSkeleton />
+    ) : error ? (
+      <ErrorState error={error} onRetry={onRetry} />
+    ) : (
+      <EmptyState
+        message={t("feed.empty.message")}
+        title={t("feed.empty.title")}
+      />
+    );
 
   return (
     <FlatList

@@ -56,6 +56,7 @@ import {
   parseObservedArray,
 } from "@/extraction/ArrayExtraction";
 import {parseHorizontalNode} from "@/extraction/ShelfExtraction";
+import {firstCallableEndpoint} from "@/extraction/navigationEndpoint";
 import {pickStoryboard, YTStoryboard} from "@/extraction/storyboard";
 import {getSubtitleTrackList} from "@/utils/Subtitles";
 
@@ -553,7 +554,7 @@ export function getElementDataFromYTMusicArtist(
     thumbnail = header.thumbnail?.contents?.[0]
       ? getThumbnail(header.thumbnail?.contents?.[0])
       : undefined;
-    playEndpoint = header.play_button?.endpoint;
+    playEndpoint = firstCallableEndpoint(header.play_button?.endpoint);
     radioEndpoint = header.start_radio_button?.endpoint;
 
     const subscribeButton = header.subscription_button;
@@ -627,7 +628,7 @@ export function getElementDataFromYTAlbum(album: YTMusic.Album, id: string) {
     secondSubtitle,
     description,
     thumbnail,
-    playEndpoint: endpoint,
+    playEndpoint: firstCallableEndpoint(endpoint),
     playlistId: getAlbumPlaylistId(endpoint?.payload?.playlistId, album.url),
     data: withAlbumCover(parseObservedArray(album.contents), thumbnail),
   } as YTMusicAlbum;
@@ -819,7 +820,7 @@ class YTMusicPlaylistClass implements YTPlaylist {
       this.description = playlist.header.description?.description?.text;
       playlist.header.buttons.forEach(v => {
         if (v.is(YTNodes.MusicPlayButton)) {
-          this.playEndpoint = v.endpoint;
+          this.playEndpoint = firstCallableEndpoint(v.endpoint);
         } else if (
           v.is(YTNodes.ToggleButton) &&
           v.icon_type === "LIBRARY_ADD"

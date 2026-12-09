@@ -172,6 +172,9 @@ export const en = {
   "music.autoplay": "Autoplay {state}",
   "music.autoplay.hint": "Add similar songs for continuous playback.",
   "music.openArtist": "Open artist",
+  "music.error.network.title": "Waiting for the connection",
+  "music.error.network.message":
+    "Playback continues as soon as you are back online.",
   "music.error.loading": "Error loading track",
   "music.error.reload": "Could not reload track",
   "music.error.unavailable": "Track cannot be played",
@@ -183,6 +186,15 @@ export const en = {
   "state.empty.message": "Content will appear here when it is available.",
   "state.error.title": "Something went wrong",
   "state.error.message": "The content could not be loaded.",
+  "state.offline.title": "No internet connection",
+  "state.offline.message":
+    "This loads again automatically once you are back online.",
+  "state.networkError.message":
+    "YouTube could not be reached. Check your connection and try again.",
+  "network.offline.title": "You are offline",
+  "network.offline.message":
+    "Downloads still play. Everything else loads again once the connection is back.",
+  "network.online.title": "Back online",
   "database.error.title": "Local database could not be prepared",
   "database.error.message":
     "The download database could not be migrated. You can try again, repair the database or reset it.",

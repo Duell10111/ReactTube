@@ -30,6 +30,8 @@ import {
 import Logger from "../utils/Logger";
 import {Helpers, YTNodes, Parser} from "../utils/Youtube";
 
+import {firstCallableEndpoint} from "@/extraction/navigationEndpoint";
+
 // TODO: Add ChannelData
 
 // TODO: Split from ElementData in VideoData or PlaylistData
@@ -438,7 +440,10 @@ export function getVideoData(
         type: "video",
         originalNode: ytNode,
         id: ytNode.id,
-        navEndpoint: ytNode.overlay?.content?.endpoint ?? ytNode.endpoint,
+        navEndpoint: firstCallableEndpoint(
+          ytNode.overlay?.content?.endpoint,
+          ytNode.endpoint,
+        ),
         title: ytNode.title,
         subtitle: ytNode.subtitle?.text,
         thumbnailImage: ytNode.thumbnail
