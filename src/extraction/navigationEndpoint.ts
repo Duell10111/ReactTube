@@ -1,0 +1,40 @@
+/**
+ * Guards against navigation endpoints youtubei.js builds from data that is
+ * not there.
+ *
+ * A `MusicPlayButton` always gets a `NavigationEndpoint`, even when the
+ * response carries no `playNavigationEndpoint` — signed-in YouTube Music
+ * responses do that for curated playlists such as `RDCLAK5uy_…`. The result
+ * has neither a name nor a payload, and calling it throws "Expected an
+ * api_url, but none was found." Because the empty object is still defined,
+ * `overlayEndpoint ?? endpoint` never reaches the working fallback.
+ */
+
+interface EndpointLike {
+  command?: unknown;
+  metadata?: {api_url?: string};
+}
+
+/** Whether `endpoint.call()` can reach an API path. */
+export function isCallableEndpoint(
+  endpoint: EndpointLike | undefined | null,
+): boolean {
+  return !!endpoint && (!!endpoint.command || !!endpoint.metadata?.api_url);
+}
+
+/** The first endpoint that can be called, or `undefined` if none can. */
+export function firstCallableEndpoint<T extends EndpointLike>(
+  ...endpoints: (T | undefined | null)[]
+): T | undefined {
+  return endpoints.find((endpoint): endpoint is T =>
+    isCallableEndpoint(endpoint),
+  );
+}
+
+/**
+ * The `playlistId` a watch endpoint expects: browse ids of playlists carry a
+ * `VL` prefix that the player does not know.
+ */
+export function watchPlaylistId(browseId: string): string {
+  return browseId.startsWith("VL") ? browseId.slice(2) : browseId;
+}
