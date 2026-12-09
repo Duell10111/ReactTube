@@ -1,0 +1,55 @@
+name: Build Android APK
+description: Build and upload a distinct Android release APK
+
+inputs:
+  is-tv:
+    description: Whether to build the Android TV variant
+    required: false
+    default: "false"
+  artifact-name:
+    description: Artifact and APK filename without extension
+    required: true
+  release-tag:
+    description: Release tag to attach the APK to; empty skips the release upload
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: "17"
+    - name: Clean prebuild
+      uses: ./.github/actions/prebuild
+      with:
+        is-tv: ${{ inputs.is-tv }}
+        platform: android
+    # The Expo template signs release builds with its bundled debug keystore,
+    # so every release APK shares one signature and installs over the last.
+    - name: Assemble release APK
+      run: ./gradlew assembleRelease
+      shell: bash
+      working-directory: android
+    - name: Collect APK
+      shell: bash
+      env:
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: |
+        mkdir -p build-artifacts
+        mv android/app/build/outputs/apk/release/app-release.apk "build-artifacts/$ARTIFACT_NAME.apk"
+    - name: Upload APK
+      uses: actions/upload-artifact@v5
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: build-artifacts/${{ inputs.artifact-name }}.apk
+        if-no-files-found: error
+    - name: Upload APK to release
+      if: inputs.release-tag != ''
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ inputs.release-tag }}
+        files: build-artifacts/${{ inputs.artifact-name }}.apk
+        fail_on_unmatched_files: true
