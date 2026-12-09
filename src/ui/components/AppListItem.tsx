@@ -94,6 +94,7 @@ export function AppListItem({
         <AppText
           color={"textSecondary"}
           numberOfLines={1}
+          style={styles.trailingText}
           variant={"bodySmall"}>
           {trailingText}
         </AppText>
@@ -119,5 +120,10 @@ const styles = StyleSheet.create({
   },
   copy: {
     flex: 1,
+  },
+  // A long value truncates instead of squeezing the title on narrow phones.
+  trailingText: {
+    flexShrink: 1,
+    maxWidth: "45%",
   },
 });

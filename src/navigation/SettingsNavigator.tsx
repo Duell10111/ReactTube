@@ -1,4 +1,5 @@
 import {createNativeStackNavigator} from "@react-navigation/native-stack";
+import {Platform} from "react-native";
 
 import LanguageSelectorScreen from "../components/settings/screens/LanguageSelector";
 import PlaybackDiagnosticsScreen from "../components/settings/screens/PlaybackDiagnostics";
@@ -13,6 +14,7 @@ import TrackingSelector from "@/components/settings/screens/TrackingSelector";
 import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSelector";
 import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
+import {useTranslation} from "@/localization";
 
 export type SettingsStackParamList = {
   Root: undefined;
@@ -31,44 +33,69 @@ export type SettingsStackParamList = {
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
 
 export default function SettingsNavigator() {
+  const {t} = useTranslation();
+
   return (
-    <Stack.Navigator screenOptions={{headerShown: false}}>
-      <Stack.Screen name={"Root"} component={SettingsScreen} />
+    // Touch devices get the header from this nested stack, so its back button
+    // pops a sub-setting instead of closing the whole settings stack. TV has
+    // no headers and goes back with the remote.
+    <Stack.Navigator screenOptions={{headerShown: !Platform.isTV}}>
+      <Stack.Screen
+        name={"Root"}
+        component={SettingsScreen}
+        options={{title: t("navigation.settings")}}
+      />
       <Stack.Screen
         name={"LanguageSelector"}
         component={LanguageSelectorScreen}
+        options={{title: t("settings.contentLanguage")}}
       />
       <Stack.Screen
         name={"UILanguageSelector"}
         component={UILanguageSelectorScreen}
+        options={{title: t("settings.uiLanguage")}}
       />
       <Stack.Screen
         name={"PlayerSelector"}
         component={PlayerTypeSelectorScreen}
+        options={{title: t("settings.videoPlayer")}}
       />
       <Stack.Screen
         name={"PlayerResolutionSelector"}
         component={PlayerResolutionSelectorScreen}
+        options={{title: t("settings.playbackSource")}}
       />
       <Stack.Screen
         name={"VideoQualitySelector"}
         component={VideoQualitySelectorScreen}
+        options={{title: t("settings.videoQuality")}}
       />
-      <Stack.Screen name={"TrackingSelector"} component={TrackingSelector} />
+      <Stack.Screen
+        name={"TrackingSelector"}
+        component={TrackingSelector}
+        options={{title: t("settings.historyEnabled")}}
+      />
       <Stack.Screen
         name={"LoudnessNormalizationSelector"}
         component={LoudnessNormalizationSelectorScreen}
+        options={{title: t("settings.loudnessNormalization")}}
       />
       <Stack.Screen
         name={"ChannelSelector"}
         component={ChannelSelectorScreen}
+        options={{title: t("settings.channel")}}
       />
       {siriSupported ? (
-        <Stack.Screen name={"SiriSettings"} component={SiriSettingsScreen} />
+        <Stack.Screen
+          name={"SiriSettings"}
+          component={SiriSettingsScreen}
+          options={{title: t("settings.siri")}}
+        />
       ) : null}
       <Stack.Screen
         name={"PlaybackDiagnostics"}
         component={PlaybackDiagnosticsScreen}
+        options={{title: t("settings.playbackDiagnostics")}}
       />
     </Stack.Navigator>
   );

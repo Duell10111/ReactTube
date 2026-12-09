@@ -57,7 +57,7 @@ export const de = {
   "settings.playerTypes": "Player-Typen",
   "settings.videoTracking": "Videoverlauf",
   "settings.player.native": "Nativ",
-  "settings.player.nativeOverlay": "Natives Overlay (experimentell)",
+  "settings.player.nativeOverlay": "Natives Overlay",
   "settings.player.vlc": "VLC",
   "settings.resolution.localHls": "Lokales HLS — bis 1080p, mehrsprachig",
   "settings.resolution.automatic":
