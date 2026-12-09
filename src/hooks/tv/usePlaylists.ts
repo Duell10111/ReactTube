@@ -54,7 +54,13 @@ export default function usePlaylists() {
     playlistFeed.current = continuation;
 
     if (continuation.contents) {
-      setData(parseArray(continuation.contents));
+      // Append the page; replacing the list dropped every earlier playlist.
+      // Entries repeated across page boundaries are kept once.
+      const page = parseArray(continuation.contents);
+      setData(previous => {
+        const known = new Set(previous.map(item => item.id));
+        return [...previous, ...page.filter(item => !known.has(item.id))];
+      });
     }
   }, []);
 

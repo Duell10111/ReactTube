@@ -30,12 +30,17 @@ export function LibraryScreen() {
         return undefined;
       }
 
-      return target.type === "history"
-        ? () => navigation.navigate("History")
-        : () =>
+      switch (target.type) {
+        case "history":
+          return () => navigation.navigate("History");
+        case "playlists":
+          return () => navigation.navigate("LibraryPlaylists");
+        case "playlist":
+          return () =>
             navigation.navigate("PlaylistScreen", {
               playlistId: target.playlistId,
             });
+      }
     },
     [navigation],
   );

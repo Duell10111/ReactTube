@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   getLibraryShelfTarget,
   isWatchLaterPlaylistId,
+  isPlaylistsShelf,
   isWatchLaterShelf,
   newestFirst,
 } from "../src/extraction/libraryShelf.ts";
@@ -59,6 +60,20 @@ test("leads history and playlist shelves to their full list", () => {
     playlistId: "WL",
   });
   assert.equal(getLibraryShelfTarget(shelf([video("a")])), undefined);
+});
+
+function playlist(id) {
+  return {type: "playlist", id, title: id};
+}
+
+test("leads the playlists overview to the full playlists list", () => {
+  const overview = shelf([playlist("a"), playlist("b")]);
+
+  assert.equal(isPlaylistsShelf(overview), true);
+  assert.deepEqual(getLibraryShelfTarget(overview), {type: "playlists"});
+  // A shelf mixing playlists and videos is not the overview.
+  assert.equal(isPlaylistsShelf(shelf([playlist("a"), video("b")])), false);
+  assert.equal(isPlaylistsShelf(shelf([])), false);
 });
 
 test("orders pages newest first and keeps repeated entries once", () => {
