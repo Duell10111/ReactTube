@@ -14,7 +14,7 @@ test("bounds transfer progress for download and watch status rows", () => {
 
 test("keeps phase 5 secondary-surface copy localized", () => {
   const keys = [
-    "login.start",
+    "login.newCode",
     "playlist.playAll",
     "downloads.active.empty.title",
     "music.library.empty.title",
