@@ -2,8 +2,11 @@ import {useCallback, useEffect, useMemo} from "react";
 
 import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
+import {defaultThumbnail} from "@/downloader/DBData";
+import {createLikedMusicEntry, withLikedMusic} from "@/hooks/music/likedMusic";
 import {appendUniqueById} from "@/hooks/playlist/playlistMerge";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
+import {useTranslation} from "@/localization";
 import Logger from "@/utils/Logger";
 
 const LOGGER = Logger.extend("MUSIC_LIBRARY");
@@ -20,6 +23,7 @@ export default function useMusicLibrary() {
   const youtube = useYoutubeTVContext();
   const {loginData, loginSuccess} = useAccountContext();
   const {playlists, fetchPlaylists, fetchMorePlaylists} = usePlaylistManager();
+  const {t} = useTranslation();
   const signedIn = loginData.accounts.length > 0;
 
   // `session.logged_in` is a plain property and does not re-render, so the
@@ -36,11 +40,20 @@ export default function useMusicLibrary() {
   // `playlists` contains the local playlists (backed by a live database query,
   // so playlists created after mount stay visible to consumers such as the
   // Watch sync) followed by the account playlists when signed in. A playlist
-  // exposed by more than one source is listed once.
-  const data = useMemo(
-    () => appendUniqueById([], playlists ?? []),
-    [playlists],
-  );
+  // exposed by more than one source is listed once. Signed in, Liked music
+  // leads the list as in YouTube Music.
+  const data = useMemo(() => {
+    const unique = appendUniqueById([], playlists ?? []);
+    return signedIn
+      ? withLikedMusic(
+          unique,
+          createLikedMusicEntry(
+            t("music.library.likedMusic"),
+            defaultThumbnail,
+          ),
+        )
+      : unique;
+  }, [playlists, signedIn, t]);
 
   const fetchContinuation = useCallback(() => {
     // Local playlists arrive in full; only the account playlists are paged.
