@@ -5,6 +5,7 @@ import {
   displayedLikeCount,
   nextCommentRating,
 } from "../src/hooks/comments/commentRating.ts";
+import {isCommentsDisabledError} from "../src/hooks/comments/commentRequest.ts";
 import {resolveTranslation} from "../src/localization/core.ts";
 import {de} from "../src/localization/de.ts";
 import {en} from "../src/localization/en.ts";
@@ -163,4 +164,25 @@ test("offers the comment and live chat strings in both languages", () => {
   for (const key of keys) {
     assert.ok(de[key], `German translation missing for ${key}`);
   }
+});
+
+test("uses the singular for one reply and one like", () => {
+  const model = createCommentViewModel(
+    comment("c1", {replyCount: "1", likeCount: "1"}),
+    {translate: t},
+  );
+
+  assert.equal(model.replyLabel, "1 reply");
+  assert.match(model.accessibilityLabel, /1 like · 1 reply$/);
+});
+
+test("tells turned-off comments apart from a failed request", () => {
+  assert.equal(
+    isCommentsDisabledError(
+      new Error("The comments page did not have any content"),
+    ),
+    true,
+  );
+  assert.equal(isCommentsDisabledError(new Error("fetch failed")), false);
+  assert.equal(isCommentsDisabledError(undefined), false);
 });

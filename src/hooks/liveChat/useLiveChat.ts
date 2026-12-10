@@ -40,6 +40,7 @@ export interface LiveChat {
   canSend: boolean;
   /** YouTube's reason why the viewer cannot chat, such as members-only. */
   restriction?: string;
+  /** The app has a signed-in account, whether or not the chat accepts it. */
   signedIn: boolean;
   send: (text: string) => Promise<void>;
   retry: () => void;
@@ -60,6 +61,8 @@ export default function useLiveChat(
   const youtube = tvYoutube?.session.logged_in
     ? tvYoutube
     : (classicYoutube ?? tvYoutube);
+  const fallbackYoutube =
+    youtube === classicYoutube ? undefined : classicYoutube;
   const chatRef = useRef<YT.LiveChat>(undefined);
   const pendingRef = useRef<LiveChatEvent[]>([]);
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
@@ -87,7 +90,6 @@ export default function useLiveChat(
     let active = true;
     let chat: YT.LiveChat | undefined;
     const timer = setInterval(flush, flushIntervalMs);
-    const signedIn = Boolean(youtube.session.logged_in);
 
     pendingRef.current = [];
     setMessages([]);
@@ -99,13 +101,38 @@ export default function useLiveChat(
 
     // The TV video info the app plays from carries no chat, so the chat entry
     // point is read from the watch page instead of fetching the full web
-    // video info with its player request.
-    youtube.actions
-      .execute("/next", {videoId, parse: true})
-      .then(next => {
+    // video info with its player request. The signed-in TV session answers
+    // that request with HTTP 400, so the signed-out session reads the chat
+    // when the signed-in one cannot.
+    const openWatchPage = async () => {
+      try {
+        return {
+          source: youtube,
+          next: await youtube.actions.execute("/next", {videoId, parse: true}),
+        };
+      } catch (reason) {
+        if (!fallbackYoutube) {
+          throw reason;
+        }
+
+        LOGGER.debug("Signed-in session cannot open the chat: ", reason);
+        return {
+          source: fallbackYoutube,
+          next: await fallbackYoutube.actions.execute("/next", {
+            videoId,
+            parse: true,
+          }),
+        };
+      }
+    };
+
+    openWatchPage()
+      .then(({source, next}) => {
         if (!active) {
           return;
         }
+
+        const sourceSignedIn = Boolean(source.session.logged_in);
 
         const node = next.contents_memo?.getType(YTNodes.LiveChat)?.[0];
 
@@ -119,7 +146,7 @@ export default function useLiveChat(
         // The wrapper reads only these fields of a video info.
         chat = new YT.LiveChat({
           basic_info: {id: videoId, channel_id: channelId},
-          actions: youtube.actions,
+          actions: source.actions,
           livechat: node,
         } as unknown as YT.VideoInfo);
         chatRef.current = chat;
@@ -141,7 +168,7 @@ export default function useLiveChat(
           const panel = initial.action_panel;
 
           if (panel?.is(YTNodes.LiveChatMessageInput)) {
-            setCanSend(signedIn);
+            setCanSend(sourceSignedIn);
           } else if (panel?.is(YTNodes.LiveChatRestrictedParticipation)) {
             setRestriction(panel.message?.text || undefined);
           }
@@ -177,7 +204,7 @@ export default function useLiveChat(
       chat?.stop();
       chatRef.current = undefined;
     };
-  }, [attempt, channelId, enabled, flush, videoId, youtube]);
+  }, [attempt, channelId, enabled, fallbackYoutube, flush, videoId, youtube]);
 
   const setFilter = useCallback(
     (next: LiveChatFilter) => {

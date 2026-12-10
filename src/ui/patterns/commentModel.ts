@@ -64,7 +64,12 @@ export function createCommentViewModel(
   const likeCount = displayedLikeCount(comment);
   const replyLabel =
     comment.replyCount && comment.hasReplies !== false
-      ? translate("video.comments.replies", {count: comment.replyCount})
+      ? translate(
+          comment.replyCount === "1"
+            ? "video.comments.replies.one"
+            : "video.comments.replies",
+          {count: comment.replyCount},
+        )
       : undefined;
   const metadataLine = [
     comment.local ? translate("video.comments.yours") : comment.publishedTime,
@@ -98,7 +103,12 @@ export function createCommentViewModel(
       comment.text,
       metadataLine,
       likeCount
-        ? translate("video.comments.likes", {count: likeCount})
+        ? translate(
+            likeCount === "1"
+              ? "video.comments.likes.one"
+              : "video.comments.likes",
+            {count: likeCount},
+          )
         : undefined,
       replyLabel,
       comment.hearted ? translate("video.comments.hearted") : undefined,

@@ -468,10 +468,15 @@ export const en = {
   "video.comments.count": "{count} comments",
   "video.comments.empty.title": "No comments",
   "video.comments.empty.message": "Nobody has commented on this video yet.",
+  "video.comments.disabled.title": "Comments are turned off",
+  "video.comments.disabled.message":
+    "The creator turned off comments for this video.",
   "video.comments.error.title": "Comments unavailable",
   "video.comments.error.message": "The comments could not be loaded.",
   "video.comments.likes": "{count} likes",
   "video.comments.replies": "{count} replies",
+  "video.comments.likes.one": "{count} like",
+  "video.comments.replies.one": "{count} reply",
   "video.comments.pinned": "Pinned",
   "video.comments.loading": "Loading comments",
   "video.action.liveChat": "Live chat",
@@ -503,6 +508,8 @@ export const en = {
   "video.comments.compose.error": "Your comment could not be posted.",
   "video.comments.compose.signedOut":
     "Sign in to comment, reply, and rate comments.",
+  "video.comments.compose.unavailable":
+    "Commenting is not available with this sign-in.",
   "video.comments.rateError": "The rating could not be saved.",
   "video.liveChat.title": "Live chat",
   "video.liveChat.filter.top": "Top chat",
@@ -521,6 +528,8 @@ export const en = {
   "video.liveChat.compose.send": "Send message",
   "video.liveChat.compose.error": "Your message could not be sent.",
   "video.liveChat.compose.signedOut": "Sign in to chat.",
+  "video.liveChat.compose.unavailable":
+    "Sending messages is not available with this sign-in.",
   "video.liveChat.deleted": "Message deleted",
   "video.liveChat.owner": "Channel owner",
   "video.liveChat.moderator": "Moderator",

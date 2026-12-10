@@ -220,13 +220,19 @@ export default function PhoneWatchView({
   // resize starts exactly where the player was.
   const resizeWidth = useSharedValue(0);
   const resizeHeight = useSharedValue(0);
+  // Where the player ends, measured from the top of the watch view. The
+  // conversation sheets open below it, so the video keeps playing in view.
+  const [bodyTop, setBodyTop] = useState(0);
+  const [playerBottom, setPlayerBottom] = useState(0);
   const onPlayerLayout = useCallback(
     (event: LayoutChangeEvent) => {
       if (resizeActiveRef.current) {
         return;
       }
-      resizeWidth.value = event.nativeEvent.layout.width;
-      resizeHeight.value = event.nativeEvent.layout.height;
+      const frame = event.nativeEvent.layout;
+      resizeWidth.value = frame.width;
+      resizeHeight.value = frame.height;
+      setPlayerBottom(frame.y + frame.height);
     },
     [resizeHeight, resizeWidth],
   );
@@ -721,6 +727,14 @@ export default function PhoneWatchView({
       : undefined,
     fullHeight: sidePanels,
   };
+  // Comments and live chat end in a text field and, for the chat, in the
+  // newest message. A sheet resting at its lower snap point keeps the bottom
+  // of its content off screen, so in the stacked layout these two fill the
+  // space below the player instead, as YouTube's app does.
+  const belowPlayer = !split && !fullscreen && playerBottom > 0;
+  const conversationPlacement = belowPlayer
+    ? {containerStyle: {top: bodyTop + playerBottom}, fullHeight: true}
+    : sheetPlacement;
 
   return (
     <Animated.View
@@ -749,7 +763,9 @@ export default function PhoneWatchView({
         minimize, and playback starts over from the beginning. Only styles
         change between the arrangements.
       */}
-      <View style={[styles.body, split && styles.bodySplit]}>
+      <View
+        onLayout={event => setBodyTop(event.nativeEvent.layout.y)}
+        style={[styles.body, split && styles.bodySplit]}>
         <View
           style={[
             styles.playerColumn,
@@ -802,7 +818,7 @@ export default function PhoneWatchView({
         />
       </SheetPanel>
       <SheetPanel
-        {...sheetPlacement}
+        {...conversationPlacement}
         onClose={() => setPanel(undefined)}
         open={panel === "comments"}
         subtitle={
@@ -820,7 +836,7 @@ export default function PhoneWatchView({
       </SheetPanel>
       {model?.livestream ? (
         <SheetPanel
-          {...sheetPlacement}
+          {...conversationPlacement}
           onClose={() => setPanel(undefined)}
           open={panel === "liveChat"}
           title={t("video.liveChat.title")}>

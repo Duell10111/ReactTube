@@ -479,11 +479,16 @@ export const de = {
   "video.comments.empty.title": "Keine Kommentare",
   "video.comments.empty.message":
     "Zu diesem Video gibt es noch keine Kommentare.",
+  "video.comments.disabled.title": "Kommentare sind deaktiviert",
+  "video.comments.disabled.message":
+    "Für dieses Video wurden die Kommentare deaktiviert.",
   "video.comments.error.title": "Kommentare nicht verfügbar",
   "video.comments.error.message":
     "Die Kommentare konnten nicht geladen werden.",
   "video.comments.likes": "{count} Likes",
   "video.comments.replies": "{count} Antworten",
+  "video.comments.likes.one": "{count} Like",
+  "video.comments.replies.one": "{count} Antwort",
   "video.comments.pinned": "Angepinnt",
   "video.comments.loading": "Kommentare werden geladen",
   "video.action.liveChat": "Live-Chat",
@@ -517,6 +522,8 @@ export const de = {
     "Dein Kommentar konnte nicht gepostet werden.",
   "video.comments.compose.signedOut":
     "Melde dich an, um zu kommentieren, zu antworten und Kommentare zu bewerten.",
+  "video.comments.compose.unavailable":
+    "Mit dieser Anmeldung kann nicht kommentiert werden.",
   "video.comments.rateError": "Die Bewertung konnte nicht gespeichert werden.",
   "video.liveChat.title": "Live-Chat",
   "video.liveChat.filter.top": "Top-Chat",
@@ -536,6 +543,8 @@ export const de = {
   "video.liveChat.compose.error":
     "Deine Nachricht konnte nicht gesendet werden.",
   "video.liveChat.compose.signedOut": "Melde dich an, um zu chatten.",
+  "video.liveChat.compose.unavailable":
+    "Mit dieser Anmeldung können keine Nachrichten gesendet werden.",
   "video.liveChat.deleted": "Nachricht gelöscht",
   "video.liveChat.owner": "Kanalinhaber",
   "video.liveChat.moderator": "Moderator",

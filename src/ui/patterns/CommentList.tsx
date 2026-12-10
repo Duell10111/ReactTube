@@ -13,6 +13,7 @@ import {
   View,
   type ListRenderItem,
 } from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import {type LinkHandlers, LinkedText} from "./LinkedText";
 import {MessageComposer} from "./MessageComposer";
@@ -68,6 +69,7 @@ export function CommentList({
 }: CommentListProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
+  const insets = useSafeAreaInsets();
   const [replyTarget, setReplyTarget] = useState<ReplyTarget>();
   const {
     comments: entries,
@@ -176,7 +178,7 @@ export function CommentList({
   ) : null;
 
   const composer =
-    touch && !loading && !error ? (
+    touch && !loading && !error && !comments.disabled ? (
       canComment ? (
         <MessageComposer
           autoFocus={Boolean(replyTarget)}
@@ -200,7 +202,22 @@ export function CommentList({
           )}
           sendLabel={t("video.comments.compose.send")}
         />
-      ) : null
+      ) : (
+        <View
+          style={[
+            styles.notice,
+            {borderTopColor: theme.colors.divider, padding: theme.spacing.md},
+          ]}
+          testID={"comment-compose-unavailable"}>
+          <AppText align={"center"} color={"textSecondary"} variant={"label"}>
+            {t(
+              comments.signedIn
+                ? "video.comments.compose.unavailable"
+                : "video.comments.compose.signedOut",
+            )}
+          </AppText>
+        </View>
+      )
     ) : null;
 
   let body: React.ReactNode;
@@ -230,6 +247,15 @@ export function CommentList({
         onRetry={retry}
         title={t("video.comments.error.title")}
       />
+    );
+  } else if (comments.disabled) {
+    body = (
+      <View style={styles.empty} testID={"comment-list-disabled"}>
+        <EmptyState
+          message={t("video.comments.disabled.message")}
+          title={t("video.comments.disabled.title")}
+        />
+      </View>
     );
   } else if (rows.length === 0) {
     body = (
@@ -311,7 +337,11 @@ export function CommentList({
     <View style={styles.container}>
       {sortBar}
       {body}
-      {composer}
+      {composer ? (
+        // The sheet reaches the bottom edge, so the field has to clear the
+        // home indicator itself.
+        <View style={{paddingBottom: insets.bottom}}>{composer}</View>
+      ) : null}
     </View>
   );
 }
@@ -792,6 +822,9 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  notice: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   sortBar: {
     flexDirection: "row",
