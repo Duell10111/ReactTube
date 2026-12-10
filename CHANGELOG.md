@@ -17,6 +17,68 @@
 * create LICENSE ([329576f](https://github.com/Duell10111/ReactTube/commit/329576fd7f60aca592a588d4558488bf7fa58f97))
 * update release upload step to run on tag refs ([c1be27d](https://github.com/Duell10111/ReactTube/commit/c1be27d6129a51d9e2c5384e3894ba3dba7a65a3))
 
+## [0.6.0](https://github.com/Duell10111/ReactTube/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### ✨ Features
+
+* **history:** YouTube-style phone history ([#118](https://github.com/Duell10111/ReactTube/issues/118)) ([53e59b4](https://github.com/Duell10111/ReactTube/commit/53e59b46bcfa2ec2be60d7fddfe12e11b961d987))
+* **music:** find the music video of a song for the video mode ([#111](https://github.com/Duell10111/ReactTube/issues/111)) ([915a9c4](https://github.com/Duell10111/ReactTube/commit/915a9c4e0fd35f29978760d8773edfe9114f12df))
+* **music:** lyrics tab with synced line highlighting ([#107](https://github.com/Duell10111/ReactTube/issues/107)) ([fc72411](https://github.com/Duell10111/ReactTube/commit/fc72411bcafc1d49e986527204a8092569550d15))
+* **music:** play music videos in the music player ([#110](https://github.com/Duell10111/ReactTube/issues/110)) ([66ed5ac](https://github.com/Duell10111/ReactTube/commit/66ed5ac6eb477e2e37706772276b2f1866d80969))
+* **music:** playback and buffer progress on the mini player ([#108](https://github.com/Duell10111/ReactTube/issues/108)) ([b38d392](https://github.com/Duell10111/ReactTube/commit/b38d39291a0d457330fa3f71a6d68a9dd1dc8392))
+* **phone:** align feed, library, playlist, player and shorts with the YouTube app ([#106](https://github.com/Duell10111/ReactTube/issues/106)) ([5b6ae6a](https://github.com/Duell10111/ReactTube/commit/5b6ae6a809f7b2dd366d660a11d93a1e9c3399a8))
+* **phone:** open a video's channel from media cards ([#104](https://github.com/Duell10111/ReactTube/issues/104)) ([0deedee](https://github.com/Duell10111/ReactTube/commit/0deedeefd4ed445a1c13b1e40b0399de1cf9aa47))
+* **phone:** redesign the channel screen with a hero and pinned section chips ([#105](https://github.com/Duell10111/ReactTube/issues/105)) ([3d6eb5e](https://github.com/Duell10111/ReactTube/commit/3d6eb5ed9e7c36d75398857e3fb52c02cb2a3f01))
+* recover from connection loss and fix curated music playlists ([#128](https://github.com/Duell10111/ReactTube/issues/128)) ([35cce15](https://github.com/Duell10111/ReactTube/commit/35cce15eb2defadd729b3cf45344c5266eda3bc2))
+* **subscriptions:** list subscribed channels above the feed ([#101](https://github.com/Duell10111/ReactTube/issues/101)) ([741686d](https://github.com/Duell10111/ReactTube/commit/741686d07b3fe495e2e8ef4fe3ff862011221407))
+* **tv:** redesign channel browsing with a collapsible hero and focused navigation ([#102](https://github.com/Duell10111/ReactTube/issues/102)) ([7ec214a](https://github.com/Duell10111/ReactTube/commit/7ec214a01edc8d6f6489fa2fbef1af14222663e7))
+* **video:** make links, timestamps and hashtags in descriptions tappable ([#124](https://github.com/Duell10111/ReactTube/issues/124)) ([af82635](https://github.com/Duell10111/ReactTube/commit/af8263521dca9d0715358c1c7bf6bd2e07796469))
+* **video:** phone video mini player ([#115](https://github.com/Duell10111/ReactTube/issues/115)) ([1e1c81f](https://github.com/Duell10111/ReactTube/commit/1e1c81fa5b8828d94b790dbfa270738c9cb38996))
+* **video:** pin the video quality like YouTube's quality menu ([#116](https://github.com/Duell10111/ReactTube/issues/116)) ([2529737](https://github.com/Duell10111/ReactTube/commit/2529737ac62bc5d4fff06c9748196f682aa155ce))
+
+
+### 🐛 Bugfixes
+
+* channel header counts and touch library/feed rows ([#125](https://github.com/Duell10111/ReactTube/issues/125)) ([d65c999](https://github.com/Duell10111/ReactTube/commit/d65c9998105833a8ff6bd8507d287f2cc77e2377))
+* **history:** record watched videos in the account history again ([#103](https://github.com/Duell10111/ReactTube/issues/103)) ([9909a88](https://github.com/Duell10111/ReactTube/commit/9909a88c4675a5139b96380cac2f3e9286dfacc5))
+* **layout:** smooth out orientation changes on phones and tablets ([#123](https://github.com/Duell10111/ReactTube/issues/123)) ([f68290f](https://github.com/Duell10111/ReactTube/commit/f68290f3e145ae14708484308e025bf7a7a92284))
+* **music:** give the player cover room above and below ([#109](https://github.com/Duell10111/ReactTube/issues/109)) ([ae4c992](https://github.com/Duell10111/ReactTube/commit/ae4c992c9b4407d2542d557f5a2820c1cd931a55))
+* **music:** keep the search bar from covering the mini player ([#114](https://github.com/Duell10111/ReactTube/issues/114)) ([7d1a532](https://github.com/Duell10111/ReactTube/commit/7d1a53252a4e265c8875abc851fe12f45e6b7c0a))
+* **phone:** make rotation to full screen more reliable ([#99](https://github.com/Duell10111/ReactTube/issues/99)) ([4a8c2bf](https://github.com/Duell10111/ReactTube/commit/4a8c2bfe3ba52a0325deec439a02e74a514df14b))
+* **playback:** route members-only videos into the signed-in fallback ([#130](https://github.com/Duell10111/ReactTube/issues/130)) ([00ee3f1](https://github.com/Duell10111/ReactTube/commit/00ee3f161537780f04b8787448981ec359f2c2c5))
+* **search:** request UTF-8 search suggestions so umlauts render ([#113](https://github.com/Duell10111/ReactTube/issues/113)) ([a430db0](https://github.com/Duell10111/ReactTube/commit/a430db001e17c39fca431143f21f390877fa0ae2))
+* **settings:** go back to the settings list from a sub-setting on touch ([#127](https://github.com/Duell10111/ReactTube/issues/127)) ([6f8163d](https://github.com/Duell10111/ReactTube/commit/6f8163ddc0db0a8ecb7ad715bcc1387c2a3bef76))
+* **shorts:** fit portrait shorts on landscape tablets and phones ([#117](https://github.com/Duell10111/ReactTube/issues/117)) ([b6efb97](https://github.com/Duell10111/ReactTube/commit/b6efb977c5559285c23d202c04b220e9b40ba5a2))
+
+
+### 🔧 Chore
+
+* **lint:** fix all ESLint problems ([87844ea](https://github.com/Duell10111/ReactTube/commit/87844ea49fb0258dc0d063cc3353fdbcbe748a9f))
+
+
+### ⚡️ Performance
+
+* **shorts:** improve phone and tablet reel paging ([#98](https://github.com/Duell10111/ReactTube/issues/98)) ([e835bc6](https://github.com/Duell10111/ReactTube/commit/e835bc66af0123daf148eb279ee2ce618cc07e70))
+
+
+### 🚀 Continuous Integration
+
+* **release:** attach a SideStore source (apps.json) to releases ([#122](https://github.com/Duell10111/ReactTube/issues/122)) ([427ab4f](https://github.com/Duell10111/ReactTube/commit/427ab4f79ddaa114f277514650607a32d285844c))
+* **release:** attach release files automatically and add sideloading guide ([#119](https://github.com/Duell10111/ReactTube/issues/119)) ([9ff2215](https://github.com/Duell10111/ReactTube/commit/9ff2215e57ad976a6af2c49f8922c41ea2761e70))
+* **release:** build phone and Android TV APKs with distinct names ([#126](https://github.com/Duell10111/ReactTube/issues/126)) ([0a2f78e](https://github.com/Duell10111/ReactTube/commit/0a2f78ef12bfcfb28bd19e5f5c29821c5a2d826d))
+
+
+### 📄 Documentation
+
+* **readme:** add Apple TV, iPhone and Apple Watch screenshots ([#121](https://github.com/Duell10111/ReactTube/issues/121)) ([b6dee8a](https://github.com/Duell10111/ReactTube/commit/b6dee8ae03874e28e271f5164595518a922ae8dd))
+* **readme:** refresh README with badges, installation and recent features ([#120](https://github.com/Duell10111/ReactTube/issues/120)) ([ef90863](https://github.com/Duell10111/ReactTube/commit/ef90863acbf14eb5cd43a2a292f18777aa6b5d31))
+
+
+### ⬆️ Upgrade
+
+* upgrade to expo sdk 58 ([#95](https://github.com/Duell10111/ReactTube/issues/95)) ([b4d5321](https://github.com/Duell10111/ReactTube/commit/b4d5321792751a51c540d2bcd2c8f8a5df0830bd))
+
 ## [0.5.0](https://github.com/Duell10111/ReactTube/compare/v0.4.1...v0.5.0) (2026-11-01)
 
 
