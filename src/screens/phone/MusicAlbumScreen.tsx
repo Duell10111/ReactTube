@@ -8,6 +8,7 @@ import {MusicPlaylistHeader} from "@/components/music/MusicPlaylistHeader";
 import {WatchPlaylistMenu} from "@/components/music/WatchPlaylistMenu";
 import {MusicTrackList} from "@/components/music/sections/MusicTrackList";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
+import {useWatchLibrary} from "@/context/WatchLibraryContext";
 import useMusicAlbum from "@/hooks/music/useMusicAlbum";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
 
@@ -20,14 +21,19 @@ export function MusicAlbumScreen({navigation, route}: Props) {
   const {bottom, left, right} = useSafeAreaInsets();
   const playlistId = album?.playlistId;
 
+  const {available: watchAvailable} = useWatchLibrary();
+
   // The watch syncs playlists, so the album is linked through its playlist id.
+  // Without a watch the menu is left out: an empty `headerRight` still gets a
+  // native button background on iOS that does nothing when tapped.
   useEffect(() => {
     navigation.setOptions({
-      headerRight: playlistId
-        ? () => <WatchPlaylistMenu playlistId={playlistId} />
-        : undefined,
+      headerRight:
+        playlistId && watchAvailable
+          ? () => <WatchPlaylistMenu playlistId={playlistId} />
+          : undefined,
     });
-  }, [navigation, playlistId]);
+  }, [navigation, playlistId, watchAvailable]);
 
   return (
     <View
