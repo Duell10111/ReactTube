@@ -17,6 +17,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import {MessageComposer} from "./MessageComposer";
 import {liveChatRoleColors} from "./liveChatColors";
@@ -49,6 +50,7 @@ interface LiveChatPanelProps {
 export function LiveChatPanel({chat, inSheet = false}: LiveChatPanelProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
+  const insets = useSafeAreaInsets();
   const {messages, status} = chat;
 
   const send = useCallback(
@@ -137,7 +139,7 @@ export function LiveChatPanel({chat, inSheet = false}: LiveChatPanelProps) {
           sendLabel={t("video.liveChat.compose.send")}
         />
       );
-    } else if (chat.restriction || !chat.signedIn) {
+    } else {
       footer = (
         <View
           style={[
@@ -148,7 +150,12 @@ export function LiveChatPanel({chat, inSheet = false}: LiveChatPanelProps) {
             },
           ]}>
           <AppText align={"center"} color={"textSecondary"} variant={"label"}>
-            {chat.restriction ?? t("video.liveChat.compose.signedOut")}
+            {chat.restriction ??
+              t(
+                chat.signedIn
+                  ? "video.liveChat.compose.unavailable"
+                  : "video.liveChat.compose.signedOut",
+              )}
           </AppText>
         </View>
       );
@@ -173,7 +180,11 @@ export function LiveChatPanel({chat, inSheet = false}: LiveChatPanelProps) {
         <FilterBar filter={chat.filter} onChange={chat.setFilter} />
       ) : null}
       {body}
-      {footer}
+      {footer ? (
+        // The sheet reaches the bottom edge, so the field has to clear the
+        // home indicator itself.
+        <View style={{paddingBottom: insets.bottom}}>{footer}</View>
+      ) : null}
     </View>
   );
 }

@@ -6,7 +6,10 @@ import {
   type CommentRatingRequest,
   nextCommentRating,
 } from "./commentRating";
-import {requestCommentsWithFallback} from "./commentRequest";
+import {
+  isCommentsDisabledError,
+  requestCommentsWithFallback,
+} from "./commentRequest";
 
 import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {
@@ -40,6 +43,8 @@ export interface VideoComments {
   loading: boolean;
   loadingMore: boolean;
   error?: unknown;
+  /** The video has its comments turned off. */
+  disabled: boolean;
   /** Total as YouTube reports it, which is not the number of loaded entries. */
   count?: string;
   sort: CommentSort;
@@ -57,6 +62,8 @@ export interface VideoComments {
   rate: (commentId: string, action: CommentRatingAction) => Promise<void>;
   /** The session is signed in and YouTube offers a comment box. */
   canComment: boolean;
+  /** The app has a signed-in account, whether or not YouTube accepts it here. */
+  signedIn: boolean;
   postComment: (text: string) => Promise<void>;
   /** Replies within the thread of `commentId`, which may itself be a reply. */
   postReply: (commentId: string, text: string) => Promise<void>;
@@ -169,6 +176,7 @@ export default function useVideoComments(
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [disabled, setDisabled] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const rememberThreads = useCallback(
@@ -229,6 +237,7 @@ export default function useVideoComments(
     let active = true;
     loadingMoreRef.current = false;
     setLoading(true);
+    setDisabled(false);
     setError(undefined);
     setSortState("top");
 
@@ -259,12 +268,19 @@ export default function useVideoComments(
         setError(undefined);
       })
       .catch(reason => {
-        LOGGER.warn("Could not load comments: ", reason);
-
-        if (active) {
-          setError(reason);
-          setLoading(false);
+        if (!active) {
+          return;
         }
+
+        setLoading(false);
+
+        if (isCommentsDisabledError(reason)) {
+          setDisabled(true);
+          return;
+        }
+
+        LOGGER.warn("Could not load comments: ", reason);
+        setError(reason);
       });
 
     return () => {
@@ -551,13 +567,18 @@ export default function useVideoComments(
 
   const retry = useCallback(() => setAttempt(previous => previous + 1), []);
   const waitingForFirstPage =
-    enabled && !error && comments.length === 0 && !commentsRef.current;
+    enabled &&
+    !error &&
+    !disabled &&
+    comments.length === 0 &&
+    !commentsRef.current;
 
   return {
     comments,
     loading: loading || waitingForFirstPage,
     loadingMore,
     error,
+    disabled,
     count,
     sort,
     canSort,
@@ -569,6 +590,7 @@ export default function useVideoComments(
     fetchMoreReplies,
     rate,
     canComment,
+    signedIn: Boolean(tvYoutube?.session.logged_in),
     postComment,
     postReply,
   };
