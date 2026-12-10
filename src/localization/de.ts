@@ -130,42 +130,13 @@ export const de = {
   "subscriptions.channels.empty.title": "Noch keine Abos",
   "subscriptions.channels.empty.message":
     "Kanäle, die du abonnierst, erscheinen hier.",
-  "login.title": "Bei YouTube anmelden",
-  "login.phone.message":
-    "Öffne die Anmeldeseite, wähle dein Google-Konto und erlaube den Zugriff. Der Code ist bereits eingetragen.",
+  "login.code": "Dein Code lautet {code}",
+  "login.waiting.title": "Bereit zur Anmeldung",
+  "login.waiting.message":
+    "Starte die Anmeldung, um einen Gerätecode anzufordern.",
+  "login.start": "Anmeldung starten",
   "login.openPage": "Anmeldeseite öffnen",
-  "login.manual.title": "Oder auf einem anderen Gerät anmelden",
-  "login.step.visitTv": "Rufe auf deinem Smartphone oder Computer {url} auf",
-  "login.step.visitPhone": "Rufe {url} auf",
-  "login.step.enterCode": "Gib diesen Code ein:",
-  "login.step.confirm": "Wähle dein Google-Konto und erlaube den Zugriff",
-  "login.code.accessibility": "Anmeldecode {code}",
-  "login.copyCode": "Code kopieren",
-  "login.codeCopied": "Code kopiert",
-  "login.qr.scan": "Mit der Kamera deines Smartphones scannen",
-  "login.qr.otherDevice": "Mit einem anderen Gerät scannen",
-  "login.qr.accessibility": "QR-Code zur Anmeldeseite",
-  "login.waiting": "Warte auf Bestätigung…",
-  "login.waitingExpires": "Warte auf Bestätigung · Code gültig für {time}",
-  "login.expiring": "Der Code läuft ab…",
-  "login.requesting": "Anmeldecode wird angefordert…",
-  "login.connecting": "Verbindung zu YouTube wird hergestellt…",
-  "login.newCode": "Neuen Code anfordern",
-  "login.error.title": "Anmeldung nicht abgeschlossen",
-  "login.error.denied":
-    "Der Zugriff wurde abgelehnt. Fordere einen neuen Code an, um es erneut zu versuchen.",
-  "login.error.expired":
-    "Der Code ist abgelaufen, bevor er bestätigt wurde. Fordere einen neuen Code an.",
-  "login.error.network":
-    "YouTube ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
-  "login.error.unknown":
-    "Etwas ist schiefgelaufen. Fordere einen neuen Code an, um es erneut zu versuchen.",
   "login.success": "Erfolgreich angemeldet",
-  "login.signedIn.title": "Angemeldet als",
-  "login.switchChannel": "Kanal wechseln",
-  "login.logout.title": "Abmelden?",
-  "login.logout.message":
-    "Deine Abos, dein Verlauf und deine Playlists von YouTube werden auf diesem Gerät nicht mehr angezeigt.",
   "navigationRail.expand": "Navigation öffnen",
   "navigationRail.collapse": "Navigation schließen",
   "music.loading": "Titel wird geladen",
