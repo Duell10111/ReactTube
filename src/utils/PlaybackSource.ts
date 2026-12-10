@@ -23,7 +23,10 @@ import {
 import {parsePlayerResolution} from "@/utils/PlayerResolution";
 import {Innertube, YT, YTNodes} from "@/utils/Youtube";
 import {poTokenForClient, poTokenMinter} from "@/utils/potoken/PoTokenProvider";
-import {needsSignedInPlayback} from "@/utils/signedInPlayback";
+import {
+  isMembersOnlyFailure,
+  needsSignedInPlayback,
+} from "@/utils/signedInPlayback";
 import {hasPlaybackTracking} from "@/utils/watchHistory";
 
 const LOGGER = Logger.extend("PLAYBACK");
@@ -113,8 +116,8 @@ function hasIndexedMp4Formats(info: YT.VideoInfo): boolean {
  *   accepts clients that can serve it; only if none does, the second pass
  *   falls back to anything playable.
  * @param options.signedInYoutube - The signed-in TV instance. When the
- *   anonymous chain fails because the video is private or age-restricted, it
- *   is asked through {@link resolveSignedInSource}.
+ *   anonymous chain fails because the video is private, age-restricted or
+ *   members-only, it is asked through {@link resolveSignedInSource}.
  */
 export async function resolveStreamingSource(
   youtube: Innertube,
@@ -134,6 +137,7 @@ export async function resolveStreamingSource(
       : (target.payload?.videoId as string | undefined);
 
   let signedInOnly = false;
+  let membersOnly = false;
   let accessDenied = false;
 
   const resolved = await resolvePlaybackInfo(youtube, target, {
@@ -141,6 +145,7 @@ export async function resolveStreamingSource(
     profile: mode,
     onFailure: attempts => {
       signedInOnly = needsSignedInPlayback(attempts);
+      membersOnly = isMembersOnlyFailure(attempts);
       accessDenied =
         attempts.length > 0 &&
         attempts.every(attempt => attempt.status === "LOGIN_REQUIRED");
@@ -205,7 +210,12 @@ export async function resolveStreamingSource(
       if (authenticated || options.signal?.aborted) return authenticated;
     }
     if (options?.throwOnAccessDenied && (signedInOnly || accessDenied)) {
-      throw new PlaybackAccessError("No account access to this video");
+      throw new PlaybackAccessError(
+        membersOnly
+          ? "Video is restricted to channel members"
+          : "No account access to this video",
+        {membersOnly},
+      );
     }
     return undefined;
   }
@@ -220,31 +230,31 @@ export async function resolveStreamingSource(
     hasSabrInputs(resolved.info);
 
   const form = canGenerateHls
-    ? "eigenes HLS möglich"
+    ? "own HLS possible"
     : hasHlsManifest
       ? "YT-HLS"
-      : "progressiv (bricht bei gekappten Clients früh ab)";
+      : "progressive (stops early on capped clients)";
 
   LOGGER.info(
-    `Streams von ${resolved.client}${resolved.satisfied === "fallback" ? " (Notlösung)" : ""} · ` +
-      `${form} · ${resolved.attempts} Versuch(e)`,
+    `Streams from ${resolved.client}${resolved.satisfied === "fallback" ? " (fallback)" : ""} · ` +
+      `${form} · ${resolved.attempts} attempt(s)`,
   );
 
   if (mode !== "progressive" && !canGenerateHls && !hasHlsManifest) {
     LOGGER.warn(
-      "Weder eigenes noch YouTube-HLS möglich — Wiedergabe wird nach wenigen " +
-        "Sekunden abbrechen. Siehe YouTube.js/docs/byte-range-cap.md",
+      "Neither own nor YouTube HLS possible — playback will stop after a few " +
+        "seconds. See YouTube.js/docs/byte-range-cap.md",
     );
   }
 
   if (mode === "sabr" && !canUseSabr) {
     LOGGER.info(
-      `SABR nicht möglich über ${resolved.client} — es fehlt ` +
+      `SABR not possible via ${resolved.client} — missing ` +
         `${
           hasSabrInputs(resolved.info)
-            ? "ein Client, den der SABR-Endpunkt bedient"
-            : "server_abr_streaming_url oder die ustreamer-Konfiguration"
-        }. Es bleibt beim Phase-2-Weg.`,
+            ? "a client the SABR endpoint serves"
+            : "server_abr_streaming_url or the ustreamer config"
+        }. Staying on the phase 2 path.`,
     );
   }
 
@@ -261,7 +271,8 @@ export async function resolveStreamingSource(
 /**
  * Fetches a video only the signed-in user may watch through `TV_DOWNGRADED`, the
  * only client that returns it (see `signedInPlayback.ts`). Also used for
- * age-restricted videos, which need the signed-in (primary) account.
+ * age-restricted videos, which need the signed-in (primary) account, and for
+ * members-only videos, which need an account holding the channel membership.
  *
  * The streams carry no YouTube HLS and no SABR URL, but their byte ranges are
  * uncapped, so the app's own manifest plays them in every playback mode.
@@ -292,7 +303,7 @@ export async function resolveSignedInSource(
 
   if (!resolved) {
     LOGGER.warn(
-      "Private/age-restricted video: the signed-in session got no streams either",
+      "Private/age-restricted/members-only video: the signed-in session got no streams either",
     );
     return undefined;
   }
@@ -300,7 +311,7 @@ export async function resolveSignedInSource(
   const canGenerateHls = hasIndexedMp4Formats(resolved.info);
 
   LOGGER.info(
-    `Private/age-restricted video via signed-in ${resolved.client} · ` +
+    `Private/age-restricted/members-only video via signed-in ${resolved.client} · ` +
       `${canGenerateHls ? "own HLS possible" : "progressive only"}`,
   );
 

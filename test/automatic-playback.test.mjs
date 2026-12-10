@@ -231,6 +231,20 @@ test("definitive access denial ends the chain without trying more anonymous prof
   assert.deepEqual(attempts, ["hls"]);
 });
 
+test("a members-only denial ends the chain with its own reason", async t => {
+  const attempts = [];
+  const {controller} = session(t, {
+    prepare: async type => {
+      attempts.push(type);
+      throw new PlaybackAccessError("members", {membersOnly: true});
+    },
+  });
+  await flushPlayback();
+  assert.equal(controller.state.phase, "failed");
+  assert.equal(controller.state.reason, "membersOnly");
+  assert.deepEqual(attempts, ["hls"]);
+});
+
 test("cleanup errors do not prevent trying the next source", async t => {
   const {controller} = session(t, {
     prepare: async type => ({

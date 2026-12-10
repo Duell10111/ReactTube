@@ -65,37 +65,32 @@ export function isMembersOnlyReason(reason?: string | null): boolean {
   return !!reason && MEMBERS_ONLY_REASON.test(reason);
 }
 
-/**
- * Whether the anonymous chain failed because only a signed-in account may
- * watch the video — then the failure says nothing about the session, and a
- * signed-in attempt makes sense.
- */
-export function needsSignedInPlayback(
-  attempts: {status?: string; reason?: string}[] | undefined,
-): boolean {
-  if (!attempts?.length) return false;
+type PlaybackAttemptLike = {status?: string; reason?: string};
 
-  // Private and age-restricted videos: one `LOGIN_REQUIRED` with that reason
-  // is enough (private videos come back `UNPLAYABLE` on some clients).
+/**
+ * Whether the anonymous chain failed on a channel-membership gate.
+ *
+ * Members-only videos arrive as `UNPLAYABLE` on every client (measured
+ * 2026-12-09). `UNPLAYABLE` is also YouTube's status for ordinary unavailable
+ * content, and a positive answer stops the remaining playback modes with an
+ * access error. So every client that answered must name the membership gate;
+ * requests that failed outright carry no status and say nothing about the
+ * video.
+ */
+export function isMembersOnlyFailure(
+  attempts: PlaybackAttemptLike[] | undefined,
+): boolean {
   if (
-    attempts.some(
+    attempts?.some(
       attempt =>
         attempt.status === "LOGIN_REQUIRED" &&
-        (isPrivateVideoReason(attempt.reason) ||
-          isAgeRestrictedReason(attempt.reason) ||
-          isMembersOnlyReason(attempt.reason)),
+        isMembersOnlyReason(attempt.reason),
     )
   ) {
     return true;
   }
 
-  // Members-only videos arrive as `UNPLAYABLE` on every client (measured
-  // 2026-12-09). `UNPLAYABLE` is also YouTube's status for ordinary
-  // unavailable content, and a positive answer here stops the remaining
-  // playback modes with an access error. So every client that answered must
-  // name the membership gate; requests that failed outright carry no status
-  // and say nothing about the video.
-  const answered = attempts.filter(attempt => attempt.status);
+  const answered = attempts?.filter(attempt => attempt.status) ?? [];
   return (
     answered.length > 0 &&
     answered.every(
@@ -104,5 +99,25 @@ export function needsSignedInPlayback(
           attempt.status === "LOGIN_REQUIRED") &&
         isMembersOnlyReason(attempt.reason),
     )
+  );
+}
+
+/**
+ * Whether the anonymous chain failed because only a signed-in account may
+ * watch the video — then the failure says nothing about the session, and a
+ * signed-in attempt makes sense.
+ */
+export function needsSignedInPlayback(
+  attempts: PlaybackAttemptLike[] | undefined,
+): boolean {
+  // Private and age-restricted videos: one `LOGIN_REQUIRED` with that reason
+  // is enough (private videos come back `UNPLAYABLE` on some clients).
+  return (
+    !!attempts?.some(
+      attempt =>
+        attempt.status === "LOGIN_REQUIRED" &&
+        (isPrivateVideoReason(attempt.reason) ||
+          isAgeRestrictedReason(attempt.reason)),
+    ) || isMembersOnlyFailure(attempts)
   );
 }

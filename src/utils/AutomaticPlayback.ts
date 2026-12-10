@@ -25,7 +25,16 @@ export const PLAYBACK_PREPARATION_TIMEOUT_MS = 20_000;
 export const PLAYBACK_RECOVERY_BUDGET_MS = 120_000;
 
 /** A known access restriction cannot be fixed by changing the delivery type. */
-export class PlaybackAccessError extends Error {}
+export class PlaybackAccessError extends Error {
+  /** The video is restricted to channel members, not just to signed-in users. */
+  readonly membersOnly: boolean;
+
+  constructor(message: string, options?: {membersOnly?: boolean}) {
+    super(message);
+    this.name = "PlaybackAccessError";
+    this.membersOnly = options?.membersOnly ?? false;
+  }
+}
 
 export interface PreparedPlayback {
   uri: string;
@@ -46,7 +55,13 @@ export interface AutomaticPlaybackState<T extends PreparedPlayback> {
   index: number;
   type?: AutomaticPlaybackType;
   source?: T;
-  reason?: "preparation" | "player" | "timeout" | "budget" | "access";
+  reason?:
+    | "preparation"
+    | "player"
+    | "timeout"
+    | "budget"
+    | "access"
+    | "membersOnly";
 }
 
 export interface PlaybackClock {
@@ -211,7 +226,7 @@ export class AutomaticPlaybackSession<T extends PreparedPlayback> {
       .catch(error => {
         if (this.isCurrent(attemptId, "preparing")) {
           if (error instanceof PlaybackAccessError) {
-            this.finish("access");
+            this.finish(error.membersOnly ? "membersOnly" : "access");
           } else {
             this.next("preparation");
           }

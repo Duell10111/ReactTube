@@ -61,6 +61,8 @@ export const en = {
   "settings.resolution.automatic": "Automatic — tries available playback types",
   "video.playback.accessDenied":
     "This video is not available for your account. Sign in or use an account that can watch it.",
+  "video.playback.membersOnly":
+    "This video is only available to channel members. Sign in with an account that has a membership for this channel.",
   "video.playback.exhausted":
     "None of the available playback types worked. Please try again.",
   "settings.resolution.localHlsAv1":

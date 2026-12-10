@@ -4,6 +4,7 @@ import test from "node:test";
 import {PLAYBACK_CLIENTS_SIGNED_IN} from "../src/utils/PlaybackClientProfiles.ts";
 import {
   isAgeRestrictedReason,
+  isMembersOnlyFailure,
   isMembersOnlyReason,
   isPrivateVideoReason,
   needsSignedInPlayback,
@@ -199,6 +200,36 @@ test("a stray membership mention does not stop the other playback modes", () => 
     ]),
     false,
   );
+});
+
+test("only a membership gate is reported as members-only", () => {
+  const members = {
+    status: "UNPLAYABLE",
+    reason:
+      "This video is available to this channel's members on level: Member (or any later level).",
+  };
+  assert.equal(isMembersOnlyFailure([members, {error: "HTTP 400"}]), true);
+  // Private and age-restricted videos need sign-in, but not a membership.
+  assert.equal(
+    isMembersOnlyFailure([
+      {status: "LOGIN_REQUIRED", reason: "This video is private"},
+    ]),
+    false,
+  );
+  assert.equal(
+    isMembersOnlyFailure([
+      {status: "LOGIN_REQUIRED", reason: "Sign in to confirm your age"},
+    ]),
+    false,
+  );
+  assert.equal(
+    isMembersOnlyFailure([
+      members,
+      {status: "UNPLAYABLE", reason: "This video is unavailable"},
+    ]),
+    false,
+  );
+  assert.equal(isMembersOnlyFailure(undefined), false);
 });
 
 test("the signed-in fallback asks TV_DOWNGRADED only", () => {
