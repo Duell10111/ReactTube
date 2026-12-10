@@ -64,6 +64,8 @@ export const de = {
     "Automatisch — versucht verfügbare Wiedergabearten",
   "video.playback.accessDenied":
     "Dieses Video ist für dein Konto nicht verfügbar. Melde dich an oder nutze ein Konto, das es ansehen darf.",
+  "video.playback.membersOnly":
+    "Dieses Video ist nur für Kanalmitglieder verfügbar. Melde dich mit einem Konto an, das Mitglied dieses Kanals ist.",
   "video.playback.exhausted":
     "Keine der verfügbaren Wiedergabearten hat funktioniert. Bitte versuche es erneut.",
   "settings.resolution.localHlsAv1":

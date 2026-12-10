@@ -93,8 +93,8 @@ function recoverRejectedSession(
     return;
   }
 
-  // A private or age-restricted video rejects every anonymous client; the
-  // session is fine.
+  // A private, age-restricted or members-only video rejects every anonymous
+  // client; the session is fine.
   if (needsSignedInPlayback(rejected)) {
     LOGGER.info(
       `${profile}: video needs a signed-in account, session identity kept`,
@@ -116,16 +116,15 @@ export function resetRejectedPlaybackSession(
 ): void {
   if (isBotGateReason(reason)) {
     LOGGER.warn(
-      `${profile}: LOGIN_REQUIRED (${reason}) — die Sperre hängt an der ` +
-        "Verbindung, nicht an der Session. Identität bleibt erhalten; hilft " +
-        "nur eine andere IP.",
+      `${profile}: LOGIN_REQUIRED (${reason}) — the block is tied to the ` +
+        "connection, not the session. Identity kept; only another IP helps.",
     );
     return;
   }
 
   LOGGER.warn(
     `${profile}: LOGIN_REQUIRED${reason ? ` (${reason})` : ""} — ` +
-      "Session-Identität wird verworfen, der nächste Start holt eine neue.",
+      "Discarding the session identity; the next start fetches a new one.",
   );
   resetStoredVisitorData();
   clearInnertubeSessionCache().catch(() => {});
@@ -163,7 +162,7 @@ export async function resolvePlaybackInfo(
           throw new Error("Playback resolution aborted");
         LOGGER.debug(
           `${options.profile}: Client ${attempt.client}: ${
-            attempt.error ?? attempt.status ?? "unbekannt"
+            attempt.error ?? attempt.status ?? "unknown"
           }${attempt.reason ? ` (${attempt.reason})` : ""} (${
             attempt.duration_ms
           } ms)`,
@@ -189,7 +188,7 @@ export async function resolvePlaybackInfo(
     recoverRejectedSession(options.profile, error?.attempts);
     options.onFailure?.(error?.attempts ?? []);
     LOGGER.warn(
-      `${options.profile}: Kein Client lieferte Streams: ${String(
+      `${options.profile}: No client returned streams: ${String(
         error?.message ?? error,
       )}`,
     );

@@ -290,8 +290,13 @@ function videoDetailsFromSource(
 function automaticPlaybackFailureKey(
   automatic: boolean,
   state: AutomaticVideoState | undefined,
-): "video.playback.exhausted" | "video.playback.accessDenied" | undefined {
+):
+  | "video.playback.exhausted"
+  | "video.playback.accessDenied"
+  | "video.playback.membersOnly"
+  | undefined {
   if (!automatic || state?.phase !== "failed") return undefined;
+  if (state.reason === "membersOnly") return "video.playback.membersOnly";
   return state.reason === "access"
     ? "video.playback.accessDenied"
     : "video.playback.exhausted";
