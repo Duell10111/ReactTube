@@ -30,7 +30,21 @@ import {
 import Logger from "../utils/Logger";
 import {Helpers, YTNodes, Parser} from "../utils/Youtube";
 
-import {firstCallableEndpoint} from "@/extraction/navigationEndpoint";
+import {
+  firstCallableEndpoint,
+  wrappedWatchEndpoint,
+} from "@/extraction/navigationEndpoint";
+
+/**
+ * A tile's select endpoint, with a wrapped `watchEndpoint` taken out of its
+ * `commandExecutorCommand`, which the player cannot resolve.
+ */
+function playableTileEndpoint(endpoint: YTNodes.NavigationEndpoint) {
+  const watchEndpoint = wrappedWatchEndpoint(endpoint);
+  return watchEndpoint
+    ? new YTNodes.NavigationEndpoint({watchEndpoint})
+    : endpoint;
+}
 
 // TODO: Add ChannelData
 
@@ -285,7 +299,7 @@ export function getVideoData(
         type: short ? "reel" : "video",
         originalNode: ytNode,
         id: ytNode.content_id,
-        navEndpoint: ytNode.on_select_endpoint,
+        navEndpoint: playableTileEndpoint(ytNode.on_select_endpoint),
         title,
         // Badges are line items without text, so the text itself has to be
         // checked - the item is always there.
@@ -338,7 +352,7 @@ export function getVideoData(
           type: "mix",
           originalNode: ytNode,
           id: ytNode.content_id,
-          navEndpoint: ytNode.on_select_endpoint,
+          navEndpoint: playableTileEndpoint(ytNode.on_select_endpoint),
           title,
           thumbnailImage: thumbnail,
           author: authorObject,
@@ -349,7 +363,7 @@ export function getVideoData(
           type: "playlist",
           originalNode: ytNode,
           id: ytNode.content_id,
-          navEndpoint: ytNode.on_select_endpoint,
+          navEndpoint: playableTileEndpoint(ytNode.on_select_endpoint),
           title,
           thumbnailImage: thumbnail,
           author: authorObject,
