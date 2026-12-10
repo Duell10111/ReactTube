@@ -141,6 +141,7 @@ export const en = {
   "music.library.empty.title": "Your music library is empty",
   "music.library.empty.message":
     "Saved albums, playlists, and downloaded music appear here.",
+  "music.library.likedMusic": "Liked music",
   "music.playAll": "Play all",
   "music.startRadio": "Start radio",
   "music.save": "Save",

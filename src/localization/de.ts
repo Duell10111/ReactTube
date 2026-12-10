@@ -145,6 +145,7 @@ export const de = {
   "music.library.empty.title": "Deine Musikmediathek ist leer",
   "music.library.empty.message":
     "Gespeicherte Alben, Playlists und Downloads erscheinen hier.",
+  "music.library.likedMusic": "Lieblingssongs",
   "music.playAll": "Alle abspielen",
   "music.startRadio": "Radio starten",
   "music.save": "Speichern",

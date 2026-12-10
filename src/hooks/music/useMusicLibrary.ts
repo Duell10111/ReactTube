@@ -1,72 +1,70 @@
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo} from "react";
 
 import {useAccountContext} from "@/context/AccountContext";
-import {useYoutubeContext} from "@/context/YoutubeContext";
-import {isLocalPlaylist} from "@/downloader/DBData";
-import {parseObservedArray} from "@/extraction/ArrayExtraction";
-import {extractGrid} from "@/extraction/GridExtraction";
-import {ElementData} from "@/extraction/Types";
+import {useYoutubeTVContext} from "@/context/YoutubeContext";
+import {defaultThumbnail} from "@/downloader/DBData";
+import {createLikedMusicEntry, withLikedMusic} from "@/hooks/music/likedMusic";
+import {appendUniqueById} from "@/hooks/playlist/playlistMerge";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
-import {YTMusic} from "@/utils/Youtube";
+import {useTranslation} from "@/localization";
+import Logger from "@/utils/Logger";
 
+const LOGGER = Logger.extend("MUSIC_LIBRARY");
+
+/**
+ * Playlists shown in the music library.
+ *
+ * Signed in, these are the account's playlists. They are read through the
+ * **TV client**: the OAuth2 device flow only signs in that session, so the
+ * classic session (and with it the YouTube Music library endpoint) stays
+ * signed out and would return nothing. Local playlists are always included.
+ */
 export default function useMusicLibrary() {
-  const youtube = useYoutubeContext();
-  const library = useRef<YTMusic.Library>(undefined);
-  const continuation = useRef<YTMusic.LibraryContinuation>(undefined);
-  const [data, setData] = useState<ElementData[]>();
-  const {loginData} = useAccountContext();
-  const {playlists, fetchPlaylists} = usePlaylistManager();
+  const youtube = useYoutubeTVContext();
+  const {loginData, loginSuccess} = useAccountContext();
+  const {playlists, fetchPlaylists, fetchMorePlaylists} = usePlaylistManager();
+  const {t} = useTranslation();
+  const signedIn = loginData.accounts.length > 0;
 
+  // `session.logged_in` is a plain property and does not re-render, so the
+  // account state drives the refetch: the library may first be requested
+  // before the stored account was signed in and then holds no account
+  // playlists.
   useEffect(() => {
-    if (loginData.accounts.length > 0 && youtube?.session.logged_in) {
-      youtube?.music?.getLibrary().then(lib => {
-        library.current = lib;
-        lib.contents && setData(extractGrid(lib.contents[0]));
-      });
-    } else if (loginData.accounts.length > 0) {
-      // Fetch playlists from PlaylistManager
-      fetchPlaylists().catch(console.warn);
-    }
-  }, []);
-
-  const libraryData = useMemo(() => {
-    // `playlists` is backed by a live database query. Returning it directly in
-    // local mode keeps playlists created after this hook mounted visible to
-    // consumers such as the Watch sync listener.
-    if (loginData.accounts.length === 0) {
-      return playlists;
-    }
-
-    // The remote music library does not contain locally stored playlists.
-    // Add those explicitly and avoid duplicates if a source exposes the same
-    // playlist more than once.
-    const localPlaylists = (playlists ?? []).filter(playlist =>
-      isLocalPlaylist(playlist.id),
+    fetchPlaylists().catch(reason =>
+      LOGGER.warn("Fetching library playlists failed: ", reason),
     );
-    const localIds = new Set(localPlaylists.map(playlist => playlist.id));
-    return [
-      ...localPlaylists,
-      ...(data ?? []).filter(element => !localIds.has(element.id)),
-    ];
-  }, [data, loginData.accounts.length, playlists]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youtube, signedIn, loginSuccess]);
 
-  const fetchContinuation = () => {
-    const lib = continuation.current ?? library.current;
-    if (lib?.has_continuation) {
-      lib.getContinuation().then(cont => {
-        continuation.current = cont;
-        console.log("Continue: ", cont);
-        cont.contents.contents &&
-          setData([
-            ...(data ?? []),
-            ...parseObservedArray(cont.contents.contents),
-          ]);
-      });
+  // `playlists` contains the local playlists (backed by a live database query,
+  // so playlists created after mount stay visible to consumers such as the
+  // Watch sync) followed by the account playlists when signed in. A playlist
+  // exposed by more than one source is listed once. Signed in, Liked music
+  // leads the list as in YouTube Music.
+  const data = useMemo(() => {
+    const unique = appendUniqueById([], playlists ?? []);
+    return signedIn
+      ? withLikedMusic(
+          unique,
+          createLikedMusicEntry(
+            t("music.library.likedMusic"),
+            defaultThumbnail,
+          ),
+        )
+      : unique;
+  }, [playlists, signedIn, t]);
+
+  const fetchContinuation = useCallback(() => {
+    // Local playlists arrive in full; only the account playlists are paged.
+    // The server manager guards against overlapping pages and logs failures.
+    if (signedIn) {
+      fetchMorePlaylists();
     }
-  };
+  }, [fetchMorePlaylists, signedIn]);
 
   return {
-    data: libraryData,
+    data,
     fetchContinuation,
   };
 }

@@ -35,7 +35,7 @@ const defaultImageUri = Asset.Asset.fromModule(
   require("../../assets/images/ios_icon.png"),
 );
 
-const defaultThumbnail: Thumbnail = {
+export const defaultThumbnail: Thumbnail = {
   url: defaultImageUri.uri,
   // @ts-ignore Ignore not available
   height: defaultImageUri.height,
