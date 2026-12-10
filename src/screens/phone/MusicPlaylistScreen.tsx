@@ -10,6 +10,7 @@ import {MusicPlaylistHeader} from "@/components/music/MusicPlaylistHeader";
 import {WatchPlaylistMenu} from "@/components/music/WatchPlaylistMenu";
 import {MusicTrackList} from "@/components/music/sections/MusicTrackList";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
+import {useWatchLibrary} from "@/context/WatchLibraryContext";
 import {isLocalPlaylist} from "@/downloader/DBData";
 import {VideoData} from "@/extraction/Types";
 import {watchPlaylistId} from "@/extraction/navigationEndpoint";
@@ -72,12 +73,17 @@ export function MusicPlaylistScreen({navigation, route}: Props) {
     setPlaylistViaEndpoint,
   ]);
 
-  // Top Menu
+  // The header menu only holds Apple Watch actions. Without a watch it is
+  // left out entirely: an empty `headerRight` still gets a native button
+  // background on iOS that does nothing when tapped.
+  const {available: watchAvailable} = useWatchLibrary();
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => <WatchPlaylistMenu playlistId={playlistId} />,
+      headerRight: watchAvailable
+        ? () => <WatchPlaylistMenu playlistId={playlistId} />
+        : undefined,
     });
-  }, [navigation, playlistId]);
+  }, [navigation, playlistId, watchAvailable]);
 
   return (
     <View
