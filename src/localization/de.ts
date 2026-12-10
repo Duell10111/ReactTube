@@ -150,6 +150,8 @@ export const de = {
   "music.song": "Song",
   "music.video": "Video",
   "music.video.loading": "Video wird geladen",
+  "music.airplay.playingOn": "Wiedergabe auf {device}",
+  "music.airplay.playingOnDevice": "Wiedergabe auf einem AirPlay-Gerät",
   "music.video.unavailable":
     "Das Video konnte nicht geladen werden. Stattdessen läuft der Song.",
   "music.author": "Interpret",
@@ -520,6 +522,13 @@ export const de = {
   "video.player.seekForward": "{seconds} Sekunden vorspulen",
   "video.player.holdSpeed": "{rate}x",
   "video.player.speed.normal": "Normal",
+  "video.player.airplay.playingOn": "Wird auf {device} abgespielt",
+  "video.player.airplay.playingOnTv": "Wird auf dem Fernseher abgespielt",
+  "video.player.airplay.subtitlesPhoneOnly":
+    "Untertitel erscheinen nur auf diesem Gerät",
+  "video.player.airplay.mirroringHint.title": "AirPlay-Video nicht möglich",
+  "video.player.airplay.mirroringHint.message":
+    "Dieses Video lässt sich nicht direkt an den Fernseher senden und läuft deshalb hier weiter. Um es auf dem Fernseher zu sehen, starte die Bildschirmsynchronisierung im Kontrollzentrum.",
   "video.panel.close": "Panel schließen",
   "video.endscreen.browse": "Empfehlungen",
   "video.endscreen.exit": "Zurück zum Video",

@@ -136,6 +136,10 @@ const VideoPlayerNative = forwardRef<
       playInBackground={props.props.playInBackground}
       enterPictureInPictureOnLeave={props.props.enterPictureInPictureOnLeave}
       ignoreSilentSwitch={props.props.ignoreSilentSwitch}
+      // AirPlay video: the phone surfaces turn the handoff off when the Apple
+      // TV cannot load the source (see useExternalPlaybackGuard).
+      allowsExternalPlayback={props.props.allowsExternalPlayback}
+      onExternalPlaybackChange={props.props.onExternalPlaybackChange}
       controls={false}
       resizeMode={ResizeMode.CONTAIN}
     />

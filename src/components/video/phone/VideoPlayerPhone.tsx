@@ -3,6 +3,7 @@ import {Platform, ViewStyle} from "react-native";
 import Video, {
   VideoRef,
   ResizeMode,
+  type OnExternalPlaybackChangeData,
   type OnProgressData,
 } from "react-native-video";
 
@@ -19,6 +20,9 @@ interface VideoPlayerPhoneProps {
   onPlaybackActive?: (active: boolean) => void;
   onPlaybackAdvanced?: () => void;
   onProgress?: (data: OnProgressData) => void;
+  /** AirPlay video; the native controls bring their own AirPlay button. */
+  allowsExternalPlayback?: boolean;
+  onExternalPlaybackChange?: (data: OnExternalPlaybackChangeData) => void;
   style?: ViewStyle;
 }
 
@@ -37,6 +41,8 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
       onPlaybackActive,
       onPlaybackAdvanced,
       onProgress,
+      allowsExternalPlayback,
+      onExternalPlaybackChange,
     },
     ref,
   ) => {
@@ -61,6 +67,8 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
         playInBackground={Platform.OS === "android"}
         enterPictureInPictureOnLeave={Platform.OS === "ios"}
         ignoreSilentSwitch={"ignore"}
+        allowsExternalPlayback={allowsExternalPlayback}
+        onExternalPlaybackChange={onExternalPlaybackChange}
       />
     );
   },
