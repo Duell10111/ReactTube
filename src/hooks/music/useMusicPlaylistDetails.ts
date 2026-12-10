@@ -9,6 +9,7 @@ import {
   getElementDataFromYTMusicPlaylist,
   getElementDataFromYTTVPlaylist,
 } from "@/extraction/YTElements";
+import {isAccountOnlyPlaylist} from "@/hooks/music/likedMusic";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
 
 const LOGGER = Logger.extend("PLAYLIST");
@@ -118,6 +119,13 @@ export async function getMusicPlaylistDetails(
 ): Promise<MusicPlaylistDetails> {
   if (isLocalPlaylist(playlistId)) {
     return getPlaylistAsYTPlaylist(playlistId);
+  }
+  // Account playlists such as Liked music come back from the signed-out
+  // classic session as an empty page with a header, which the fallback below
+  // cannot tell from a real empty playlist.
+  if (isAccountOnlyPlaylist(playlistId) && youtubeTV?.session.logged_in) {
+    const playlist = await youtubeTV.tv.getPlaylist(playlistId);
+    return getElementDataFromYTTVPlaylist(playlist);
   }
   if (!youtube) {
     throw new Error("Innertube object is undefined!");
