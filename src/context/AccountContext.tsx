@@ -10,6 +10,8 @@ const accountContext = createContext<ReturnType<typeof useAccountData>>({
   login: () => {},
   logout: () => {},
   qrCode: undefined,
+  loginStatus: "idle",
+  loginFailure: undefined,
   channels: undefined,
   channelsLoading: false,
   channelsError: false,
