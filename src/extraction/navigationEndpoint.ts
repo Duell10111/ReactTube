@@ -34,6 +34,39 @@ export function firstCallableEndpoint<T extends EndpointLike>(
   );
 }
 
+interface WrappedEndpointLike {
+  name?: string;
+  payload?: {commands?: unknown};
+}
+
+/**
+ * The raw `watchEndpoint` that a `commandExecutorCommand` wraps, if any.
+ *
+ * Some signed-in TV home shelves ("New music videos this week") select a tile
+ * through a command executor that runs a `watchEndpoint` plus a
+ * `feedbackEndpoint`. youtubei.js keeps such an endpoint as is: it has no
+ * `api_url` and no top-level `videoId`, so the player resolves it to "This
+ * video is unavailable" on every client. The wrapped `watchEndpoint` plays.
+ */
+export function wrappedWatchEndpoint(
+  endpoint: WrappedEndpointLike | undefined | null,
+): Record<string, unknown> | undefined {
+  if (endpoint?.name !== "commandExecutorCommand") {
+    return undefined;
+  }
+  const commands = endpoint.payload?.commands;
+  if (!Array.isArray(commands)) {
+    return undefined;
+  }
+  for (const command of commands) {
+    const watch = (command as {watchEndpoint?: unknown} | null)?.watchEndpoint;
+    if (watch && typeof watch === "object") {
+      return watch as Record<string, unknown>;
+    }
+  }
+  return undefined;
+}
+
 /**
  * The `playlistId` a watch endpoint expects: browse ids of playlists carry a
  * `VL` prefix that the player does not know.
