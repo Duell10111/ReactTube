@@ -26,15 +26,29 @@
  * exclusive perks." / "This video is available to this channel's members on
  * level: …"). They are the same kind of account-gated playback as private
  * videos, so they route into the signed-in `TV_DOWNGRADED` fallback as well.
+ *
+ * The reason is localized: the session is created with the YouTube content
+ * language (`useYoutube.ts`), and the player response carries no
+ * language-independent marker for these gates (`errorScreen` is a generic
+ * interstitial, no offer renderer; measured 2026-12-10). The patterns
+ * therefore cover every content language in `YTLanguages.ts` (en, de); a new
+ * content language needs its phrasings added here.
  */
 
-const PRIVATE_VIDEO_REASON = /\bprivate\b/i;
+// German wording not measured (no private test video at hand); kept narrow to
+// "privat" / "privates" / "private" so it cannot match "Privatsphäre".
+const PRIVATE_VIDEO_REASON = /\bprivat(?:e|es)?\b/i;
 
+// German (measured 2026-12-10): "Melde dich an, um dein Alter zu bestätigen",
+// IOS: "Dieses Video ist eventuell für einige Nutzer unangemessen."
 const AGE_RESTRICTED_REASON =
-  /confirm your age|inappropriate for some users|age[- ]restricted/i;
+  /confirm your age|inappropriate for some users|age[- ]restricted|dein alter zu bestätigen|für einige nutzer unangemessen/i;
 
+// Anchored on the measured phrasings only (2026-12-09 en, 2026-12-10 de):
+// "… channel's members on level: …" / "… members-only content …" and
+// "Dieses Video ist nur für Kanalmitglieder mit der Mitgliedschaftsstufe …".
 const MEMBERS_ONLY_REASON =
-  /members[- ]only|channel.?s members|join this channel|exclusive perks/i;
+  /members-only content|channel.?s members on level|nur für kanalmitglieder|mitgliedschaftsstufe/i;
 
 /** Whether a playability reason says the video is private. */
 export function isPrivateVideoReason(reason?: string | null): boolean {
@@ -59,17 +73,36 @@ export function isMembersOnlyReason(reason?: string | null): boolean {
 export function needsSignedInPlayback(
   attempts: {status?: string; reason?: string}[] | undefined,
 ): boolean {
-  // Measured 2026-12-09 against a members-only video: every anonymous client
-  // answers `UNPLAYABLE`, not `LOGIN_REQUIRED`. Private videos come back as
-  // `LOGIN_REQUIRED` on some clients and `UNPLAYABLE` on others. The two
-  // account-gate statuses must therefore both pass; the reason text is what
-  // separates account-gated playback from ordinary unavailable content.
-  return !!attempts?.some(
-    attempt =>
-      (attempt.status === "LOGIN_REQUIRED" ||
-        attempt.status === "UNPLAYABLE") &&
-      (isPrivateVideoReason(attempt.reason) ||
-        isAgeRestrictedReason(attempt.reason) ||
-        isMembersOnlyReason(attempt.reason)),
+  if (!attempts?.length) return false;
+
+  // Private and age-restricted videos: one `LOGIN_REQUIRED` with that reason
+  // is enough (private videos come back `UNPLAYABLE` on some clients).
+  if (
+    attempts.some(
+      attempt =>
+        attempt.status === "LOGIN_REQUIRED" &&
+        (isPrivateVideoReason(attempt.reason) ||
+          isAgeRestrictedReason(attempt.reason) ||
+          isMembersOnlyReason(attempt.reason)),
+    )
+  ) {
+    return true;
+  }
+
+  // Members-only videos arrive as `UNPLAYABLE` on every client (measured
+  // 2026-12-09). `UNPLAYABLE` is also YouTube's status for ordinary
+  // unavailable content, and a positive answer here stops the remaining
+  // playback modes with an access error. So every client that answered must
+  // name the membership gate; requests that failed outright carry no status
+  // and say nothing about the video.
+  const answered = attempts.filter(attempt => attempt.status);
+  return (
+    answered.length > 0 &&
+    answered.every(
+      attempt =>
+        (attempt.status === "UNPLAYABLE" ||
+          attempt.status === "LOGIN_REQUIRED") &&
+        isMembersOnlyReason(attempt.reason),
+    )
   );
 }

@@ -110,13 +110,95 @@ test("a signed-in-only failure is told apart from a session problem", () => {
     ]),
     false,
   );
-  // Private videos arrive as UNPLAYABLE on some clients; the reason still
-  // marks them as account-gated.
+  // A lone UNPLAYABLE mentioning "private" is not an account gate: private
+  // videos are recognised through their LOGIN_REQUIRED clients.
   assert.equal(
     needsSignedInPlayback([{status: "UNPLAYABLE", reason: "private"}]),
-    true,
+    false,
   );
   assert.equal(needsSignedInPlayback(undefined), false);
+  assert.equal(needsSignedInPlayback([]), false);
+});
+
+test("recognises the German content-language gates", () => {
+  // Measured 2026-12-10 with the session language set to "de".
+  assert.equal(
+    isMembersOnlyReason(
+      "Dieses Video ist nur für Kanalmitglieder mit der Mitgliedschaftsstufe „Premium Access“ oder höher verfügbar. Du kannst auf einem Computer oder in der App Mitglied dieses YouTube-Kanals werden.",
+    ),
+    true,
+  );
+  assert.equal(
+    isMembersOnlyReason(
+      "Dieses Video ist nur für Kanalmitglieder mit der Mitgliedschaftsstufe Premium Access oder höher verfügbar. Werde jetzt Kanalmitglied und du erhältst Zugang zu Inhalten, auf die nur Mitglieder Zugriff haben. Dazu gibt es noch weitere exklusive Vorteile!",
+    ),
+    true,
+  );
+  assert.equal(
+    isAgeRestrictedReason("Melde dich an, um dein Alter zu bestätigen"),
+    true,
+  );
+  assert.equal(
+    isAgeRestrictedReason(
+      "Dieses Video ist eventuell für einige Nutzer unangemessen.",
+    ),
+    true,
+  );
+  assert.equal(isPrivateVideoReason("Dieses Video ist privat."), true);
+  assert.equal(isPrivateVideoReason("Privates Video"), true);
+  assert.equal(isPrivateVideoReason("Privatsphäre-Einstellungen"), false);
+  assert.equal(
+    isMembersOnlyReason(
+      "Melde dich an, um zu bestätigen, dass du kein Bot bist",
+    ),
+    false,
+  );
+
+  assert.equal(
+    needsSignedInPlayback([
+      {
+        status: "UNPLAYABLE",
+        reason:
+          "Dieses Video ist nur für Kanalmitglieder mit der Mitgliedschaftsstufe „Premium Access“ oder höher verfügbar.",
+      },
+    ]),
+    true,
+  );
+});
+
+test("a stray membership mention does not stop the other playback modes", () => {
+  const members = {
+    status: "UNPLAYABLE",
+    reason:
+      "This video is available to this channel's members on level: Member (or any later level).",
+  };
+  // Every client that answered names the membership gate; failed requests
+  // carry no status and are ignored.
+  assert.equal(
+    needsSignedInPlayback([
+      members,
+      {error: "Request failed with status 400"},
+      members,
+    ]),
+    true,
+  );
+  // One client disagrees: the video is not clearly members-only, so the
+  // remaining playback modes must still get their turn.
+  assert.equal(
+    needsSignedInPlayback([
+      members,
+      {status: "UNPLAYABLE", reason: "This video is unavailable"},
+    ]),
+    false,
+  );
+  assert.equal(needsSignedInPlayback([members, {status: "OK"}]), false);
+  // Loose wording that is not one of the measured membership phrasings.
+  assert.equal(
+    needsSignedInPlayback([
+      {status: "UNPLAYABLE", reason: "Join this channel for exclusive perks"},
+    ]),
+    false,
+  );
 });
 
 test("the signed-in fallback asks TV_DOWNGRADED only", () => {
