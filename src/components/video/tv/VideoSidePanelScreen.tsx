@@ -6,6 +6,7 @@ import {VideoSidePanel, type VideoSidePanelTab} from "./VideoSidePanel";
 
 import {useVideoSidePanel} from "@/context/VideoSidePanelContext";
 import useVideoComments from "@/hooks/comments/useVideoComments";
+import useLiveChat from "@/hooks/liveChat/useLiveChat";
 import type {RootStackParamList} from "@/navigation/RootStackNavigator";
 
 type Props = NativeStackScreenProps<RootStackParamList, "VideoPlayerInfo">;
@@ -19,6 +20,11 @@ export function VideoSidePanelScreen({navigation}: Props) {
   const comments = useVideoComments(
     data?.videoId ?? "",
     Boolean(data) && tab === "comments",
+  );
+  const liveChat = useLiveChat(
+    data?.videoId ?? "",
+    data?.model.channel?.id,
+    Boolean(data?.model.livestream) && tab === "liveChat",
   );
 
   useEffect(() => {
@@ -37,6 +43,7 @@ export function VideoSidePanelScreen({navigation}: Props) {
     <View style={styles.screen}>
       <VideoSidePanel
         comments={comments}
+        liveChat={liveChat}
         model={data.model}
         onClose={() => navigation.goBack()}
         onTabChange={setTab}
