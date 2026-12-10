@@ -1,23 +1,55 @@
 import type {Translate} from "./mediaCardModel.ts";
+import {displayedLikeCount} from "../../hooks/comments/commentRating.ts";
 
 import type {YTComment} from "@/extraction/Types";
 
 export interface CommentViewModel {
   id: string;
   authorName?: string;
+  authorChannelId?: string;
   avatarUrl?: string;
   text: string;
-  /** Publish time, likes, and replies as one line. */
+  /** Long text starts collapsed behind a "Read more". */
+  collapsible: boolean;
+  /** Publish time and, for a comment written here, that it is the viewer's. */
   metadataLine: string;
+  /** Formatted like count next to the like button; unset for none. */
+  likeCount?: string;
+  liked: boolean;
+  disliked: boolean;
+  /** "12 replies", already translated; unset when there are none. */
+  replyLabel?: string;
   pinned: boolean;
   channelOwner: boolean;
+  verified: boolean;
+  memberBadgeUrl?: string;
+  hearted: boolean;
+  heartThumbnailUrl?: string;
+  canRate: boolean;
+  canReply: boolean;
   accessibilityLabel: string;
 }
 
 const separator = " · ";
 
+/** Lines and characters after which a comment starts collapsed. */
+export const commentCollapsedLines = 5;
+const collapsibleCharacters = 280;
+
 export interface CommentModelOptions {
   translate: Translate;
+}
+
+/**
+ * Whether a comment is long enough to start collapsed. Measuring the rendered
+ * text would be exact, but a list row that changes its height after layout
+ * makes the list jump; counting is close enough and stable.
+ */
+export function isCollapsibleComment(text: string): boolean {
+  return (
+    text.length > collapsibleCharacters ||
+    text.split("\n").length > commentCollapsedLines
+  );
 }
 
 /**
@@ -29,31 +61,47 @@ export function createCommentViewModel(
   comment: YTComment,
   {translate}: CommentModelOptions,
 ): CommentViewModel {
-  const metadata = [
-    comment.publishedTime,
-    comment.likeCount
-      ? translate("video.comments.likes", {count: comment.likeCount})
-      : undefined,
-    comment.replyCount
+  const likeCount = displayedLikeCount(comment);
+  const replyLabel =
+    comment.replyCount && comment.hasReplies !== false
       ? translate("video.comments.replies", {count: comment.replyCount})
-      : undefined,
-  ].filter((part): part is string => Boolean(part));
-
-  const metadataLine = metadata.join(separator);
+      : undefined;
+  const metadataLine = [
+    comment.local ? translate("video.comments.yours") : comment.publishedTime,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(separator);
 
   return {
     id: comment.id,
     authorName: comment.author?.name,
+    authorChannelId: comment.author?.id,
     avatarUrl: comment.author?.thumbnail?.url,
     text: comment.text,
+    collapsible: isCollapsibleComment(comment.text),
     metadataLine,
+    likeCount,
+    liked: Boolean(comment.liked),
+    disliked: Boolean(comment.disliked),
+    replyLabel,
     pinned: comment.pinned,
     channelOwner: comment.channelOwner,
+    verified: Boolean(comment.verified),
+    memberBadgeUrl: comment.memberBadgeUrl,
+    hearted: Boolean(comment.hearted),
+    heartThumbnailUrl: comment.heartThumbnailUrl,
+    canRate: Boolean(comment.canRate),
+    canReply: Boolean(comment.canReply),
     accessibilityLabel: [
       comment.pinned ? translate("video.comments.pinned") : undefined,
       comment.author?.name,
       comment.text,
       metadataLine,
+      likeCount
+        ? translate("video.comments.likes", {count: likeCount})
+        : undefined,
+      replyLabel,
+      comment.hearted ? translate("video.comments.hearted") : undefined,
     ]
       .filter(Boolean)
       .join(separator),

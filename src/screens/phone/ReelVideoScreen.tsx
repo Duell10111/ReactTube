@@ -1,4 +1,4 @@
-import {useIsFocused} from "@react-navigation/native";
+import {StackActions, useIsFocused} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import React, {
   useCallback,
@@ -228,13 +228,14 @@ function ReelFeed({route, navigation}: Props) {
         }
         title={t("video.comments.title")}>
         <CommentList
-          comments={comments.comments}
-          error={comments.error}
+          comments={comments}
           inSheet
-          loading={comments.loading}
-          loadingMore={comments.loadingMore}
-          onEndReached={comments.fetchMore}
-          onRetry={comments.retry}
+          onOpenChannel={channelId => {
+            setCommentsFor(undefined);
+            navigation.dispatch(
+              StackActions.push("ChannelScreen", {channelId}),
+            );
+          }}
         />
       </SheetPanel>
     </View>

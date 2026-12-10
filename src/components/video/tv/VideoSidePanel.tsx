@@ -3,10 +3,12 @@ import {StyleSheet, TVFocusGuideView, View} from "react-native";
 
 import type {ElementData} from "@/extraction/Types";
 import type {VideoComments} from "@/hooks/comments/useVideoComments";
+import type {LiveChat} from "@/hooks/liveChat/useLiveChat";
 import {useTranslation} from "@/localization";
 import {AppIconButton, AppText, Chip} from "@/ui/components";
 import {
   CommentList,
+  LiveChatPanel,
   VideoDescriptionPanel,
   VideoQueuePanel,
   type VideoDetailViewModel,
@@ -14,12 +16,13 @@ import {
 import {useAppTheme} from "@/ui/theme";
 import {useTVOverscanInsets} from "@/ui/tv";
 
-export type VideoSidePanelTab = "details" | "comments" | "queue";
+export type VideoSidePanelTab = "details" | "liveChat" | "comments" | "queue";
 
 interface VideoSidePanelProps {
   visible: boolean;
   model: VideoDetailViewModel;
   comments: VideoComments;
+  liveChat: LiveChat;
   queueEntries: ElementData[];
   tab: VideoSidePanelTab;
   onTabChange: (tab: VideoSidePanelTab) => void;
@@ -41,6 +44,7 @@ export function VideoSidePanel({
   visible,
   model,
   comments,
+  liveChat,
   queueEntries,
   tab,
   onTabChange,
@@ -53,6 +57,9 @@ export function VideoSidePanel({
   const tabs = useMemo(() => {
     const entries: {id: VideoSidePanelTab; label: string}[] = [
       {id: "details", label: t("video.description.title")},
+      ...(model.livestream
+        ? [{id: "liveChat" as const, label: t("video.liveChat.title")}]
+        : []),
       {id: "comments", label: t("video.comments.title")},
     ];
 
@@ -61,7 +68,7 @@ export function VideoSidePanel({
     }
 
     return entries;
-  }, [model.queue, t]);
+  }, [model.livestream, model.queue, t]);
 
   if (!visible) {
     return null;
@@ -118,15 +125,10 @@ export function VideoSidePanel({
       <View style={styles.content}>
         {tab === "details" ? (
           <VideoDescriptionPanel description={model.description} />
+        ) : tab === "liveChat" ? (
+          <LiveChatPanel chat={liveChat} />
         ) : tab === "comments" ? (
-          <CommentList
-            comments={comments.comments}
-            error={comments.error}
-            loading={comments.loading}
-            loadingMore={comments.loadingMore}
-            onEndReached={comments.fetchMore}
-            onRetry={comments.retry}
-          />
+          <CommentList comments={comments} />
         ) : model.queue ? (
           <VideoQueuePanel entries={queueEntries} queue={model.queue} />
         ) : null}
