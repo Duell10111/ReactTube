@@ -10,6 +10,7 @@ export type VideoActionId =
   | "download"
   | "description"
   | "comments"
+  | "liveChat"
   | "queue";
 
 export interface VideoDetailAction {
@@ -43,6 +44,8 @@ export interface VideoDetailViewModel {
   hasDescription: boolean;
   /** Set only when the video reports a comment count. */
   commentCount?: string;
+  /** The video is a stream that is live right now. */
+  livestream: boolean;
   queue?: VideoDetailQueue;
   actions: VideoDetailAction[];
   accessibilityLabel: string;
@@ -57,6 +60,8 @@ export interface VideoDetailOptions {
   canDownload?: boolean;
   /** Comments are unreachable on some surfaces, so the action is left out. */
   canOpenComments?: boolean;
+  /** Offers the live chat while the video is live. */
+  canOpenLiveChat?: boolean;
 }
 
 const metadataSeparator = " · ";
@@ -69,6 +74,7 @@ const actionIcons: Record<VideoActionId, string> = {
   download: "download",
   description: "notes",
   comments: "comment",
+  liveChat: "forum",
   queue: "playlist-play",
 };
 
@@ -79,6 +85,7 @@ const actionLabelKeys = {
   download: "video.action.download",
   description: "video.action.description",
   comments: "video.action.comments",
+  liveChat: "video.action.liveChat",
   queue: "video.action.queue",
 } as const satisfies Record<VideoActionId, TranslationKey>;
 
@@ -128,7 +135,15 @@ export function createVideoDetailViewModel(
   info: YTVideoInfo,
   options: VideoDetailOptions,
 ): VideoDetailViewModel {
-  const {translate, liked, disliked, canDownload, canOpenComments} = options;
+  const {
+    translate,
+    liked,
+    disliked,
+    canDownload,
+    canOpenComments,
+    canOpenLiveChat,
+  } = options;
+  const livestream = Boolean(info.livestream);
   const metadata = getVideoDetailMetadata(info);
   const description = info.description?.trim() ? info.description : undefined;
   const queue = buildQueue(info, translate);
@@ -141,6 +156,10 @@ export function createVideoDetailViewModel(
     {id: "save", active: false},
     ...(canDownload ? [{id: "download" as const, active: false}] : []),
     {id: "description", active: false},
+    // A running stream talks in its chat, so the chat comes before comments.
+    ...(canOpenLiveChat && livestream
+      ? [{id: "liveChat" as const, active: false}]
+      : []),
     ...(canOpenComments ? [{id: "comments" as const, active: false}] : []),
     ...(queue ? [{id: "queue" as const, active: false}] : []),
   ];
@@ -170,6 +189,7 @@ export function createVideoDetailViewModel(
     description,
     hasDescription: description !== undefined,
     commentCount: info.commentsEntryPointHeader?.comments_count,
+    livestream,
     queue,
     actions,
     accessibilityLabel: [info.title, channelName, ...metadata]

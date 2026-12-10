@@ -235,7 +235,7 @@ test("falls back when the first comment session returns an empty page", async ()
   assert.deepEqual(calls, ["account:video-1", "anonymous:video-1"]);
 });
 
-test("builds the comment metadata line from the counts YouTube formats", () => {
+test("moves the counts YouTube formats into the toolbar and label", () => {
   const comment = {
     id: "comment-1",
     text: "A comment",
@@ -253,13 +253,20 @@ test("builds the comment metadata line from the counts YouTube formats", () => {
 
   const model = createCommentViewModel(comment, {translate: t});
 
-  assert.equal(model.metadataLine, "3 hours ago · 1.2K likes · 12 replies");
+  assert.equal(model.metadataLine, "3 hours ago");
+  assert.equal(model.likeCount, "1.2K");
+  assert.equal(model.replyLabel, "12 replies");
   assert.equal(model.avatarUrl, "https://example.test/avatar.jpg");
-  assert.match(model.accessibilityLabel, /^Pinned · A commenter · A comment/);
+  assert.equal(model.authorChannelId, "channel-2");
+  assert.equal(
+    model.accessibilityLabel,
+    "Pinned · A commenter · A comment · 3 hours ago · 1.2K likes · 12 replies",
+  );
 
   const german = createCommentViewModel(comment, {translate: tDe});
 
-  assert.equal(german.metadataLine, "3 hours ago · 1.2K Likes · 12 Antworten");
+  assert.equal(german.replyLabel, "12 Antworten");
+  assert.match(german.accessibilityLabel, /1\.2K Likes · 12 Antworten$/);
 });
 
 test("drops the counts a comment does not carry", () => {

@@ -1,3 +1,4 @@
+import {StackActions, useNavigation} from "@react-navigation/native";
 import {NavigationBar} from "expo-navigation-bar";
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
@@ -49,6 +50,7 @@ import type {PhoneVideoTarget} from "@/context/VideoSessionContext";
 import type {VideoPresentation} from "@/context/videoSessionModel";
 import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
+import useLiveChat from "@/hooks/liveChat/useLiveChat";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
 import {useDescriptionLinkPress} from "@/hooks/video/useDescriptionLinkPress";
@@ -60,6 +62,7 @@ import {useAppChrome} from "@/ui/layout";
 import {
   ActionBarItem,
   CommentList,
+  LiveChatPanel,
   MediaFeed,
   SheetPanel,
   VideoDescriptionPanel,
@@ -75,7 +78,12 @@ import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
 
-type PanelId = "description" | "comments" | "queue" | "playerSettings";
+type PanelId =
+  | "description"
+  | "comments"
+  | "liveChat"
+  | "queue"
+  | "playerSettings";
 
 export interface PhoneWatchViewProps {
   target: PhoneVideoTarget;
@@ -212,13 +220,19 @@ export default function PhoneWatchView({
   // resize starts exactly where the player was.
   const resizeWidth = useSharedValue(0);
   const resizeHeight = useSharedValue(0);
+  // Where the player ends, measured from the top of the watch view. The
+  // conversation sheets open below it, so the video keeps playing in view.
+  const [bodyTop, setBodyTop] = useState(0);
+  const [playerBottom, setPlayerBottom] = useState(0);
   const onPlayerLayout = useCallback(
     (event: LayoutChangeEvent) => {
       if (resizeActiveRef.current) {
         return;
       }
-      resizeWidth.value = event.nativeEvent.layout.width;
-      resizeHeight.value = event.nativeEvent.layout.height;
+      const frame = event.nativeEvent.layout;
+      resizeWidth.value = frame.width;
+      resizeHeight.value = frame.height;
+      setPlayerBottom(frame.y + frame.height);
     },
     [resizeHeight, resizeWidth],
   );
@@ -264,6 +278,38 @@ export default function PhoneWatchView({
 
   const commentVideoId = YTVideoInfo?.id ?? target.videoId;
   const comments = useVideoComments(commentVideoId, panel === "comments");
+  const liveChat = useLiveChat(
+    commentVideoId,
+    YTVideoInfo?.channel_id,
+    panel === "liveChat" && Boolean(YTVideoInfo?.livestream),
+  );
+  const navigation = useNavigation();
+  // Pushed, because the channel may be the screen under the player already.
+  const openChannel = useCallback(
+    (channelId: string) => {
+      setPanel(undefined);
+      navigation.dispatch(StackActions.push("ChannelScreen", {channelId}));
+    },
+    [navigation],
+  );
+  const commentLinks = useMemo(
+    () => ({
+      durationSeconds: YTVideoInfo?.durationSeconds,
+      onLinkPress: (url: string) => {
+        setPanel(undefined);
+        descriptionLinks.openLink(url);
+      },
+      onHashtagPress: (tag: string) => {
+        setPanel(undefined);
+        descriptionLinks.openHashtag(tag);
+      },
+      onTimestampPress: (seconds: number) => {
+        setPanel(undefined);
+        seekTo(seconds);
+      },
+    }),
+    [YTVideoInfo?.durationSeconds, descriptionLinks, seekTo],
+  );
 
   const {save} = usePlaylistManagerContext();
   const {download} = useDownloaderContext();
@@ -282,6 +328,7 @@ export default function PhoneWatchView({
             disliked: actionData?.disliked,
             canDownload: Boolean(download),
             canOpenComments: true,
+            canOpenLiveChat: true,
           })
         : undefined,
     [YTVideoInfo, actionData?.disliked, actionData?.liked, download, t],
@@ -320,6 +367,7 @@ export default function PhoneWatchView({
       download: () => download?.(YTVideoInfo.id)?.catch(LOGGER.warn),
       description: () => setPanel("description"),
       comments: () => setPanel("comments"),
+      liveChat: () => setPanel("liveChat"),
       queue: () => setPanel("queue"),
     };
 
@@ -679,6 +727,14 @@ export default function PhoneWatchView({
       : undefined,
     fullHeight: sidePanels,
   };
+  // Comments and live chat end in a text field and, for the chat, in the
+  // newest message. A sheet resting at its lower snap point keeps the bottom
+  // of its content off screen, so in the stacked layout these two fill the
+  // space below the player instead, as YouTube's app does.
+  const belowPlayer = !split && !fullscreen && playerBottom > 0;
+  const conversationPlacement = belowPlayer
+    ? {containerStyle: {top: bodyTop + playerBottom}, fullHeight: true}
+    : sheetPlacement;
 
   return (
     <Animated.View
@@ -707,7 +763,9 @@ export default function PhoneWatchView({
         minimize, and playback starts over from the beginning. Only styles
         change between the arrangements.
       */}
-      <View style={[styles.body, split && styles.bodySplit]}>
+      <View
+        onLayout={event => setBodyTop(event.nativeEvent.layout.y)}
+        style={[styles.body, split && styles.bodySplit]}>
         <View
           style={[
             styles.playerColumn,
@@ -760,7 +818,7 @@ export default function PhoneWatchView({
         />
       </SheetPanel>
       <SheetPanel
-        {...sheetPlacement}
+        {...conversationPlacement}
         onClose={() => setPanel(undefined)}
         open={panel === "comments"}
         subtitle={
@@ -770,15 +828,21 @@ export default function PhoneWatchView({
         }
         title={t("video.comments.title")}>
         <CommentList
-          comments={comments.comments}
-          error={comments.error}
+          comments={comments}
           inSheet
-          loading={comments.loading}
-          loadingMore={comments.loadingMore}
-          onEndReached={comments.fetchMore}
-          onRetry={comments.retry}
+          links={commentLinks}
+          onOpenChannel={openChannel}
         />
       </SheetPanel>
+      {model?.livestream ? (
+        <SheetPanel
+          {...conversationPlacement}
+          onClose={() => setPanel(undefined)}
+          open={panel === "liveChat"}
+          title={t("video.liveChat.title")}>
+          <LiveChatPanel chat={liveChat} inSheet />
+        </SheetPanel>
+      ) : null}
       {overlayEnabled ? (
         <PhoneVideoSettingsSheet
           {...sheetPlacement}
