@@ -73,6 +73,11 @@ import {
 import {pickVlcFormats} from "@/utils/VlcPlayback";
 import {Innertube, Misc, YT, YTTV, YTNodes} from "@/utils/Youtube";
 import {
+  airPlayPlaybackOrder,
+  canHandOffToAirPlay,
+  preferAirPlaySteps,
+} from "@/utils/airplay/AirPlayPlayback";
+import {
   clientNeedsPoToken,
   getContentPoToken,
   poTokenMinter,
@@ -305,10 +310,20 @@ type AutomaticVideoState = AutomaticPlaybackState<AutomaticVideoSource> & {
   sessionOrderSize: number;
 };
 
+export interface VideoDetailsOptions {
+  /**
+   * The player is (or was, during this AirPlay session) on an AirPlay device.
+   * Sources the Apple TV can load itself then come first — see
+   * `docs/plans/AIRPLAY_SUPPORT_PLAN.md`.
+   */
+  preferAirPlaySources?: boolean;
+}
+
 export default function useVideoDetails(
   videoId: string | YTNodes.NavigationEndpoint,
   client?: InnerTubeClient,
   passedStartSeconds?: number,
+  {preferAirPlaySources = false}: VideoDetailsOptions = {},
 ) {
   // TODO: Refactor for future TV client usage?
   // TODO: Include actions like like/sub/addToWatchLater?
@@ -353,6 +368,13 @@ export default function useVideoDetails(
    * left, otherwise the port stays taken and the stream keeps running.
    */
   const sabrRef = useRef<SabrPlaybackSource | undefined>(undefined);
+  /**
+   * Read when automatic playback starts, not a dependency: turning AirPlay on
+   * must not restart a source that the Apple TV can already load. The effect
+   * further down reloads only when the current one cannot be handed off.
+   */
+  const preferAirPlayRef = useRef(preferAirPlaySources);
+  preferAirPlayRef.current = preferAirPlaySources;
 
   // Read through a ref: choosing a subtitle changes the preferred language,
   // which must not reload the video.
@@ -499,7 +521,10 @@ export default function useVideoDetails(
       getPlaybackCapabilities()
         .then(capabilities => {
           if (!active) return;
-          const order = automaticPlaybackOrder(capabilities);
+          const capableOrder = automaticPlaybackOrder(capabilities);
+          const order = preferAirPlayRef.current
+            ? airPlayPlaybackOrder(capableOrder)
+            : capableOrder;
           const prepare = createAutomaticVideoPreparer({
             resolve: (mode, signal) =>
               resolveStreamingSource(youtube, videoId, {
@@ -737,7 +762,7 @@ export default function useVideoDetails(
    * The steps available for this video (plan phase 4.1), and the one that is
    * currently playing.
    */
-  const ladder = useMemo(
+  const baseLadder = useMemo(
     () =>
       buildPlaybackLadder(
         {
@@ -760,6 +785,12 @@ export default function useVideoDetails(
       vlcEnabled,
     ],
   );
+  // VLC never hands off to AirPlay, so its order stays as it is.
+  const preferAirPlayLadder = preferAirPlaySources && !vlcEnabled;
+  const ladder = useMemo(
+    () => (preferAirPlayLadder ? preferAirPlaySteps(baseLadder) : baseLadder),
+    [baseLadder, preferAirPlayLadder],
+  );
 
   const [ladderIndex, setLadderIndex] = useState(0);
   const ladderRef = useRef<PlaybackStep[]>([]);
@@ -771,9 +802,19 @@ export default function useVideoDetails(
   // right back on the broken step.
   useEffect(() => {
     if (!sameLadder(ladderRef.current, ladder)) {
+      const previousUri = ladderRef.current[ladderIndexRef.current]?.uri;
       ladderRef.current = ladder;
       ladderIndexRef.current = 0;
       setLadderIndex(0);
+      // Reordering for AirPlay swaps the source of the running video; it
+      // continues where it was. A new video has no position yet.
+      if (
+        ladder[0] &&
+        ladder[0].uri !== previousUri &&
+        positionRef.current !== undefined
+      ) {
+        setStartTime(playbackStartAt(positionRef.current));
+      }
     }
   }, [ladder]);
 
@@ -889,6 +930,32 @@ export default function useVideoDetails(
     setStartTime(playbackStartAt(positionRef.current));
     setRefresh(previous => !previous);
   }, []);
+
+  /**
+   * Automatic playback started on a source the Apple TV cannot load (the
+   * YouTube manifest failed or was missing), and AirPlay is now wanted. One
+   * reload per video restarts the attempts with HLS and the progressive URL
+   * first. If those fail again, the player falls back to local playback.
+   */
+  const airPlayReloadedFor = useRef<typeof videoId>(undefined);
+  const automaticSourceNeedsAirPlaySwitch =
+    automatic &&
+    preferAirPlaySources &&
+    currentStep !== undefined &&
+    !canHandOffToAirPlay(currentStep);
+  useEffect(() => {
+    if (
+      !automaticSourceNeedsAirPlaySwitch ||
+      airPlayReloadedFor.current === videoId
+    ) {
+      return;
+    }
+    airPlayReloadedFor.current = videoId;
+    LOGGER.info(
+      "AirPlay requested on a source the receiver cannot load — reloading with handoff-capable sources first.",
+    );
+    reload();
+  }, [automaticSourceNeedsAirPlaySwitch, reload, videoId]);
 
   /**
    * A player that stalls or errors because the connection dropped says

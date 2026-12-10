@@ -146,6 +146,8 @@ export const en = {
   "music.song": "Song",
   "music.video": "Video",
   "music.video.loading": "Loading video",
+  "music.airplay.playingOn": "Playing on {device}",
+  "music.airplay.playingOnDevice": "Playing on an AirPlay device",
   "music.video.unavailable":
     "The video could not be loaded. The song plays instead.",
   "music.author": "Artist",
@@ -507,6 +509,13 @@ export const en = {
   "video.player.seekForward": "Fast-forward {seconds} seconds",
   "video.player.holdSpeed": "{rate}x",
   "video.player.speed.normal": "Normal",
+  "video.player.airplay.playingOn": "Playing on {device}",
+  "video.player.airplay.playingOnTv": "Playing on your TV",
+  "video.player.airplay.subtitlesPhoneOnly":
+    "Subtitles are shown on this device only",
+  "video.player.airplay.mirroringHint.title": "AirPlay video isn't available",
+  "video.player.airplay.mirroringHint.message":
+    "This video can't be sent to the TV directly, so it keeps playing here. To watch it on the TV, start Screen Mirroring in Control Center.",
   "video.panel.close": "Close panel",
   "video.endscreen.browse": "Recommendations",
   "video.endscreen.exit": "Back to video",

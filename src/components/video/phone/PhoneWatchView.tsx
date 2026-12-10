@@ -47,6 +47,11 @@ import {useDownloaderContext} from "@/context/DownloaderContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
 import type {PhoneVideoTarget} from "@/context/VideoSessionContext";
 import type {VideoPresentation} from "@/context/videoSessionModel";
+import {
+  useAirPlaySession,
+  useExternalPlaybackGuard,
+} from "@/hooks/airplay/useExternalPlayback";
+import {useMirroringHint} from "@/hooks/airplay/useMirroringHint";
 import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
@@ -125,6 +130,9 @@ export default function PhoneWatchView({
   const {layout} = useAppChrome();
   const {width, height} = useWindowDimensions();
   const expanded = presentation === "expanded";
+  // Before the source is chosen: an AirPlay session makes the details prefer
+  // sources the Apple TV can load itself.
+  const airPlaySession = useAirPlaySession();
 
   const {
     YTVideoInfo,
@@ -152,6 +160,7 @@ export default function PhoneWatchView({
     target.navEndpoint ?? target.videoId,
     undefined,
     target.startSeconds,
+    {preferAirPlaySources: airPlaySession.requested},
   );
 
   const {appSettings, updateSettings} = useAppData();
@@ -237,6 +246,57 @@ export default function PhoneWatchView({
   const [subscribed, setSubscribed] = useState(false);
   const [paused, setPaused] = useState(false);
   const playerRef = useRef<PhoneOverlayPlayerRef>(null);
+
+  // VLC renders itself and cannot hand off; only the native player does
+  // AirPlay video. Its audio still follows the system route.
+  const airPlayVideo =
+    airPlaySession.route.supported && !appSettings.vlcEnabled;
+  const airPlay = useExternalPlaybackGuard(airPlaySession, {
+    videoId: YTVideoInfo?.id,
+    source: playbackSource,
+    paused,
+  });
+  const {reportError: reportAirPlayError} = airPlay;
+  useMirroringHint(
+    airPlayVideo && airPlay.showMirroringHint,
+    expanded,
+    airPlay.dismissMirroringHint,
+  );
+  const onPlaybackFailure = useCallback(
+    (reason: string) => {
+      reportAirPlayError();
+      reportPlaybackFailure(reason);
+    },
+    [reportAirPlayError, reportPlaybackFailure],
+  );
+  const externalPlaybackProps = airPlayVideo
+    ? {
+        allowsExternalPlayback: airPlay.allowsExternalPlayback,
+        onExternalPlaybackChange: airPlaySession.onExternalPlaybackChange,
+      }
+    : undefined;
+  // Once the user followed the hint and mirrors the screen, the TV shows the
+  // whole phone screen; full screen leaves only the video on it. Done once
+  // per mirroring session, so leaving full screen again is respected.
+  const mirroring = airPlaySession.route.mirroring;
+  const enterFullscreenForMirroring =
+    airPlayVideo &&
+    airPlay.mirroringFallback &&
+    mirroring &&
+    overlayEnabled &&
+    expanded;
+  const mirroredFullscreenDone = useRef(false);
+  useEffect(() => {
+    if (!mirroring) {
+      mirroredFullscreenDone.current = false;
+      return;
+    }
+    if (!enterFullscreenForMirroring || mirroredFullscreenDone.current) {
+      return;
+    }
+    mirroredFullscreenDone.current = true;
+    if (!fullscreen) toggleFullscreen();
+  }, [enterFullscreenForMirroring, fullscreen, mirroring, toggleFullscreen]);
   // The fallback player with native controls, used when the overlay is off.
   const nativePlayerRef = useRef<VideoRef>(null);
   // Jumping to a point in the video plays it from there, as on YouTube.
@@ -340,9 +400,11 @@ export default function PhoneWatchView({
   ]);
 
   const durationSeconds = YTVideoInfo?.durationSeconds;
+  const {reportProgress: reportAirPlayProgress} = airPlay;
   const onPlayerProgress = useCallback(
     (data: OnProgressData) => {
       reportProgress(data.currentTime);
+      reportAirPlayProgress(data.currentTime);
       trackWatchProgress(data.currentTime);
       playFraction.value = getPlaybackFraction(
         data.currentTime,
@@ -351,7 +413,13 @@ export default function PhoneWatchView({
           : (durationSeconds ?? 0),
       );
     },
-    [durationSeconds, playFraction, reportProgress, trackWatchProgress],
+    [
+      durationSeconds,
+      playFraction,
+      reportAirPlayProgress,
+      reportProgress,
+      trackWatchProgress,
+    ],
   );
 
   const onPlayNext = useCallback(
@@ -612,15 +680,18 @@ export default function PhoneWatchView({
             audioUrl: playbackSource?.audioUri,
             startPosition: startTime ? startTime * 1000 : undefined,
             videoInfo: YTVideoInfo.originalData,
-            onPlaybackFailure: reportPlaybackFailure,
+            onPlaybackFailure,
             onPlaybackActive,
             onPlaybackAdvanced,
             playbackAttemptKey,
             // Kept from the native-controls player: playback goes on in the
-            // background and in picture in picture.
+            // background and in picture in picture. While the picture is on
+            // the TV, picture in picture would only show an empty window.
             playInBackground: Platform.OS === "android",
-            enterPictureInPictureOnLeave: Platform.OS === "ios",
+            enterPictureInPictureOnLeave:
+              Platform.OS === "ios" && !airPlaySession.externalActive,
             ignoreSilentSwitch: "ignore",
+            ...externalPlaybackProps,
           }}
           videoID={YTVideoInfo.id}
           title={YTVideoInfo.title}
@@ -643,17 +714,27 @@ export default function PhoneWatchView({
           onPausedChange={setPaused}
           onDragDown={minimizable ? onDragDown : undefined}
           onDragDownEnd={minimizable ? onDragDownEnd : undefined}
+          airPlay={
+            airPlaySession.route.supported
+              ? {
+                  buttonVisible: airPlayVideo,
+                  externalActive: airPlaySession.externalActive,
+                  routeName: airPlaySession.route.routeName,
+                }
+              : undefined
+          }
         />
       ) : videoUrl ? (
         <VideoPlayerPhone
           ref={nativePlayerRef}
           sourceURL={videoUrl}
           startPositionSeconds={startTime}
-          onPlaybackFailure={reportPlaybackFailure}
+          onPlaybackFailure={onPlaybackFailure}
           onPlaybackActive={onPlaybackActive}
           onPlaybackAdvanced={onPlaybackAdvanced}
           playbackAttemptKey={playbackAttemptKey}
           onProgress={onPlayerProgress}
+          {...externalPlaybackProps}
           style={styles.player}
         />
       ) : (

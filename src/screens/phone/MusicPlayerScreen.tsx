@@ -3,6 +3,7 @@ import React, {useState} from "react";
 import {Image, ScrollView, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
+import {AirPlayButton} from "@/components/airplay/AirPlayButton";
 import {MusicBottomPlayerBar} from "@/components/music/MusicBottomPlayerBar";
 import {MusicPlayerActionButton} from "@/components/music/player/MusicPlayerActionButton";
 import {MusicPlayerLyricsTab} from "@/components/music/player/MusicPlayerLyricsTab";
@@ -239,6 +240,13 @@ export function MusicPlayerScreen({navigation}: Props) {
             onPress={() => setOpenTab("Related")}>
             {t("music.related")}
           </AppText>
+          {/* Lists speakers first; a music video still goes to an Apple TV. */}
+          <AirPlayButton
+            activeColor={theme.colors.brand}
+            color={theme.colors.textPrimary}
+            size={32}
+            testID={"music-airplay-button"}
+          />
         </View>
       </View>
     </View>
@@ -277,6 +285,7 @@ const styles = StyleSheet.create({
   bottomActionsContainer: {
     width: "100%",
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-evenly",
   },
   bottomActionTextStyle: {
