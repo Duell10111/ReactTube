@@ -76,7 +76,9 @@ const actionLabelKeys = {
   like: "video.action.like",
   dislike: "video.action.dislike",
   save: "video.action.save",
-  download: "video.action.download",
+  // Video downloads only save the audio track until real video downloads
+  // exist (docs/plans/VIDEO_DOWNLOADS_PLAN.md), so the label says so.
+  download: "video.action.downloadAudio",
   description: "video.action.description",
   comments: "video.action.comments",
   queue: "video.action.queue",

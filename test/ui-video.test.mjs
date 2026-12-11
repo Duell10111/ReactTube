@@ -157,6 +157,18 @@ test("translates the actions", () => {
   );
 });
 
+test("names the download action after the audio it saves", () => {
+  const options = {canDownload: true};
+  const label = translate =>
+    createVideoDetailViewModel(videoInfo(), {
+      ...options,
+      translate,
+    }).actions.find(action => action.id === "download")?.label;
+
+  assert.equal(label(t), "Download audio");
+  assert.equal(label(tDe), "Audio herunterladen");
+});
+
 test("keeps the queue position inside the playlist it describes", () => {
   const model = createVideoDetailViewModel(
     videoInfo({
