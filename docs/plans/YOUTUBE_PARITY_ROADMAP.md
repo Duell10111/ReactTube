@@ -11,16 +11,16 @@ der Umsetzung kurz in der App geprüft werden.
 
 Stand der Pull Requests und Branches am 11.12.2026:
 
-| Thema                          | Stand                                                                                                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AirPlay                        | PR #132 offen (`feat/airplay-support`): Musikplayer und Phone-Overlay-Player, Fallback auf Bildschirmspiegelung                                                                  |
-| Kommentare und Live-Chat       | PR #133 offen (`feat/social-comments-live-chat`): Sortierung, Antworten, Bewerten und Schreiben (Touch, angemeldet), Live-Chat lesen und senden; auf TV nur lesen; keine Replays |
-| Video-Downloads                | Plan in PR #135; Hotfix PR #136 offen: Knopf am Video heißt „Audio herunterladen“ und meldet Start, Abschluss und Fehler                                                         |
-| Anmeldung und Konto            | PR #131 offen (`feat/login-experience`): geführte Gerätecode-Anmeldung, „Anmeldeseite öffnen“ mit vorausgefülltem Code, Kontoansicht mit Kanalwechsel (Brand-Kanäle), Abmelden   |
-| Music-Warteschlange bearbeiten | Branch `feat/music-queue-editing` angelegt, noch ohne eigene Commits                                                                                                             |
-| Music-Playlist-Import          | Branch `feat/music-playlist-import` angelegt; enthält bisher nur die Bibliotheks-Fixes aus PR #129, noch keinen Import                                                           |
-| Mini-Player                    | Erledigt mit PR #115; `PHONE_VIDEO_MINI_PLAYER_PLAN.md` beschreibt noch den Planungsstand                                                                                        |
-| Verteilung                     | Teilweise erledigt: Release-Dateien inkl. Sideloading-Anleitung (#119), SideStore-Quelle (#122), Android-APKs für Phone und TV (#126)                                            |
+| Thema                          | Stand                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AirPlay                        | PR #132 offen (`feat/airplay-support`): Musikplayer und Phone-Overlay-Player, Fallback auf Bildschirmspiegelung                                                                                   |
+| Kommentare und Live-Chat       | PR #133 offen (`feat/social-comments-live-chat`): Sortierung, Antworten, Bewerten und Schreiben (Touch, angemeldet), Live-Chat lesen und senden; auf TV nur lesen; keine Replays                  |
+| Video-Downloads                | Plan in PR #135; Hotfix PR #136 offen: Knopf am Video heißt „Audio herunterladen“ und meldet Start, Abschluss und Fehler; Spike: Segmente brauchen den lokalen Server, Downloads in 10-MB-Stücken |
+| Anmeldung und Konto            | PR #131 offen (`feat/login-experience`): geführte Gerätecode-Anmeldung, „Anmeldeseite öffnen“ mit vorausgefülltem Code, Kontoansicht mit Kanalwechsel (Brand-Kanäle), Abmelden                    |
+| Music-Warteschlange bearbeiten | Branch `feat/music-queue-editing` angelegt, noch ohne eigene Commits                                                                                                                              |
+| Music-Playlist-Import          | Branch `feat/music-playlist-import` angelegt; enthält bisher nur die Bibliotheks-Fixes aus PR #129, noch keinen Import                                                                            |
+| Mini-Player                    | Erledigt mit PR #115; `PHONE_VIDEO_MINI_PLAYER_PLAN.md` beschreibt noch den Planungsstand                                                                                                         |
+| Verteilung                     | Teilweise erledigt: Release-Dateien inkl. Sideloading-Anleitung (#119), SideStore-Quelle (#122), Android-APKs für Phone und TV (#126)                                                             |
 
 ## Bereits vorhanden (zur Abgrenzung)
 
@@ -96,14 +96,14 @@ Watch-Übertragung, deutsche und englische Oberfläche.
 
 ## 6. Empfohlene Reihenfolge
 
-| #   | Thema                                  | Begründung                                                  | Status / Plan                                                                                          |
-| --- | -------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1   | AirPlay                                | Plan liegt fertig vor                                       | PR #132 offen; [`AIRPLAY_SUPPORT_PLAN.md`](AIRPLAY_SUPPORT_PLAN.md)                                    |
-| 2   | Video-Downloads                        | Download-Infrastruktur und lokales HLS sind schon da        | Plan [`VIDEO_DOWNLOADS_PLAN.md`](VIDEO_DOWNLOADS_PLAN.md); Hotfix PR #136 offen; Spike (Phase 0) offen |
-| 3   | „Kein Interesse“ und Verlauf verwalten | Kleiner Aufwand, große Wirkung auf den Feed                 | offen                                                                                                  |
-| 4   | Deep Links und Teilen                  | Macht ReactTube im Alltag zum Ersatz für die offizielle App | offen                                                                                                  |
-| 5   | Live-Chat und Kommentare schreiben     | Machbarkeit mit der Anmeldung vorher prüfen                 | PR #133 offen                                                                                          |
-| 6   | Benachrichtigungen                     | Größter Aufwand wegen Hintergrundabruf, besonders unter iOS | offen                                                                                                  |
+| #   | Thema                                  | Begründung                                                  | Status / Plan                                                                                                              |
+| --- | -------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | AirPlay                                | Plan liegt fertig vor                                       | PR #132 offen; [`AIRPLAY_SUPPORT_PLAN.md`](AIRPLAY_SUPPORT_PLAN.md)                                                        |
+| 2   | Video-Downloads                        | Download-Infrastruktur und lokales HLS sind schon da        | Plan [`VIDEO_DOWNLOADS_PLAN.md`](VIDEO_DOWNLOADS_PLAN.md); Hotfix PR #136 offen; Spike auf dem Mac erledigt (§3.1 im Plan) |
+| 3   | „Kein Interesse“ und Verlauf verwalten | Kleiner Aufwand, große Wirkung auf den Feed                 | offen                                                                                                                      |
+| 4   | Deep Links und Teilen                  | Macht ReactTube im Alltag zum Ersatz für die offizielle App | offen                                                                                                                      |
+| 5   | Live-Chat und Kommentare schreiben     | Machbarkeit mit der Anmeldung vorher prüfen                 | PR #133 offen                                                                                                              |
+| 6   | Benachrichtigungen                     | Größter Aufwand wegen Hintergrundabruf, besonders unter iOS | offen                                                                                                                      |
 
 Die übrigen Punkte aus §2 bis §5 können zwischendurch als kleinere PRs
 umgesetzt werden. Für jedes größere Thema einen eigenen Plan unter
