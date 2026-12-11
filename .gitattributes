@@ -1,0 +1,2 @@
+# Kept byte for byte: the parser tests rely on the CRLF line endings.
+test/fixtures/music-import/tunemymusic.csv -text
