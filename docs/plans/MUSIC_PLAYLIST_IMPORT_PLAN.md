@@ -1,6 +1,6 @@
 # Plan: Spotify- und Amazon-Music-Playlists in YouTube Music importieren
 
-Stand: 10.12.2026. Status: Recherche und Planung; nichts davon ist umgesetzt.
+Stand: 11.12.2026. Status: Phasen 1–4 umgesetzt (Branch `feat/music-playlist-import`), Phase 5 offen. Details und Abweichungen in Abschnitt 10.
 
 ## 1. Ziel
 
@@ -246,3 +246,37 @@ Die Logik kommt als reine Funktion nach `src/musicImport/diffPlaylistSync.ts` (E
 - Amazon: [Amazon Music Web API Overview (closed beta)](https://developer.amazon.com/docs/music/API_web_overview.html), [Playlist API](https://developer.amazon.com/docs/music/API_web_playlist.html)
 - CSV-Werkzeuge: [TuneMyMusic Amazon Music → Datei](https://www.tunemymusic.com/transfer/amazon-music-to-file), [Soundiiz CSV-Import](https://soundiiz.com/tutorial/import-excel-to-amazon-music)
 - Eigene Tests am 10.12.2026: Spotify-Embed-Seite (`__NEXT_DATA__`, höchstens 100 Titel), Amazon-Share-Seite (JavaScript-Hülle ohne Daten).
+
+## 10. Umsetzungsstand (11.12.2026)
+
+### 10.1 Ergebnisse des Spikes
+
+- **Spotify-Embed:** Struktur wie in 2.1 beschrieben bestätigt (`props.pageProps.state.data.entity.trackList`). Künstler im `subtitle` sind mit `,` plus geschütztem Leerzeichen getrennt. Eine nicht existierende Playlist liefert HTTP 200 mit `pageProps.status = 404`. Podcast-Folgen haben `entityType` ≠ `track` und werden übersprungen.
+- **Trefferquote:** 50 Titel aus „Today’s Top Hits“ ergaben 50 × „sicher“ (ca. 0,3 s pro Titel, eine Anfrage pro Titel). Ein schwierigerer Textsatz mit 17 Zeilen (Remaster, Live, vertauschte Reihenfolge, deutsche Titel, ein erfundener Titel) ergab 15 sicher, „Take On Me“ ohne Künstler und der erfundene Titel als „unsicher“.
+- **ISRC-Suche:** YouTube Music findet Titel über die ISRC **nicht** zuverlässig; die Suche nach einer ISRC liefert überwiegend fremde Titel. Die ISRC wird deshalb nur als `sourceKey` für den Sync genutzt, nicht für die Suche.
+- **CSV-Fixtures:** Die Test-Fixtures unter `test/fixtures/music-import/` sind aus den dokumentierten Spaltenformaten von Exportify, TuneMyMusic und Soundiiz nachgebaut, nicht aus echten Exporten. Sobald echte Dateien vorliegen, sollten sie ergänzt werden.
+- **Noch nicht gemessen:** Rückgabe der Playlist-ID von `createPlaylistServiceEndpoint` und die Blockgröße von `addVideos` mit dem TV-Client und echtem Konto. Der Code liest `playlistId` aus der Antwort (so wie `youtubei.js` es für den WEB-Client tut) und sucht sonst die neueste Bibliotheks-Playlist mit dem Namen. Blockgröße 50 ist ein vorsichtiger Startwert.
+
+### 10.2 Umgesetzt
+
+- Reine Module unter `src/musicImport/` (Parser, Matching, Speichern, Sync-Diff, Quell-Schlüssel) mit Tests in `test/music-import-*.test.mjs`. Die Titel-/Künstler-Ähnlichkeit liegt in `src/utils/music/trackMatching.ts`; Siris Ranking nutzt sie mit.
+- `usePlaylistImport` (Zustandsmaschine für Import und Sync), `MusicPlaylistImportScreen` und Komponenten unter `src/components/music/import/`. Einstieg über das Symbol in der Kopfzeile der Musikbibliothek und die Aktion im Leerzustand; Sync über den Hinweis in `MusicPlaylistScreen`.
+- Lokale Playlists werden mit den bekannten Metadaten in einer synchronen Transaktion angelegt (`createLocalPlaylistWithTracks`), ohne `getInfo` pro Titel.
+- Verknüpfung in `playlist_import_link`/`playlist_import_entry` (Migration `0004_music_playlist_import`), auch für Datei- und Textimporte.
+- Wiederaufnahme: Zwischenstand in MMKV (`music-import`), statt AsyncStorage, weil die App MMKV bereits nutzt. Ein abgebrochener Speichervorgang setzt dieselbe YouTube-Playlist fort.
+- Sync: Spotify mit einem Tippen; CSV/Text über neue Datei bzw. neuen Text. Modi `addOnly` (Standard) und `mirror` pro Playlist umschaltbar. Ein erneuter Versuch nach Teilfehler lädt den Zielstand neu und fügt nur fehlende Videos hinzu.
+
+### 10.3 Entscheidungen zu den offenen Fragen
+
+- Standardziel bei Anmeldung: **YouTube Music**; lokal bleibt wählbar. Ohne nutzbare TV-Sitzung nur lokal.
+- Standardmodus beim Sync: **`addOnly`**.
+- Modus „eigene Spotify-Client-ID“: **nicht angeboten** (siehe Phase 5).
+- `accountId` ist die `pageId` des aktiven Brand-Kanals bzw. `primary`. Die App speichert keine stabile Konto-ID; ein Wechsel auf ein anderes Google-Konto wird daher nicht erkannt, solange es ebenfalls als `primary` erscheint. Die Ziel-Playlist ist dann meist nicht lesbar und wird als verwaist gemeldet.
+- Amazon-Links werden erkannt und mit einem Hinweis auf den CSV-Export beantwortet.
+
+### 10.4 Offen
+
+- Phase 5: Amazon über WebView, Share-Ziel und Deep-Links, eigene Spotify-Client-ID.
+- Maestro-Flow `maestro/phone/music-import.yaml` (Textimport, lokal speichern, Sync-Hinweis) ist angelegt, aber noch nicht ausgeführt: `clearState` hätte die Anmeldung des einzigen freien Test-Simulators gelöscht.
+- Manuell geprüft am 11.12.2026 (iPad-Simulator, Debug-Build): Textimport mit Prüfansicht (Alternativen, Ausschließen), lokales Speichern mit Metadaten und Reihenfolge, Sync mit neuer Liste im Modus `mirror` (entfernt und angehängt, Ansicht lädt neu), Spotify-Link mit 50 Titeln (50 sicher), Wiederaufnahme und Verwerfen eines Entwurfs. Der Button „Einfügen“ ließ sich dort nicht prüfen, weil `simctl pbcopy` die Simulator-Zwischenablage nicht füllte.
+- Manuelle Prüfung mit angemeldetem Konto: Speichern bei YouTube Music (Playlist-ID-Rückgabe, Blockgröße, 250 Titel) sowie Android-Release-Build.

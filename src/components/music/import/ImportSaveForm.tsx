@@ -77,7 +77,11 @@ export function ImportSaveForm({
       <AppButton
         disabled={count === 0 || !name.trim()}
         fullWidth
-        label={t("musicImport.save.submit", {count})}
+        label={
+          count === 1
+            ? t("musicImport.save.submit.one")
+            : t("musicImport.save.submit", {count})
+        }
         testID={"music-import-save"}
         onPress={onSave}
       />

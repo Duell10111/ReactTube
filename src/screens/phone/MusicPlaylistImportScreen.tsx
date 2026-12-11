@@ -187,13 +187,16 @@ export function MusicPlaylistImportScreen({navigation, route}: Props) {
         return (
           <ImportResultStep
             actions={actions}
-            message={
+            message={t(
               importer.mode === "sync"
-                ? t("musicImport.sync.done.message", {
-                    count: result?.saved ?? 0,
-                  })
-                : t("musicImport.done.message", {count: result?.saved ?? 0})
-            }
+                ? result?.saved === 1
+                  ? "musicImport.sync.done.message.one"
+                  : "musicImport.sync.done.message"
+                : result?.saved === 1
+                  ? "musicImport.done.message.one"
+                  : "musicImport.done.message",
+              {count: result?.saved ?? 0},
+            )}
             title={t("musicImport.done.title")}
             tone={"success"}
           />

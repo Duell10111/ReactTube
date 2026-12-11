@@ -229,14 +229,16 @@ export const en = {
   "musicImport.save.targetLocalHint":
     "Only on this device, also without an account.",
   "musicImport.save.submit": "Save {count} tracks",
+  "musicImport.save.submit.one": "Save 1 track",
   "musicImport.saving.title": "Saving playlist",
   "musicImport.saving": "Saving {done} of {total} tracks",
   "musicImport.done.title": "Playlist saved",
   "musicImport.done.message": "{count} tracks were saved.",
+  "musicImport.done.message.one": "1 track was saved.",
   "musicImport.done.open": "Open playlist",
   "musicImport.done.another": "Import another playlist",
   "musicImport.sync.action": "Sync with source",
-  "musicImport.sync.actionFile": "Sync with a new file",
+  "musicImport.sync.actionFile": "Sync with a new file or list",
   "musicImport.sync.lastSynced": "Imported from {source} · last synced {date}",
   "musicImport.sync.sourceTitle": "Sync “{name}”",
   "musicImport.sync.sourceMessage":
@@ -263,6 +265,7 @@ export const en = {
   "musicImport.sync.upToDate.message":
     "The source has not changed since the last sync.",
   "musicImport.sync.done.message": "{count} tracks were added.",
+  "musicImport.sync.done.message.one": "1 track was added.",
   "musicImport.sync.removeLink": "Remove connection",
   "musicImport.source.spotify": "Spotify",
   "musicImport.source.amazon": "Amazon Music",

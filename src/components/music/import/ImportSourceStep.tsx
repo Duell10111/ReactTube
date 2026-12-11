@@ -37,7 +37,7 @@ export function ImportSourceStep({
   // Read only on request: reading the clipboard unasked shows a system
   // prompt on iOS.
   const paste = async () => {
-    const value = await Clipboard.getStringAsync();
+    const value = await Clipboard.getStringAsync().catch(() => "");
     if (value) {
       setText(value);
     }
