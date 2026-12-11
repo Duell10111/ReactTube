@@ -1,9 +1,10 @@
-import {useCallback, useEffect, useMemo} from "react";
+import {useCallback, useEffect, useMemo, useRef} from "react";
 
 import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
-import {defaultThumbnail} from "@/downloader/DBData";
+import {defaultThumbnail, isLocalPlaylist} from "@/downloader/DBData";
 import {createLikedMusicEntry, withLikedMusic} from "@/hooks/music/likedMusic";
+import {addPlaylistChangeListener} from "@/hooks/playlist/playlistChangeEvents";
 import {appendUniqueById} from "@/hooks/playlist/playlistMerge";
 import usePlaylistManager from "@/hooks/playlist/usePlaylistManager";
 import {useTranslation} from "@/localization";
@@ -36,6 +37,30 @@ export default function useMusicLibrary() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [youtube, signedIn, loginSuccess]);
+
+  // A playlist the library does not list yet was just created (e.g. by the
+  // playlist import); account playlists are not pushed, so load them again.
+  // Local playlists arrive through their live query anyway.
+  const knownIds = useRef(new Set<string>());
+  knownIds.current = new Set(
+    (playlists ?? []).map(playlist => playlist.id.replace(/^VL/, "")),
+  );
+  const fetchPlaylistsRef = useRef(fetchPlaylists);
+  fetchPlaylistsRef.current = fetchPlaylists;
+  useEffect(
+    () =>
+      addPlaylistChangeListener(playlistId => {
+        const id = playlistId.replace(/^VL/, "");
+        if (signedIn && !isLocalPlaylist(id) && !knownIds.current.has(id)) {
+          fetchPlaylistsRef
+            .current()
+            .catch(reason =>
+              LOGGER.warn("Refreshing library playlists failed: ", reason),
+            );
+        }
+      }),
+    [signedIn],
+  );
 
   // `playlists` contains the local playlists (backed by a live database query,
   // so playlists created after mount stay visible to consumers such as the

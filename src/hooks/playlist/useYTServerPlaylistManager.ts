@@ -84,7 +84,11 @@ export default function useYTServerPlaylistManager() {
     }
   };
 
-  const createPlaylist = async (name: string, videoIds: string[]) => {
+  /** Creates a private playlist and returns its id. */
+  const createPlaylist = async (
+    name: string,
+    videoIds: string[],
+  ): Promise<string | undefined> => {
     if (!youtube?.actions) {
       throw new Error("No YouTube session to create the playlist with");
     }
@@ -102,6 +106,8 @@ export default function useYTServerPlaylistManager() {
         `Creating the playlist failed with status ${response.status_code}`,
       );
     }
+    const playlistId = (response.data as {playlistId?: unknown})?.playlistId;
+    return typeof playlistId === "string" ? playlistId : undefined;
   };
 
   const saveVideoToPlaylist = async (

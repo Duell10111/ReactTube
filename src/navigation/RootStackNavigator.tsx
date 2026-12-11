@@ -37,6 +37,7 @@ import {MusicAlbumScreen} from "@/screens/phone/MusicAlbumScreen";
 import {MusicChannelScreen} from "@/screens/phone/MusicChannelScreen";
 import {MusicLibraryScreen} from "@/screens/phone/MusicLibraryScreen";
 import {MusicPlayerScreen} from "@/screens/phone/MusicPlayerScreen";
+import {MusicPlaylistImportScreen} from "@/screens/phone/MusicPlaylistImportScreen";
 import {MusicPlaylistScreen} from "@/screens/phone/MusicPlaylistScreen";
 import {MusicSearchScreen} from "@/screens/phone/MusicSearchScreen";
 import VideoScreenWrapper from "@/screens/phone/VideoScreenWrapper";
@@ -87,6 +88,8 @@ export type RootStackParamList = {
   MusicSearchScreen: {initialQuery?: string} | undefined;
   MusicLibraryScreen: undefined;
   MusicPlayerScreen: undefined;
+  /** Phone/tablet only; `linkId` syncs an imported playlist again. */
+  MusicPlaylistImportScreen: {linkId?: string} | undefined;
 };
 
 export type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -253,6 +256,13 @@ export default function RootStackNavigator() {
             component={MusicPlaylistScreen}
             options={{title: t("navigation.musicPlaylist")}}
           />
+          {!Platform.isTV ? (
+            <Stack.Screen
+              name={"MusicPlaylistImportScreen"}
+              component={MusicPlaylistImportScreen}
+              options={{title: t("navigation.musicPlaylistImport")}}
+            />
+          ) : null}
           <Stack.Screen
             name={"MusicChannelScreen"}
             component={MusicChannelScreen}

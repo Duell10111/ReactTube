@@ -370,3 +370,65 @@ test("summarizes the review state", () => {
     failed: 1,
   });
 });
+
+test("sorts review rows into filters and keeps their positions", async () => {
+  const {filterMatches, matchCategory, candidateSubtitle, formatTrackDuration} =
+    await import("../src/components/music/import/importReviewModel.ts");
+  const base = {alternatives: [], excluded: false};
+  const selected = song("a", "A", ["X", "Y"], {durationMs: 225000});
+  const matches = [
+    {...base, track: track("1"), confidence: "high", selected},
+    {...base, track: track("2"), confidence: "low", selected},
+    {...base, track: track("3"), confidence: "low", selected, manual: true},
+    {...base, track: track("4"), confidence: "none"},
+    {...base, track: track("5"), confidence: "none", failed: true},
+    {...base, track: track("6"), confidence: "high", selected, excluded: true},
+  ];
+  assert.deepEqual(matches.map(matchCategory), [
+    "matched",
+    "uncertain",
+    "matched",
+    "notFound",
+    "notFound",
+    "excluded",
+  ]);
+  assert.deepEqual(
+    filterMatches(matches, "notFound").map(row => row.index),
+    [3, 4],
+  );
+  assert.equal(filterMatches(matches, "all").length, 6);
+  assert.equal(formatTrackDuration(225000), "3:45");
+  assert.equal(formatTrackDuration(61000), "1:01");
+  assert.equal(formatTrackDuration(undefined), undefined);
+  assert.equal(candidateSubtitle(selected), "X, Y · 3:45");
+});
+
+test("maps source errors to what the user is told", async () => {
+  const {ImportError, importErrorCodeOf} = await import(
+    "../src/musicImport/importErrors.ts"
+  );
+  const {SpotifyEmbedError} = await import(
+    "../src/musicImport/sources/spotifyEmbed.ts"
+  );
+  const {CsvImportError} = await import("../src/musicImport/sources/csv.ts");
+  assert.equal(
+    importErrorCodeOf(new ImportError("amazonLink"), "loadFailed"),
+    "amazonLink",
+  );
+  assert.equal(
+    importErrorCodeOf(new SpotifyEmbedError("notFound", ""), "loadFailed"),
+    "spotifyNotFound",
+  );
+  assert.equal(
+    importErrorCodeOf(new SpotifyEmbedError("unavailable", ""), "loadFailed"),
+    "spotifyUnavailable",
+  );
+  assert.equal(
+    importErrorCodeOf(new CsvImportError("noTitleColumn", ""), "loadFailed"),
+    "csvNoTitle",
+  );
+  const missing = new Error("gone");
+  missing.name = "ImportTargetMissingError";
+  assert.equal(importErrorCodeOf(missing, "syncFailed"), "targetMissing");
+  assert.equal(importErrorCodeOf(new Error("x"), "syncFailed"), "syncFailed");
+});
