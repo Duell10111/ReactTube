@@ -1,6 +1,7 @@
 # Plan: Video-Downloads für Phone und Tablet
 
-Stand: 11.12.2026. Status: Planung; nichts davon ist umgesetzt.
+Stand: 11.12.2026. Status: Planung. Phase 0 (Spike) ist auf dem Mac
+abgeschlossen, Ergebnisse in §3.1; Gerätetests stehen noch aus.
 Betroffene Oberflächen: **iPhone, iPad und Android-Phone/Tablet**. TV und Watch
 bleiben unverändert (siehe §9).
 
@@ -68,9 +69,10 @@ Geprüfte Varianten:
    Originalsprache mit `choosePreferredAudioFormat`-Logik).
 2. Beide Dateien **byte-identisch vollständig** herunterladen
    (`video.mp4`, `audio.m4a`).
-3. Beim Abspielen die HLS-Media-Playlists aus den gespeicherten Format-Metadaten
-   (Init-Range, Index-Range, Segmentliste aus `sidx`) erzeugen und jede
-   Segment-URI durch den lokalen `file://`-Pfad ersetzen. Die
+3. **Beim Download** die HLS-Media-Playlists mit `info.toHLS({mode:
+"byterange"})` erzeugen und speichern. `toHLS` liest dafür den `sidx`-Index
+   über das Netz, das geht offline nicht mehr. Jede Segment-URI zeigt danach
+   auf eine lokale Adresse der heruntergeladenen Datei (siehe §3.1). Die
    `EXT-X-BYTERANGE`-Angaben bleiben gültig, weil die Datei identisch ist.
 4. Master als `data:`-URI wie in `GeneratedHls.ts`, mit genau einer Variante
    und einer Audio-Rendition; Untertitel als lokale WebVTT-Renditions über das
@@ -79,12 +81,70 @@ Geprüfte Varianten:
 Damit bekommt der Player eine Quelle, die er schon heute versteht; Mini-Player,
 Untertitel-Menü und Kapitel funktionieren ohne Sonderweg.
 
-**Offene Frage (Spike, Phase 0):** Ob AVPlayer und ExoPlayer `file://`-Segmente
-mit Byte-Ranges aus einer `file://`-Media-Playlist laden. Heute zeigen die
-Segmente auf `https://`. Fallback, falls AVPlayer ablehnt: die Dateien über den
-vorhandenen lokalen Server aus `modules/media-server` (SABR) auf
-`http://127.0.0.1` ausliefern. Zweiter Fallback für Android: eine lokale
-DASH-MPD (ExoPlayer liest `sidx` selbst).
+### 3.1 Ergebnisse des Spikes (11.12.2026)
+
+Aufbau: Node-Skript mit `youtubei.js` 18.3.0-beta.3 und Client `VISIONOS`,
+Testvideo `aqz-KE-bpKQ` (Big Buck Bunny, 10:34), Formate itag 298
+(avc1, 720p60, 160,0 MB) und itag 140 (mp4a, 10,3 MB). Wiedergabe mit
+AVFoundation (`AVPlayer`) auf dem Mac (macOS 27), wie schon beim Spike zu
+`GeneratedHls.ts`. Gemessen wurde jeweils 8 s Wiedergabe, teils nach einem
+Sprung.
+
+**Wiedergabe:**
+
+| Variante                                                              | Ergebnis                                                                   |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Master `file://`, Segmente `file://` (absolut)                        | ❌ lädt nicht, kein Fehler (wie bekannt: Master über `file://` geht nicht) |
+| Master `data:`, Playlists `file://`, Segmente `file://` (absolut)     | ❌ `CoreMediaErrorDomain -12881 "custom url not redirect"`                 |
+| Master `data:`, Playlists `file://`, Segmente relativ (`video.mp4`)   | ❌ derselbe Fehler `-12881`                                                |
+| Alles über `http://127.0.0.1` (lokaler Server mit `Range`)            | ✅ spielt, Sprung auf 590 s spielt weiter                                  |
+| Master `data:`, Playlists `file://`, Segmente über `http://127.0.0.1` | ✅ spielt, Sprung auf 400 s spielt weiter                                  |
+
+**AVPlayer lädt HLS-Segmente nicht über `file://`.** Der im Plan vorgesehene
+Fallback über einen lokalen Server ist damit Pflicht. Die letzte Variante
+entspricht genau dem heutigen Weg aus `GeneratedHls.ts` (`data:`-Master,
+`file://`-Playlists); nur der Segment-Host ist lokal statt `googlevideo.com`.
+
+**Lokaler Server:** `modules/media-server` (`LocalMediaServer.swift`) kann
+`Range` und `HEAD` bereits, liefert aber nur Text aus dem Speicher
+(`registerText`) oder Segmente über JavaScript (`registerStreamPrefix`). Für
+Downloads fehlt eine dateibasierte Route, etwa
+`registerFile(path, fileUri, contentType)`, die Ausschnitte nativ per
+`FileHandle` liest. Über JavaScript sind 160 MB pro Video zu viel. Das Modul
+gibt es nur für Apple-Plattformen (`expo-module.config.json`).
+
+**Android:** nicht getestet. ExoPlayer liest `file://` über
+`DefaultDataSource`; ob es HLS-Segmente mit `EXT-X-BYTERANGE` über `file://`
+akzeptiert, muss auf dem Emulator geprüft werden. Fallback ohne Server: eine
+lokale DASH-MPD (ExoPlayer liest `sidx` selbst).
+
+**Download-Geschwindigkeit (gleiche URL, gleicher Client):**
+
+| Art                                  | Video (160,0 MB)       | Audio (10,3 MB)       |
+| ------------------------------------ | ---------------------- | --------------------- |
+| Eine GET-Anfrage für die ganze Datei | ≈ 6,5 min (≈ 0,4 MB/s) | ≈ 5 min (≈ 0,03 MB/s) |
+| `Range`-Anfragen zu je 10 MB         | 13,5 s (11,3 MB/s)     | 0,8 s (12,8 MB/s)     |
+
+Eine einzelne Anfrage wird stark gedrosselt; Stücke zu 10 MB laufen mit
+voller Leitung. Beide Läufe ergaben **byte-identische** Dateien, die
+Byte-Ranges aus dem Manifest bleiben also gültig.
+
+**Folgen für den Plan:**
+
+- Downloads immer in `Range`-Stücken (Phase 2). Das betrifft vermutlich auch
+  die **heutigen Musik-Downloads**: `useDownloadProcessor` lädt mit einer
+  einzigen `createDownloadResumable`-Anfrage. Ein eigener kleiner Fix lohnt
+  sich, unabhängig von Video-Downloads (erst in der App messen).
+- `media-server` um eine dateibasierte Route erweitern (Phase 3); Android
+  getrennt prüfen.
+- Media-Playlists beim Download speichern, nicht beim Abspielen erzeugen.
+- `toHLS` liefert zu itag 140 zusätzlich eine Rendition „Stable Volume“ (DRC)
+  mit derselben itag, aber einem anderen Stream. Beim Download diese
+  Rendition weglassen oder ihre Datei getrennt laden; sie darf nicht auf
+  `audio.m4a` zeigen.
+
+Offen bleibt: Test in der App auf iOS-Simulator und iPhone (Release),
+Hintergrund/PiP, Untertitel-Rendition, Android-Emulator.
 
 ## 4. Datenmodell
 
@@ -101,21 +161,21 @@ Erweiterung der Tabelle `video` (bestehende Audio-Einträge bleiben gültig):
 | `qualityHeight`    | integer | z. B. 720                                                                |
 | `sizeBytes`        | integer | Summe aller Dateien, für Speicheranzeige                                 |
 | `downloadedAt`     | integer | Sortierung im Download-Tab                                               |
-| `manifestJson`     | text    | Format-Metadaten für das lokale HLS (itags, Codecs, Ranges, Segmente)    |
+| `manifestJson`     | text    | itags, Codecs, Untertitel-Liste; die Media-Playlists liegen als Dateien  |
 | `chaptersJson`     | text    | Kapitel offline                                                          |
 | `sponsorBlockJson` | text    | SponsorBlock-Segmente zum Zeitpunkt des Downloads (offline überspringen) |
 
 Neue Tabelle `download_job` für die persistente Warteschlange:
 
-| Spalte                    | Zweck                                                |
-| ------------------------- | ---------------------------------------------------- |
-| `videoId` (PK)            | Ziel                                                 |
-| `kind`, `qualityHeight`   | Auftrag                                              |
-| `state`                   | `queued` / `running` / `paused` / `failed` / `done`  |
-| `bytesDone`, `bytesTotal` | Fortschritt über Neustarts                           |
-| `resumeData`              | `DownloadResumable.savePauseState()` je Datei (JSON) |
-| `error`, `attempts`       | Fehleranzeige und Wiederholungen                     |
-| `createdAt`               | Reihenfolge                                          |
+| Spalte                    | Zweck                                               |
+| ------------------------- | --------------------------------------------------- |
+| `videoId` (PK)            | Ziel                                                |
+| `kind`, `qualityHeight`   | Auftrag                                             |
+| `state`                   | `queued` / `running` / `paused` / `failed` / `done` |
+| `bytesDone`, `bytesTotal` | Fortschritt über Neustarts                          |
+| `resumeData`              | Byte-Offset je Datei (JSON)                         |
+| `error`, `attempts`       | Fehleranzeige und Wiederholungen                    |
+| `createdAt`               | Reihenfolge                                         |
 
 Untertitel liegen als Dateien unter `<id>/subtitles/<lang>.vtt`; ihre Liste
 steht in `manifestJson`, damit keine weitere Tabelle nötig ist.
@@ -126,13 +186,15 @@ Dateilayout pro Video:
 documents/downloads/videos/<id>/
   video.mp4        # adaptive Videospur
   audio.m4a        # adaptive Audiospur
+  video.m3u8       # beim Download erzeugt, Segment-URIs als Platzhalter
+  audio.m3u8
   cover.jpg
   subtitles/<lang>.vtt
 ```
 
 ## 5. Phasen
 
-### Phase 0 – Spike (1–2 Tage)
+### Phase 0 – Spike (1–2 Tage) – auf dem Mac erledigt, siehe §3.1
 
 - Ein 720p-Video mit `VISIONOS` vollständig laden (Video und Audio) und das
   lokale HLS per Hand bauen.
@@ -154,8 +216,9 @@ documents/downloads/videos/<id>/
   - `chooseDownloadFormats(info, qualityHeight)` → Video- + Audio-Format,
     Fallback auf itag 18.
   - `estimateDownloadSize(formats)` für das Qualitäts-Sheet.
-  - `buildOfflineHls(manifest, files, subtitles)` → Master-Text und
-    Media-Playlists mit `file://`-URIs.
+  - `buildOfflineHls(playlists, baseUrl, subtitles)` → Master-Text und
+    Media-Playlists, deren Segmente auf den lokalen Server zeigen; ohne
+    DRC-Rendition.
   - Zustandsübergänge der Warteschlange (`nextJob`, `onJobError` mit
     Wiederholungslimit).
 
@@ -166,7 +229,9 @@ documents/downloads/videos/<id>/
   mit `video/*`, Verzeichnisse, Aufräumen) bleiben geteilt.
 - Persistente Warteschlange (`download_job`): ein Download gleichzeitig
   (Video), Audio-Jobs dürfen parallel laufen.
-- Pausieren/Fortsetzen über `savePauseState` / `resumeAsync`; beim App-Start
+- Download in `Range`-Stücken zu 10 MB (§3.1: rund 30-mal schneller als eine
+  Anfrage). Fortschritt und Fortsetzen ergeben sich aus der Zahl fertiger
+  Stücke; `resumeData` speichert nur den Byte-Offset je Datei. Beim App-Start
   laufende Jobs als `paused` wiederherstellen und automatisch fortsetzen.
 - iOS: `sessionType: BACKGROUND` für die Medien-Downloads, damit sie im
   Hintergrund weiterlaufen. Android: Foreground-Service-Benachrichtigung
@@ -180,6 +245,9 @@ documents/downloads/videos/<id>/
 
 ### Phase 3 – Wiedergabe
 
+- `modules/media-server`: dateibasierte Route (`registerFile`) mit `Range`
+  über `FileHandle`; Downloads beim Abspielen unter einem eigenen Präfix
+  registrieren und danach wieder freigeben.
 - `PlaybackLadder`: neue Art `"offline"` an erster Stelle, unabhängig vom
   Modus. VLC bekommt die lokalen Dateien nicht (kann den `data:`-Master nicht
   öffnen, siehe Kommentar in `PlaybackLadder.ts`); bei VLC-Auswahl spielt
@@ -251,8 +319,9 @@ herunterladen“ heißt.
 
 | Risiko                                              | Gegenmaßnahme                                                                       |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| AVPlayer akzeptiert `file://`-Segmente nicht        | Fallback `media-server` auf `127.0.0.1` (Phase 0)                                   |
-| YouTube drosselt oder kappt vollständige Downloads  | Clients aus `PLAYBACK_CLIENTS_FULL_BYTE_RANGE`, Chunk-Download mit `Range`, Resume  |
+| AVPlayer akzeptiert `file://`-Segmente nicht        | Bestätigt (§3.1); Segmente über `media-server` auf `127.0.0.1`                      |
+| ExoPlayer akzeptiert `file://`-Segmente nicht       | Auf dem Emulator prüfen; sonst lokale DASH-MPD                                      |
+| YouTube drosselt vollständige Downloads             | Bestätigt (§3.1); `Range`-Stücke zu 10 MB mit `VISIONOS`                            |
 | Stream-URLs laufen während langer Downloads ab      | Neu auflösen und mit Offset fortsetzen                                              |
 | Bot-Check / PoToken verhindert das Auflösen         | Gleiche Diagnose wie bei Wiedergabefehlern; Job bleibt `failed` mit Grund und Retry |
 | Speicher läuft voll                                 | Freien Speicher vor dem Start mit `estimateDownloadSize` vergleichen                |
