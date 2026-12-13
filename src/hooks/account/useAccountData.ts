@@ -12,6 +12,13 @@ import {
   parseAccountChannels,
   type AccountChannel,
 } from "@/utils/accountChannels";
+import {
+  classifyLoginFailure,
+  toPendingLogin,
+  type DeviceCodeResponse,
+  type LoginFailure,
+  type PendingLogin,
+} from "@/utils/accountLogin";
 import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
 
 const accountKey = "accountData";
@@ -41,11 +48,11 @@ interface AccountData {
   activeChannel?: ActiveChannel;
 }
 
-interface LoginData {
-  verification_url: string;
-  user_code: string;
-  device_code: string;
-}
+/**
+ * State of an interactive device-code sign-in. `requesting` covers fetching
+ * the code, `pending` waiting for the user to confirm it on another device.
+ */
+export type LoginStatus = "idle" | "requesting" | "pending" | "error";
 
 /**
  * How often a sign-in that failed for lack of a connection is retried while
@@ -75,8 +82,6 @@ function applyChannel(youtube: Innertube, pageId?: string) {
   }
 }
 
-// TODO: Rewrite login mechanism and make faster!
-
 function toStoredCredentials(
   credentials: SessionCredentials,
 ): AccountCredentials {
@@ -97,7 +102,13 @@ export default function useAccountData() {
       accounts: [],
     },
   );
-  const [qrCode, setQRCodeData] = useState<LoginData>();
+  const [qrCode, setQRCodeData] = useState<PendingLogin>();
+  const [loginStatus, setLoginStatus] = useState<LoginStatus>("idle");
+  const [loginFailure, setLoginFailure] = useState<LoginFailure>();
+  // Set while a device-code sign-in runs. youtubei.js also emits `auth` when
+  // the stored tokens are applied at launch; only an interactive sign-in may
+  // be a different account and deserves a confirmation.
+  const interactiveLoginRef = useRef(false);
   const [channels, setChannels] = useState<AccountChannel[]>();
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsError, setChannelsError] = useState(false);
@@ -122,23 +133,24 @@ export default function useAccountData() {
 
     LOGGER.debug("Logged in: ", youtube.session.logged_in);
 
-    const onAuthPending = (data: LoginData) => {
-      // data.verification_url contains the URL to visit to authenticate.
-      // data.user_code contains the code to enter on the website.
-      const loginData: LoginData = {
-        user_code: data.user_code,
-        device_code: data.device_code,
-        // Append user code so that the user does not have to input the user code
-        verification_url: `${data.verification_url}?user_code=${data.user_code}`,
-      };
+    const onAuthPending = (data: DeviceCodeResponse) => {
       LOGGER.debug("Auth Pending: " + JSON.stringify(data));
-      setQRCodeData(loginData);
+      setQRCodeData(toPendingLogin(data));
+      setLoginStatus("pending");
     };
 
     const onAuth = ({credentials}: {credentials: SessionCredentials}) => {
-      // do something with the credentials, eg; save them in a database.
       LOGGER.info("Sign in successful");
-      LOGGER.debug("Credentials: ", JSON.stringify(credentials));
+      const interactive = interactiveLoginRef.current;
+      interactiveLoginRef.current = false;
+      if (!interactive) {
+        // The stored tokens were applied (or refreshed) at launch: same
+        // account, so the chosen channel stays and no toast is shown.
+        updateSettings({
+          accounts: [{credentials: toStoredCredentials(credentials)}],
+        });
+        return;
+      }
       // A new sign-in may be a different account; its channels differ too.
       applyChannel(youtube, undefined);
       setChannels(undefined);
@@ -147,6 +159,10 @@ export default function useAccountData() {
         activeChannel: undefined,
       });
       setQRCodeData(undefined);
+      setLoginStatus("idle");
+      setLoginFailure(undefined);
+      // Screens that fetched while signed out refetch on this flag.
+      setLoginSuccess(true);
       showMessage({
         type: "success",
         message: translationRef.current("login.success"),
@@ -159,8 +175,7 @@ export default function useAccountData() {
     }: {
       credentials: SessionCredentials;
     }) => {
-      // do something with the updated credentials
-      LOGGER.debug("Credentials update: " + JSON.stringify(credentials));
+      LOGGER.debug("Credentials updated");
       updateSettings({
         accounts: [{credentials: toStoredCredentials(credentials)}],
       });
@@ -266,18 +281,34 @@ export default function useAccountData() {
     }
   });
 
-  const login = () => {
+  const login = useCallback(() => {
     if (!youtube) {
       LOGGER.warn("No Youtube Context available!");
       return;
     }
-    // TODO: Trigger Login Succeeded Event to react on it in Login Screen
+    // youtubei.js cannot stop a running poll, and its `auth-error` would
+    // reject every sign-in waiting at that moment. So a new code is only
+    // requested once the previous attempt has settled; an expired code is
+    // reported by the token endpoint a poll interval after it ran out.
+    if (loginStatus === "requesting" || loginStatus === "pending") {
+      return;
+    }
+    interactiveLoginRef.current = true;
+    setQRCodeData(undefined);
+    setLoginFailure(undefined);
+    setLoginStatus("requesting");
     youtube.session
       .signIn()
       .then(() => LOGGER.debug("Login succeed"))
-      .catch(console.warn);
+      .catch(error => {
+        LOGGER.warn("Sign-in failed: ", error);
+        interactiveLoginRef.current = false;
+        setQRCodeData(undefined);
+        setLoginFailure(classifyLoginFailure(error));
+        setLoginStatus("error");
+      });
     LOGGER.debug("Login triggered");
-  };
+  }, [loginStatus, youtube]);
 
   const logout = () => {
     if (!youtube) {
@@ -286,6 +317,7 @@ export default function useAccountData() {
     }
     applyChannel(youtube, undefined);
     setChannels(undefined);
+    setLoginSuccess(false);
     youtube.session
       .signOut()
       .then(() => {
@@ -368,6 +400,8 @@ export default function useAccountData() {
     selectChannel,
     activeChannelName: settings.activeChannel?.name,
     qrCode,
+    loginStatus,
+    loginFailure,
     loginData: settings,
     clearAllData: clearAll,
     loginSuccess,
