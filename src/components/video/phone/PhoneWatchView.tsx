@@ -71,6 +71,7 @@ import {
 } from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 import Logger from "@/utils/Logger";
+import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
@@ -317,7 +318,27 @@ export default function PhoneWatchView({
       dislike: () =>
         (actionData?.disliked ? removeRating() : dislike()).catch(LOGGER.warn),
       save: () => save([YTVideoInfo.id]),
-      download: () => download?.(YTVideoInfo.id)?.catch(LOGGER.warn),
+      download: () => {
+        if (!download) {
+          return;
+        }
+        showMessage({type: "info", message: t("video.download.started")});
+        download(YTVideoInfo.id)
+          .then(() =>
+            showMessage({
+              type: "success",
+              message: t("video.download.complete"),
+            }),
+          )
+          .catch(reason => {
+            LOGGER.warn("Audio download failed: ", reason);
+            showMessage({
+              type: "warning",
+              message: t("video.download.failed"),
+              description: String(reason?.message ?? reason),
+            });
+          });
+      },
       description: () => setPanel("description"),
       comments: () => setPanel("comments"),
       queue: () => setPanel("queue"),
@@ -337,6 +358,7 @@ export default function PhoneWatchView({
     model,
     removeRating,
     save,
+    t,
   ]);
 
   const durationSeconds = YTVideoInfo?.durationSeconds;
