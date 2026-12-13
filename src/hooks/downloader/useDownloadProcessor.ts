@@ -1,4 +1,4 @@
-import {Paths, Directory, File, FileMode} from "expo-file-system";
+import {Paths, Directory, File, FileHandle, FileMode} from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import {DownloadResumable} from "expo-file-system/legacy";
 import {useRef} from "react";
@@ -11,6 +11,13 @@ import {
   findVideo,
   insertVideo,
 } from "@/downloader/DownloadDatabaseOperations";
+import {
+  chunkedProgress,
+  hasMp4FileTypeBox,
+  planByteRanges,
+  rangeHeader,
+  rangeLength,
+} from "@/downloader/downloadModel";
 import {YTTrackInfo, YTVideoInfo} from "@/extraction/Types";
 import {
   getElementDataFromTrackInfo,
@@ -152,9 +159,19 @@ export default function useDownloadProcessor() {
       );
       downloadRefs.current[downloadId] = value;
 
-      const [audioResult, coverResult] = await Promise.allSettled(
-        value.download.map(item => item.downloadAsync()),
-      );
+      // Fetch the audio in Range chunks when its size is known: a single
+      // request for the whole file is throttled to a crawl by googlevideo.
+      const totalBytes = Number(source.format.content_length);
+      const audioDownload =
+        totalBytes > 0
+          ? downloadFileInChunks(source.url, value.fileURL[0], totalBytes, p =>
+              setDownloadProgress(downloadRefs.current, downloadId, 0, p, true),
+            )
+          : value.download[0].downloadAsync();
+      const [audioResult, coverResult] = await Promise.allSettled([
+        audioDownload,
+        ...value.download.slice(1).map(item => item.downloadAsync()),
+      ]);
 
       if (audioResult.status === "rejected") {
         throw audioResult.reason;
@@ -279,11 +296,12 @@ export function isUsableDownloadedVideo(relativeUrl: string) {
     return false;
   }
 
-  let handle;
+  // Typed on purpose: an untyped `let` is `any` here, which hid that
+  // `readBytes` became async in expo-file-system 58.
+  let handle: FileHandle | undefined;
   try {
     handle = file.open(FileMode.ReadOnly);
-    const header = handle.readBytes(12);
-    return String.fromCharCode(...header.slice(4, 8)) === "ftyp";
+    return hasMp4FileTypeBox(handle.readBytesSync(12));
   } catch (error) {
     LOGGER.warn(`Could not validate local media file ${relativeUrl}: `, error);
     return false;
@@ -320,12 +338,22 @@ function updateDownloadProgress(
   data: FileSystem.DownloadProgressData,
   emit: boolean,
 ) {
+  setDownloadProgress(downloads, id, index, getProgress(data), emit);
+}
+
+function setDownloadProgress(
+  downloads: DownloadRef,
+  id: string,
+  index: number,
+  progress: number,
+  emit: boolean,
+) {
   const current = downloads[id];
   if (!current) {
     return;
   }
 
-  current.progressDownloads[index] = getProgress(data);
+  current.progressDownloads[index] = progress;
   current.process =
     current.progressDownloads.reduce((sum, value) => sum + value, 0) /
     current.progressDownloads.length;
@@ -333,6 +361,78 @@ function updateDownloadProgress(
   if (emit) {
     DeviceEventEmitter.emit(getVideoDownloadEventUpdate(id), current.process);
   }
+}
+
+/**
+ * Downloads `url` into `relativeUrl` (below `videoDir`) as consecutive `Range`
+ * requests, appending each finished chunk to the target file.
+ *
+ * @returns The result of the last chunk, so callers can check status and
+ *   content type as for a single download. The file size is checked against
+ *   `totalBytes` by `assertSuccessfulDownload`.
+ */
+async function downloadFileInChunks(
+  url: string,
+  relativeUrl: string,
+  totalBytes: number,
+  onProgress: (progress: number) => void,
+) {
+  const target = new File(videoDir, relativeUrl);
+  const part = new File(videoDir, `${relativeUrl}.part`);
+  if (target.exists) {
+    target.delete();
+  }
+  target.create();
+
+  let finishedBytes = 0;
+  let lastResult: FileSystem.FileSystemDownloadResult | undefined;
+  const handle = target.open(FileMode.Append);
+  try {
+    for (const range of planByteRanges(totalBytes)) {
+      if (part.exists) {
+        part.delete();
+      }
+      const expectedBytes = rangeLength(range);
+      const task = FileSystem.createDownloadResumable(
+        url,
+        part.uri,
+        {headers: {Range: rangeHeader(range)}},
+        data =>
+          onProgress(
+            chunkedProgress(finishedBytes, data.totalBytesWritten, totalBytes),
+          ),
+      );
+      const result = await task.downloadAsync();
+      if (!result) {
+        throw new Error("Download was cancelled.");
+      }
+      // A server that ignores Range answers 200 with the whole file; that is
+      // only acceptable when this one chunk is the whole file.
+      const wholeFile = result.status === 200 && expectedBytes === totalBytes;
+      if (result.status !== 206 && !wholeFile) {
+        throw new Error(
+          `Server returned HTTP ${result.status} for ${rangeHeader(range)}.`,
+        );
+      }
+
+      const bytes = await part.bytes();
+      if (bytes.length !== expectedBytes) {
+        throw new Error(
+          `Incomplete chunk ${rangeHeader(range)}: ${bytes.length} of ${expectedBytes} bytes.`,
+        );
+      }
+      await handle.writeBytes(bytes);
+      finishedBytes += expectedBytes;
+      onProgress(chunkedProgress(finishedBytes, 0, totalBytes));
+      lastResult = result;
+    }
+  } finally {
+    handle.close();
+    if (part.exists) {
+      part.delete();
+    }
+  }
+  return lastResult;
 }
 
 function assertSuccessfulDownload(
