@@ -93,14 +93,17 @@ export default function useYTServerPlaylistManager() {
       throw new Error("No YouTube session to create the playlist with");
     }
     // Called directly instead of `playlist.create`, which always uses the WEB
-    // client and is rejected with status 400 for the TV session.
+    // client and is rejected with status 400 for the TV session. The TV client
+    // itself cannot create playlists (FAILED_PRECONDITION; its save dialog has
+    // no "New playlist" entry), while TV_EMBEDDED accepts the same OAuth token
+    // and returns the new playlist id.
     const response = await new YTNodes.NavigationEndpoint({
       createPlaylistServiceEndpoint: {
         title: name,
         privacyStatus: "PRIVATE",
         videoIds,
       },
-    }).call(youtube.actions, {client: "TV"});
+    }).call(youtube.actions, {client: "TV_EMBEDDED"});
     if (!response.success) {
       throw new Error(
         `Creating the playlist failed with status ${response.status_code}`,

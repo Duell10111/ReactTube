@@ -1,6 +1,6 @@
 # Plan: Spotify- und Amazon-Music-Playlists in YouTube Music importieren
 
-Stand: 11.12.2026. Status: Phasen 1–4 umgesetzt (Branch `feat/music-playlist-import`), Phase 5 offen. Details und Abweichungen in Abschnitt 10.
+Stand: 16.12.2026. Status: Phasen 1–4 umgesetzt (Branch `feat/music-playlist-import`), Phase 5 offen. Details und Abweichungen in Abschnitt 10.
 
 ## 1. Ziel
 
@@ -247,7 +247,7 @@ Die Logik kommt als reine Funktion nach `src/musicImport/diffPlaylistSync.ts` (E
 - CSV-Werkzeuge: [TuneMyMusic Amazon Music → Datei](https://www.tunemymusic.com/transfer/amazon-music-to-file), [Soundiiz CSV-Import](https://soundiiz.com/tutorial/import-excel-to-amazon-music)
 - Eigene Tests am 10.12.2026: Spotify-Embed-Seite (`__NEXT_DATA__`, höchstens 100 Titel), Amazon-Share-Seite (JavaScript-Hülle ohne Daten).
 
-## 10. Umsetzungsstand (11.12.2026)
+## 10. Umsetzungsstand (16.12.2026)
 
 ### 10.1 Ergebnisse des Spikes
 
@@ -255,7 +255,7 @@ Die Logik kommt als reine Funktion nach `src/musicImport/diffPlaylistSync.ts` (E
 - **Trefferquote:** 50 Titel aus „Today’s Top Hits“ ergaben 50 × „sicher“ (ca. 0,3 s pro Titel, eine Anfrage pro Titel). Ein schwierigerer Textsatz mit 17 Zeilen (Remaster, Live, vertauschte Reihenfolge, deutsche Titel, ein erfundener Titel) ergab 15 sicher, „Take On Me“ ohne Künstler und der erfundene Titel als „unsicher“.
 - **ISRC-Suche:** YouTube Music findet Titel über die ISRC **nicht** zuverlässig; die Suche nach einer ISRC liefert überwiegend fremde Titel. Die ISRC wird deshalb nur als `sourceKey` für den Sync genutzt, nicht für die Suche.
 - **CSV-Fixtures:** Die Test-Fixtures unter `test/fixtures/music-import/` sind aus den dokumentierten Spaltenformaten von Exportify, TuneMyMusic und Soundiiz nachgebaut, nicht aus echten Exporten. Sobald echte Dateien vorliegen, sollten sie ergänzt werden.
-- **Noch nicht gemessen:** Rückgabe der Playlist-ID von `createPlaylistServiceEndpoint` und die Blockgröße von `addVideos` mit dem TV-Client und echtem Konto. Der Code liest `playlistId` aus der Antwort (so wie `youtubei.js` es für den WEB-Client tut) und sucht sonst die neueste Bibliotheks-Playlist mit dem Namen. Blockgröße 50 ist ein vorsichtiger Startwert.
+- **Speichern bei YouTube Music (gemessen am 16.12.2026, angemeldetes Konto):** Der TV-Client kann keine Playlists anlegen: `playlist/create` antwortet mit HTTP 400 `FAILED_PRECONDITION`, auch ohne Videos, und der Speichern-Dialog des TV-Clients bietet keinen Eintrag „Neue Playlist“. Andere Clients lehnen das TV-Token ab (`INVALID_ARGUMENT`), nur `TV_EMBEDDED` nimmt es an. Die App legt Playlists deshalb mit `TV_EMBEDDED` an; das betrifft auch die bestehende Aktion „Neue Playlist“ im Playlist-Sheet. Die Antwort enthält `playlistId` (neue, kurze Form wie `PLxxxxxxxxxxx`), die Suche nach Namen bleibt nur als Rückfall. `addVideos` mit dem TV-Client funktioniert; 250 Titel in Blöcken zu 50 kamen vollständig, ohne Dubletten und in der richtigen Reihenfolge an (ca. 1 s pro Block). Ein Block mit 200 Videos beim Anlegen ging ebenfalls; die Blockgröße 50 bleibt als vorsichtiger Wert. Löschen geht ebenfalls nur über `TV_EMBEDDED` (`playlist/delete`).
 
 ### 10.2 Umgesetzt
 
@@ -279,4 +279,5 @@ Die Logik kommt als reine Funktion nach `src/musicImport/diffPlaylistSync.ts` (E
 - Phase 5: Amazon über WebView, Share-Ziel und Deep-Links, eigene Spotify-Client-ID.
 - Maestro-Flow `maestro/phone/music-import.yaml` (Textimport, lokal speichern, Sync-Hinweis) ist angelegt, aber noch nicht ausgeführt: `clearState` hätte die Anmeldung des einzigen freien Test-Simulators gelöscht.
 - Manuell geprüft am 11.12.2026 (iPad-Simulator, Debug-Build): Textimport mit Prüfansicht (Alternativen, Ausschließen), lokales Speichern mit Metadaten und Reihenfolge, Sync mit neuer Liste im Modus `mirror` (entfernt und angehängt, Ansicht lädt neu), Spotify-Link mit 50 Titeln (50 sicher), Wiederaufnahme und Verwerfen eines Entwurfs. Der Button „Einfügen“ ließ sich dort nicht prüfen, weil `simctl pbcopy` die Simulator-Zwischenablage nicht füllte.
-- Manuelle Prüfung mit angemeldetem Konto: Speichern bei YouTube Music (Playlist-ID-Rückgabe, Blockgröße, 250 Titel) sowie Android-Release-Build.
+- Manuell geprüft am 16.12.2026 (iPad-Simulator, Debug-Build, angemeldet): Spotify-Link mit 50 Titeln (50 gefunden) bei YouTube Music gespeichert, Playlist geöffnet (Titel, Cover, Hinweis „Imported from Spotify“) und abgeglichen („No changes“). Die Test-Playlists wurden danach gelöscht.
+- Noch offen: Android-Release-Build.
