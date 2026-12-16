@@ -58,6 +58,8 @@ const EXPECTED_TABLES: SQLiteTable[] = [
   schema.playlists,
   schema.videos,
   schema.playlistVideos,
+  schema.playlistImportLinks,
+  schema.playlistImportEntries,
 ];
 
 interface ExpectedTable {

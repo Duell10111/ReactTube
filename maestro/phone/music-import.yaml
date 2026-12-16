@@ -1,0 +1,53 @@
+appId: com.duell10111.reacttube
+name: Imports a pasted track list as a local music playlist
+# Signed out after the clean launch, so the import can only save on the
+# device. Needs YouTube Music search, like the search flow.
+---
+- runFlow: subflows/launch.yaml
+- tapOn: "Music(, tab.*)?"
+- waitForAnimationToEnd
+- tapOn: "Music library"
+- extendedWaitUntil:
+    visible:
+      id: "music-library-import"
+    timeout: 15000
+- tapOn:
+    id: "music-library-import"
+- extendedWaitUntil:
+    visible:
+      id: "music-import-input"
+    timeout: 15000
+
+- tapOn:
+    id: "music-import-input"
+- inputText: "Queen - Bohemian Rhapsody"
+- hideKeyboard
+- tapOn:
+    id: "music-import-load"
+
+# Matching searches YouTube Music, then the review lists the result.
+- extendedWaitUntil:
+    visible:
+      id: "music-import-review"
+    timeout: 60000
+- assertVisible: "1 of 1 tracks found"
+- assertVisible: "This device"
+- scrollUntilVisible:
+    element:
+      id: "music-import-save"
+    direction: DOWN
+- tapOn:
+    id: "music-import-save"
+
+- extendedWaitUntil:
+    visible: "Playlist saved"
+    timeout: 30000
+- tapOn:
+    id: "music-import-open"
+# The imported playlist remembers its source and offers a sync.
+- extendedWaitUntil:
+    visible:
+      id: "music-import-link"
+    timeout: 15000
+- assertVisible:
+    id: "music-import-sync"

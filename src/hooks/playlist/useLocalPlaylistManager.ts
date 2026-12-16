@@ -34,7 +34,10 @@ export default function useLocalPlaylistManager() {
 
   const fetchMusicPlaylistContinuation = () => {};
 
-  const createPlaylist = async (name: string, videoIds: string[]) => {
+  const createPlaylist = async (
+    name: string,
+    videoIds: string[],
+  ): Promise<string | undefined> => {
     const id = `LC-${Crypto.randomUUID()}`;
     await createPlaylistDB(id, name);
     if (videoIds.length > 0) {
@@ -42,6 +45,7 @@ export default function useLocalPlaylistManager() {
       // that the playlist entries point to.
       await saveVideoToPlaylist(videoIds, id);
     }
+    return id;
   };
 
   const saveVideoToPlaylist = async (

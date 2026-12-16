@@ -259,3 +259,32 @@ test("rebuilding an unusable database yields a working empty schema", () => {
     journal.map(entry => entry.when),
   );
 });
+
+test("import links keep their snapshot and drop it with the link", () => {
+  const database = new DatabaseSync(":memory:");
+  database.exec("PRAGMA foreign_keys=ON");
+  migrate(database);
+
+  database.exec(
+    "INSERT INTO `playlist_import_link` (`id`, `target_playlist_id`, `target_kind`, `source`, `source_name`, `last_synced_at`, `last_source_hash`) VALUES ('l1', 'PL1', 'youtube', 'spotify', 'Mix', 1, 'h')",
+  );
+  const insertEntry = database.prepare(
+    "INSERT INTO `playlist_import_entry` (`link_id`, `position`, `source_key`, `occurrence`, `title`, `artists`, `status`) VALUES ('l1', ?, ?, ?, 'T', '[]', 'matched')",
+  );
+  insertEntry.run(0, "spotify:track:1", 0);
+  // A duplicate in the source is stored as a second occurrence.
+  insertEntry.run(1, "spotify:track:1", 1);
+  assert.throws(() => insertEntry.run(2, "spotify:track:1", 1), /UNIQUE/);
+
+  const link = database
+    .prepare("SELECT `sync_mode`, `truncated` FROM `playlist_import_link`")
+    .get();
+  assert.deepEqual({...link}, {sync_mode: "addOnly", truncated: 0});
+
+  database.exec("DELETE FROM `playlist_import_link` WHERE `id` = 'l1'");
+  assert.equal(
+    database.prepare("SELECT count(*) AS n FROM `playlist_import_entry`").get()
+      .n,
+    0,
+  );
+});

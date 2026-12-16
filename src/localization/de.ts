@@ -37,6 +37,7 @@ export const de = {
   "navigation.musicPlaylist": "Musikplaylist",
   "navigation.musicChannel": "Musikkanal",
   "navigation.musicPlayer": "Musikplayer",
+  "navigation.musicPlaylistImport": "Playlist importieren",
   "settings.general": "Allgemein",
   "settings.uiLanguage": "App-Sprache",
   "settings.contentLanguage": "Sprache der YouTube-Inhalte",
@@ -175,6 +176,131 @@ export const de = {
   "music.library.empty.message":
     "Gespeicherte Alben, Playlists und Downloads erscheinen hier.",
   "music.library.likedMusic": "Lieblingssongs",
+  "musicImport.open": "Playlist importieren",
+  "musicImport.defaultName": "Importierte Playlist",
+  "musicImport.source.title": "Playlist importieren",
+  "musicImport.source.message":
+    "Füge einen Spotify-Playlist-Link oder eine Titelliste mit einem Song pro Zeile ein, oder wähle eine exportierte CSV-Datei. Jeder Titel wird bei YouTube Music gesucht, und du prüfst das Ergebnis, bevor etwas gespeichert wird.",
+  "musicImport.source.inputLabel": "Playlist-Link oder Titelliste",
+  "musicImport.source.inputPlaceholder":
+    "https://open.spotify.com/playlist/…\noder: Künstler - Titel",
+  "musicImport.source.paste": "Einfügen",
+  "musicImport.source.load": "Weiter",
+  "musicImport.source.file": "CSV-Datei wählen",
+  "musicImport.source.hintSpotify":
+    "Über Spotify-Links lassen sich bis zu 100 Titel lesen. Längere Playlists exportierst du mit Exportify, TuneMyMusic oder Soundiiz als CSV-Datei.",
+  "musicImport.source.hintAmazon":
+    "Amazon Music: Exportiere die Playlist mit TuneMyMusic oder Soundiiz als CSV-Datei und wähle sie hier aus.",
+  "musicImport.draft.title": "Unvollständiger Import",
+  "musicImport.draft.message": "{name}: {done} von {total} Titeln gesucht.",
+  "musicImport.draft.resume": "Fortsetzen",
+  "musicImport.draft.discard": "Verwerfen",
+  "musicImport.loading": "Playlist wird geladen",
+  "musicImport.matching.title": "Suche bei YouTube Music",
+  "musicImport.matching.progress": "{done} von {total} Titeln",
+  "musicImport.review.summary": "{matched} von {total} Titeln gefunden",
+  "musicImport.review.details":
+    "{uncertain} zu prüfen · {notFound} nicht gefunden · {excluded} ausgeschlossen",
+  "musicImport.review.truncated":
+    "Spotify hat nur die ersten 100 Titel dieser Playlist angezeigt. Für den Rest nutze einen CSV-Export.",
+  "musicImport.review.failed":
+    "{count} Suchen sind fehlgeschlagen. YouTube begrenzt möglicherweise die Anfragen.",
+  "musicImport.review.retryFailed": "Erneut suchen",
+  "musicImport.filter.all": "Alle",
+  "musicImport.filter.uncertain": "Zu prüfen",
+  "musicImport.filter.notFound": "Nicht gefunden",
+  "musicImport.filter.excluded": "Ausgeschlossen",
+  "musicImport.filter.empty": "Keine Titel in dieser Ansicht.",
+  "musicImport.row.notFound": "Kein Treffer gefunden",
+  "musicImport.row.failed": "Suche fehlgeschlagen",
+  "musicImport.row.uncertain": "Treffer prüfen",
+  "musicImport.row.manual": "Von dir gewählt",
+  "musicImport.row.excluded": "Ausgeschlossen",
+  "musicImport.row.alternatives": "Weitere Ergebnisse",
+  "musicImport.row.exclude": "Ausschließen",
+  "musicImport.row.include": "Aufnehmen",
+  "musicImport.row.preview": "Abspielen",
+  "musicImport.row.choose": "Dieses Ergebnis verwenden",
+  "musicImport.row.search": "Manuell suchen",
+  "musicImport.row.searchLabel": "YouTube Music durchsuchen",
+  "musicImport.row.searching": "Suche läuft",
+  "musicImport.row.noResults": "Keine Ergebnisse",
+  "musicImport.row.source": "Aus {source}: {title} – {artist}",
+  "musicImport.save.name": "Name der Playlist",
+  "musicImport.save.target": "Speichern in",
+  "musicImport.save.targetYouTube": "YouTube Music",
+  "musicImport.save.targetLocal": "Diesem Gerät",
+  "musicImport.save.targetYouTubeHint":
+    "Eine private Playlist in deinem Konto.",
+  "musicImport.save.targetLocalHint": "Nur auf diesem Gerät, auch ohne Konto.",
+  "musicImport.save.submit": "{count} Titel speichern",
+  "musicImport.save.submit.one": "1 Titel speichern",
+  "musicImport.saving.title": "Playlist wird gespeichert",
+  "musicImport.saving": "{done} von {total} Titeln gespeichert",
+  "musicImport.done.title": "Playlist gespeichert",
+  "musicImport.done.message": "{count} Titel wurden gespeichert.",
+  "musicImport.done.message.one": "1 Titel wurde gespeichert.",
+  "musicImport.done.open": "Playlist öffnen",
+  "musicImport.done.another": "Weitere Playlist importieren",
+  "musicImport.sync.action": "Mit Quelle abgleichen",
+  "musicImport.sync.actionFile": "Mit neuer Datei oder Liste abgleichen",
+  "musicImport.sync.lastSynced":
+    "Importiert aus {source} · zuletzt abgeglichen am {date}",
+  "musicImport.sync.sourceTitle": "„{name}“ abgleichen",
+  "musicImport.sync.sourceMessage":
+    "Wähle den neuen Export oder füge die aktuelle Titelliste ein. Übernommen werden nur die Änderungen; deine bisherigen Entscheidungen bleiben erhalten.",
+  "musicImport.sync.summary":
+    "{added} neu · {removed} aus der Quelle entfernt · {skipped} von dir entfernt",
+  "musicImport.sync.mode": "Wenn Titel aus der Quelle entfernt werden",
+  "musicImport.sync.modeAddOnly": "Behalten",
+  "musicImport.sync.modeMirror": "Auch hier entfernen",
+  "musicImport.sync.removals": "Wird entfernt",
+  "musicImport.sync.removalsKept":
+    "Von anderen Titeln genutzt und daher behalten: {count}",
+  "musicImport.sync.keep": "Behalten",
+  "musicImport.sync.skipped": "Von dir entfernt",
+  "musicImport.sync.skippedHint":
+    "Diese Titel werden nur dann wieder hinzugefügt, wenn du es auswählst.",
+  "musicImport.sync.restore": "Wieder hinzufügen",
+  "musicImport.sync.newTracks": "Neue Titel",
+  "musicImport.sync.nameMismatch":
+    "Diese Datei nennt die Playlist „{name}“, nicht „{expected}“. Prüfe vor dem Übernehmen, ob es die richtige Datei ist.",
+  "musicImport.sync.unseen":
+    "Die Quelle hat nur ihre ersten 100 Titel gezeigt; deshalb wird nichts entfernt.",
+  "musicImport.sync.apply": "Änderungen übernehmen",
+  "musicImport.sync.upToDate.title": "Keine Änderungen",
+  "musicImport.sync.upToDate.message":
+    "Die Quelle hat sich seit dem letzten Abgleich nicht geändert.",
+  "musicImport.sync.done.message": "{count} Titel wurden hinzugefügt.",
+  "musicImport.sync.done.message.one": "1 Titel wurde hinzugefügt.",
+  "musicImport.sync.removeLink": "Verknüpfung entfernen",
+  "musicImport.source.spotify": "Spotify",
+  "musicImport.source.amazon": "Amazon Music",
+  "musicImport.source.csv": "einer CSV-Datei",
+  "musicImport.source.text": "einer Titelliste",
+  "musicImport.error.title": "Import fehlgeschlagen",
+  "musicImport.error.amazonLink":
+    "Amazon-Music-Links lassen sich nicht direkt lesen. Exportiere die Playlist mit TuneMyMusic oder Soundiiz als CSV-Datei und wähle diese Datei aus.",
+  "musicImport.error.spotifyNotFound": "Diese Spotify-Playlist gibt es nicht.",
+  "musicImport.error.spotifyUnavailable":
+    "Diese Spotify-Playlist lässt sich nicht lesen. Vielleicht ist sie privat. Nutze stattdessen einen CSV-Export.",
+  "musicImport.error.spotifyFormat":
+    "Der Spotify-Link konnte nicht gelesen werden. Nutze stattdessen einen CSV-Export.",
+  "musicImport.error.csvNoTitle": "Die Datei hat keine Spalte mit Titelnamen.",
+  "musicImport.error.noTracks": "Es wurden keine Titel gefunden.",
+  "musicImport.error.loadFailed":
+    "Die Playlist konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
+  "musicImport.error.notSignedIn":
+    "Zum Speichern bei YouTube Music musst du angemeldet sein.",
+  "musicImport.error.saveFailed":
+    "Das Speichern wurde unterbrochen. Bereits gespeicherte Titel bleiben erhalten; versuche es erneut, um den Rest zu speichern.",
+  "musicImport.error.otherAccount":
+    "Diese Playlist wurde mit einem anderen YouTube-Konto importiert. Melde dich mit diesem Konto an, um sie abzugleichen.",
+  "musicImport.error.targetMissing":
+    "Die importierte Playlist gibt es nicht mehr, oder sie lässt sich nicht öffnen.",
+  "musicImport.error.syncFailed":
+    "Der Abgleich konnte nicht abgeschlossen werden. Nichts wurde als abgeglichen markiert; versuche es erneut.",
+  "musicImport.startOver": "Neu beginnen",
   "music.playAll": "Alle abspielen",
   "music.startRadio": "Radio starten",
   "music.save": "Speichern",

@@ -1,3 +1,9 @@
+import {
+  normalizeForMatch,
+  tokenize as tokens,
+  unrequestedVersions,
+} from "../utils/music/trackMatching.ts";
+
 /** A search result reduced to what ranking needs. */
 export interface SiriSearchCandidate {
   title: string;
@@ -10,45 +16,7 @@ export interface SiriRankQuery {
   artist?: string;
 }
 
-/**
- * Versions people rarely mean when they just say a title. They only count
- * against a result when the spoken query does not ask for them.
- */
-const UNWANTED_VERSIONS = [
-  "cover",
-  "karaoke",
-  "instrumental",
-  "remix",
-  "live",
-  "sped up",
-  "slowed",
-  "nightcore",
-  "8d",
-  "tribute",
-  "in the style of",
-  "originally performed",
-];
-
-export function normalizeForMatch(value: string) {
-  return (
-    value
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      // Bracketed additions: "(Remastered 2011)", "[Official Video]", "(feat. X)".
-      .replace(/[([{][^)\]}]*[)\]}]/g, " ")
-      .replace(/\s(?:feat|ft|featuring)\.?\s.*$/, " ")
-      // Suffixes after a dash: "Song - Remastered 2011", "Song - Live".
-      .replace(/\s[-–—]\s.*$/, " ")
-      .replace(/&/g, " and ")
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim()
-  );
-}
-
-function tokens(value: string) {
-  return normalizeForMatch(value).split(" ").filter(Boolean);
-}
+export {normalizeForMatch};
 
 function titleScore(query: string, candidate: string) {
   const q = normalizeForMatch(query);
@@ -84,15 +52,9 @@ function artistScore(query: string | undefined, artists: string[]) {
 }
 
 function versionPenalty(query: SiriRankQuery, candidate: SiriSearchCandidate) {
-  const asked = ` ${normalizeForMatch(`${query.title} ${query.artist ?? ""}`)} `;
-  const offered = ` ${[candidate.title, ...candidate.artists]
-    .join(" ")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  return UNWANTED_VERSIONS.filter(
-    word => offered.includes(` ${word} `) && !asked.includes(` ${word} `),
+  return unrequestedVersions(
+    `${query.title} ${query.artist ?? ""}`,
+    [candidate.title, ...candidate.artists].join(" "),
   ).length;
 }
 
