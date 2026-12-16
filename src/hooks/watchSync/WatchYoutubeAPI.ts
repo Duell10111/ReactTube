@@ -120,6 +120,8 @@ export async function handleWatchMessage(
   request: YoutubeAPIRequest,
   // Data provider
   musicLibrary: ReturnType<typeof useMusicLibrary>,
+  // The signed-in session; private account playlists are only readable there.
+  youtubeTV?: InnerTube,
 ) {
   LOGGER.debug("Handle watch request: ", request);
   if (request.request === "video") {
@@ -211,7 +213,11 @@ export async function handleWatchMessage(
       error => LOGGER.warn("Watch metadata request failed", error),
     );
   } else if (request.request === "playlist") {
-    const playlist = await getMusicPlaylistDetails(request.playlistId, youtube);
+    const playlist = await getMusicPlaylistDetails(
+      request.playlistId,
+      youtube,
+      youtubeTV,
+    );
     console.log("Playlist : ", playlist);
     const videoIds = playlist.items?.map(value => value.id);
     LOGGER.debug("VideoIDs : ", videoIds);
@@ -261,7 +267,7 @@ export async function handleWatchMessage(
     const libraryResponses = await Promise.all(
       playlistIds.map(async id => {
         try {
-          const p = await getMusicPlaylistDetails(id, youtube);
+          const p = await getMusicPlaylistDetails(id, youtube, youtubeTV);
           return toPlaylistResponse(p, id);
         } catch (error) {
           LOGGER.warn(`Failed to sync playlist ${id} to the watch`, error);

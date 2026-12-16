@@ -9,7 +9,7 @@ import {useCallback, useEffect, useRef} from "react";
 import {handleWatchMessage} from "./WatchYoutubeAPI";
 
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
-import {useYoutubeContext} from "@/context/YoutubeContext";
+import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import useMusicLibrary from "@/hooks/music/useMusicLibrary";
 import Logger from "@/utils/Logger";
 
@@ -27,6 +27,7 @@ const LOGGER = Logger.extend("WATCH_SYNC");
  */
 export default function useWatchSync() {
   const innertube = useYoutubeContext();
+  const innertubeTV = useYoutubeTVContext();
   const {currentItem, next, previous, pause, play, playing} =
     useMusikPlayerContext();
   const installed = useInstalled();
@@ -96,6 +97,7 @@ export default function useWatchSync() {
           innertube,
           messageFromWatch.payload,
           watchDataRef.current.library,
+          innertubeTV,
         )
           .then(async response => {
             if (Array.isArray(response)) {
@@ -109,7 +111,7 @@ export default function useWatchSync() {
       // reply({text: 'Thanks watch!'})
     });
     return () => sub.remove();
-  }, [innertube, musicPlayerAction]);
+  }, [innertube, innertubeTV, musicPlayerAction]);
 }
 
 async function sendYTAPIMessage(response: any) {
