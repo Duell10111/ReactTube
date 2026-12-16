@@ -355,6 +355,30 @@ index 2dbeed3..d47c8e6 100644
          const selectedDrm = _source.drm || drm;
          const _textTracks = _source.textTracks || textTracks;
          const _drm = !selectedDrm
+diff --git a/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts b/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
+index 76a0224..594cf15 100644
+--- a/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
++++ b/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
+@@ -304,6 +304,7 @@ export interface VideoNativeProps extends ViewProps {
+     playWhenInactive?: boolean;
+     enterPictureInPictureOnLeave?: boolean;
+     ignoreSilentSwitch?: WithDefault<string, 'inherit'>;
++    allowsExternalPlayback?: boolean;
+     mixWithOthers?: WithDefault<string, 'inherit'>;
+     rate?: Float;
+     fullscreen?: boolean;
+diff --git a/node_modules/react-native-video/lib/types/video.d.ts b/node_modules/react-native-video/lib/types/video.d.ts
+index 67a9d63..6e1c51e 100644
+--- a/node_modules/react-native-video/lib/types/video.d.ts
++++ b/node_modules/react-native-video/lib/types/video.d.ts
+@@ -268,6 +268,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+     fullscreenOrientation?: EnumValues<FullscreenOrientationType>;
+     hideShutterView?: boolean;
+     ignoreSilentSwitch?: EnumValues<IgnoreSilentSwitchType>;
++    allowsExternalPlayback?: boolean;
+     /** @deprecated Use source.minLoadRetryCount */
+     minLoadRetryCount?: number;
+     maxBitRate?: number;
 diff --git a/node_modules/react-native-video/src/Video.tsx b/node_modules/react-native-video/src/Video.tsx
 index 789d915..174783c 100644
 --- a/node_modules/react-native-video/src/Video.tsx
@@ -368,3 +392,27 @@ index 789d915..174783c 100644
            )
          );
  
+diff --git a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
+index 3dcbe01..73d967b 100644
+--- a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
++++ b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
+@@ -360,6 +360,7 @@ export interface VideoNativeProps extends ViewProps {
+   playWhenInactive?: boolean; // ios, false
+   enterPictureInPictureOnLeave?: boolean; // default false
+   ignoreSilentSwitch?: WithDefault<string, 'inherit'>; // ios, 'inherit'
++  allowsExternalPlayback?: boolean; // ios, true
+   mixWithOthers?: WithDefault<string, 'inherit'>; // ios, 'inherit'
+   rate?: Float;
+   fullscreen?: boolean; // ios, false
+diff --git a/node_modules/react-native-video/src/types/video.ts b/node_modules/react-native-video/src/types/video.ts
+index 0482944..abf42fc 100644
+--- a/node_modules/react-native-video/src/types/video.ts
++++ b/node_modules/react-native-video/src/types/video.ts
+@@ -344,6 +344,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+   fullscreenOrientation?: EnumValues<FullscreenOrientationType>; // iOS
+   hideShutterView?: boolean; //	Android
+   ignoreSilentSwitch?: EnumValues<IgnoreSilentSwitchType>; // iOS
++  allowsExternalPlayback?: boolean; // iOS, default true
+   /** @deprecated Use source.minLoadRetryCount */
+   minLoadRetryCount?: number; // Android
+   maxBitRate?: number;

@@ -1,5 +1,12 @@
+import {MaterialIcons} from "@expo/vector-icons";
 import React, {useEffect, useRef, useState} from "react";
-import {ActivityIndicator, AppState, StyleSheet, View} from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import VideoPlayerNative from "@/components/video/VideoPlayerNative";
 import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
@@ -7,6 +14,11 @@ import type {VideoComponentRefType} from "@/components/video/videoPlayer/VideoPl
 import {useAppData} from "@/context/AppDataContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import type {YTTrackInfo} from "@/extraction/Types";
+import {
+  AirPlaySession,
+  useAirPlaySession,
+  useExternalPlaybackGuard,
+} from "@/hooks/airplay/useExternalPlayback";
 import useVideoDetails from "@/hooks/useVideoDetails";
 import {useTranslation} from "@/localization";
 import {useAppTheme} from "@/ui/theme";
@@ -25,8 +37,11 @@ interface Props {
  * Only shown while the app is in the foreground: in the background the video
  * would stop, so the surface unmounts and hands playback back to the song,
  * which keeps running with lock screen controls. Coming back claims it again.
+ * While the video plays on an AirPlay device it stays, as the Apple TV keeps
+ * playing with the app in the background.
  */
 export function MusicVideoSurface(props: Props) {
+  const airPlaySession = useAirPlaySession();
   const [foreground, setForeground] = useState(
     AppState.currentState !== "background",
   );
@@ -41,12 +56,19 @@ export function MusicVideoSurface(props: Props) {
 
   return (
     <View style={styles.frame}>
-      {foreground ? <MusicVideoPlayback {...props} /> : null}
+      {foreground || airPlaySession.externalActive ? (
+        <MusicVideoPlayback {...props} airPlaySession={airPlaySession} />
+      ) : null}
     </View>
   );
 }
 
-function MusicVideoPlayback({track, videoId, videoDurationSeconds}: Props) {
+function MusicVideoPlayback({
+  track,
+  videoId,
+  videoDurationSeconds,
+  airPlaySession,
+}: Props & {airPlaySession: AirPlaySession}) {
   const {videoBridge} = useMusikPlayerContext();
   const {appSettings} = useAppData();
   const {theme} = useAppTheme();
@@ -82,7 +104,19 @@ function MusicVideoPlayback({track, videoId, videoDurationSeconds}: Props) {
     onPlaybackAdvanced,
     playbackAttemptKey,
     reportProgress,
-  } = useVideoDetails(videoId, undefined, startSeconds);
+  } = useVideoDetails(videoId, undefined, startSeconds, {
+    preferAirPlaySources: airPlaySession.requested,
+  });
+
+  // Without a source the Apple TV can load, the video stays on the phone and
+  // only the sound goes to the AirPlay device; no hint needed here.
+  const airPlayVideo =
+    airPlaySession.route.supported && !appSettings.vlcEnabled;
+  const airPlay = useExternalPlaybackGuard(airPlaySession, {
+    videoId,
+    source: playbackSource,
+    paused,
+  });
 
   useEffect(() => {
     const claimed = claim(track.id, {
@@ -118,36 +152,61 @@ function MusicVideoPlayback({track, videoId, videoDurationSeconds}: Props) {
     : VideoPlayerNative;
 
   return (
-    <VideoComponent
-      ref={playerRef}
-      paused={paused}
-      props={{
-        url: videoUrl,
-        audioUrl: playbackSource?.audioUri,
-        startPosition: startTime ? startTime * 1000 : undefined,
-        videoInfo: YTVideoInfo,
-        onPlaybackFailure: reportPlaybackFailure,
-        onPlaybackActive,
-        onPlaybackAdvanced,
-        playbackAttemptKey,
-        ignoreSilentSwitch: "ignore",
-      }}
-      onLoad={() => onStatus(paused ? "paused" : "playing")}
-      onBuffer={buffering =>
-        onStatus(buffering ? "buffering" : paused ? "paused" : "playing")
-      }
-      onProgress={data => {
-        position.current = data.currentTime;
-        reportProgress(data.currentTime);
-        onProgress(data.currentTime, data.seekableDuration);
-      }}
-      onEnd={onEnd}
-      onError={() => {
-        // The playback watchdog steps down the source ladder on errors.
-      }}
-      onSeek={() => {}}
-      onAudioTracks={() => {}}
-    />
+    <>
+      <VideoComponent
+        ref={playerRef}
+        paused={paused}
+        props={{
+          url: videoUrl,
+          audioUrl: playbackSource?.audioUri,
+          startPosition: startTime ? startTime * 1000 : undefined,
+          videoInfo: YTVideoInfo,
+          onPlaybackFailure: (reason: string) => {
+            airPlay.reportError();
+            reportPlaybackFailure(reason);
+          },
+          onPlaybackActive,
+          onPlaybackAdvanced,
+          playbackAttemptKey,
+          ignoreSilentSwitch: "ignore",
+          ...(airPlayVideo
+            ? {
+                allowsExternalPlayback: airPlay.allowsExternalPlayback,
+                onExternalPlaybackChange:
+                  airPlaySession.onExternalPlaybackChange,
+              }
+            : {}),
+        }}
+        onLoad={() => onStatus(paused ? "paused" : "playing")}
+        onBuffer={buffering =>
+          onStatus(buffering ? "buffering" : paused ? "paused" : "playing")
+        }
+        onProgress={data => {
+          position.current = data.currentTime;
+          reportProgress(data.currentTime);
+          airPlay.reportProgress(data.currentTime);
+          onProgress(data.currentTime, data.seekableDuration);
+        }}
+        onEnd={onEnd}
+        onError={() => {
+          // The playback watchdog steps down the source ladder on errors.
+        }}
+        onSeek={() => {}}
+        onAudioTracks={() => {}}
+      />
+      {airPlayVideo && airPlaySession.externalActive ? (
+        <View pointerEvents={"none"} style={styles.externalPlayback}>
+          <MaterialIcons color={"#FFFFFF"} name={"airplay"} size={40} />
+          <Text numberOfLines={2} style={styles.externalTitle}>
+            {airPlaySession.route.routeName
+              ? t("video.player.airplay.playingOn", {
+                  device: airPlaySession.route.routeName,
+                })
+              : t("video.player.airplay.playingOnTv")}
+          </Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -156,5 +215,19 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
     backgroundColor: "#000",
+  },
+  externalPlayback: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    backgroundColor: "#000",
+  },
+  externalTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
+    textAlign: "center",
   },
 });

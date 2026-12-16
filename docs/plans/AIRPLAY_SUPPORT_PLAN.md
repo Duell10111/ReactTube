@@ -191,6 +191,22 @@ Fernseher, auf denen die App installiert ist.
    die App im Vordergrund bleiben, höherer Akkuverbrauch, sichtbar geringere
    Bildqualität.
 
+**Umgesetzt (v1, Branch `feat/airplay-support`) – bewusst abweichend:** Die
+App hat kein eigenes Scene-Fenster für externe Bildschirme. Ein Eintrag für
+`UIWindowSceneSessionRoleExternalDisplayNonInteractive` im Scene-Manifest würde
+jede Spiegelung für die ganze App übernehmen (der TV zeigt dann nur noch, was
+die App dort zeichnet) und ließe sich ohne Gerät nicht prüfen. Stattdessen:
+
+- `airplay-route` meldet Spiegelung (`UIScreen.screens.count > 1` bzw.
+  `isCaptured` bei aktiver AirPlay-Route).
+- Nach dem Hinweis wechselt der Overlay-Player beim Start der Spiegelung einmal
+  automatisch in den Vollbildmodus, sodass auf dem TV nur das Video zu sehen ist.
+- `usesExternalPlaybackWhileExternalScreenIsActive` muss nicht gepatcht werden:
+  `react-native-video` setzt es nicht, der AVPlayer-Standard ist `false`.
+
+Ein eigenes Fenster auf dem externen Bildschirm (zweite `AVPlayerLayer` am selben
+`AVPlayer`) bleibt ein Folgeschritt nach den Gerätetests.
+
 ### Phase 5 – Lokalisierung, Tests, Doku
 
 - Neue Keys in `src/localization/en.ts` und `de.ts`, z. B.

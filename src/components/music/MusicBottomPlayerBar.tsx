@@ -13,6 +13,7 @@ import {MusicMiniPlayerProgress} from "./MusicMiniPlayerProgress";
 import {useMusikPlayerContext} from "../../context/MusicPlayerContext";
 import {RootStackParamList} from "../../navigation/RootStackNavigator";
 
+import {useAirPlayRoute} from "@/hooks/airplay/useAirPlayRoute";
 import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
 import {appChromeMetrics} from "@/ui/layout/appShell";
@@ -32,6 +33,7 @@ export function MusicBottomPlayerBar({
   const navigation = useNavigation<NProp>();
   const {theme} = useAppTheme();
   const {t} = useTranslation();
+  const airPlay = useAirPlayRoute();
   const isLoading =
     playbackStatus === "loading" || playbackStatus === "buffering";
 
@@ -72,6 +74,21 @@ export function MusicBottomPlayerBar({
             {currentItem.author?.name}
           </AppText>
         </View>
+        {airPlay.airPlayActive ? (
+          // Shows at a glance that the music plays elsewhere, as in Apple Music.
+          <Icon
+            accessibilityLabel={
+              airPlay.routeName
+                ? t("music.airplay.playingOn", {device: airPlay.routeName})
+                : t("music.airplay.playingOnDevice")
+            }
+            accessible
+            color={theme.colors.brand}
+            name={"airplay"}
+            size={20}
+            type={"material"}
+          />
+        ) : null}
         <View
           style={[
             styles.buttonsContainer,

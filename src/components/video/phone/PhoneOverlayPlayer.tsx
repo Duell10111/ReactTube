@@ -40,6 +40,7 @@ import {
   interpretTap,
 } from "./phoneOverlayGestures";
 
+import {AirPlayButton} from "@/components/airplay/AirPlayButton";
 import VideoEndCard from "@/components/video/VideoEndCard";
 import {findActiveChapterIndex} from "@/components/video/tv/chapterModel";
 import SubtitleOverlay from "@/components/video/videoPlayer/SubtitleOverlay";
@@ -75,6 +76,16 @@ const HOLD_MIN_DURATION_MS = 450;
  * and in the Control Center swipe zone, where taps are swallowed.
  */
 const FULLSCREEN_TOP_BAR_OFFSET = 18;
+
+/** What the overlay shows about AirPlay; see `useExternalPlaybackGuard`. */
+export interface PhoneOverlayAirPlay {
+  /** The AirPlay button in the top bar; off for VLC, which cannot hand off. */
+  buttonVisible: boolean;
+  /** The picture plays on an AirPlay device. */
+  externalActive: boolean;
+  /** Name of that device, when the system reports one. */
+  routeName?: string;
+}
 
 interface PhoneOverlayPlayerProps<T> {
   VideoComponent: React.ComponentType<
@@ -120,6 +131,8 @@ interface PhoneOverlayPlayerProps<T> {
    */
   onDragDown?: (translationY: number) => void;
   onDragDownEnd?: (translationY: number, velocityY: number) => void;
+  /** Left out where AirPlay is not offered. */
+  airPlay?: PhoneOverlayAirPlay;
 }
 
 /** What the watch view can do with the player from outside. */
@@ -175,6 +188,7 @@ const PhoneOverlayPlayer = forwardRef<
       onPausedChange,
       onDragDown,
       onDragDownEnd,
+      airPlay,
     },
     ref,
   ) => {
@@ -300,10 +314,25 @@ const PhoneOverlayPlayer = forwardRef<
       setEnded(false);
     }, [sourceUrl]);
 
+    // While the picture is on the TV the phone is the remote: the controls
+    // stay up, as there is no video to uncover.
+    const externalActive = airPlay?.externalActive ?? false;
+    useEffect(() => {
+      if (externalActive && !minimized) {
+        setShowControls(true);
+      }
+    }, [externalActive, minimized]);
+
     // YouTube keeps the controls up while paused and hides them during
     // playback once the user stops touching the player.
     useEffect(() => {
-      if (!showControls || paused || ended || scrubTime !== undefined) {
+      if (
+        !showControls ||
+        paused ||
+        ended ||
+        scrubTime !== undefined ||
+        externalActive
+      ) {
         return;
       }
       const timer = setTimeout(
@@ -311,7 +340,7 @@ const PhoneOverlayPlayer = forwardRef<
         CONTROLS_HIDE_DELAY_MS,
       );
       return () => clearTimeout(timer);
-    }, [showControls, paused, ended, scrubTime, interaction]);
+    }, [showControls, paused, ended, scrubTime, interaction, externalActive]);
 
     const controlsOpacity = useRef(new Animated.Value(0)).current;
     useEffect(() => {
@@ -603,6 +632,32 @@ const PhoneOverlayPlayer = forwardRef<
             props={VideoComponentProps}
           />
 
+          {externalActive ? (
+            <View pointerEvents={"none"} style={styles.externalPlayback}>
+              <MaterialIcons
+                color={CONTROL_COLOR}
+                name={"airplay"}
+                size={minimized ? 28 : 48}
+              />
+              {minimized ? null : (
+                <>
+                  <Text numberOfLines={2} style={styles.externalTitle}>
+                    {airPlay?.routeName
+                      ? t("video.player.airplay.playingOn", {
+                          device: airPlay.routeName,
+                        })
+                      : t("video.player.airplay.playingOnTv")}
+                  </Text>
+                  {selectedSubtitle ? (
+                    <Text numberOfLines={2} style={styles.externalNote}>
+                      {t("video.player.airplay.subtitlesPhoneOnly")}
+                    </Text>
+                  ) : null}
+                </>
+              )}
+            </View>
+          ) : null}
+
           {/*
            * Everything after the video is left out in the mini player. The
            * video stays the first child, so it never remounts on the switch.
@@ -725,6 +780,13 @@ const PhoneOverlayPlayer = forwardRef<
                     onPress={toggleAutoplay}
                     value={autoplay}
                   />
+                  {airPlay?.buttonVisible ? (
+                    <AirPlayButton
+                      color={CONTROL_COLOR}
+                      testID={"player-airplay-button"}
+                      video
+                    />
+                  ) : null}
                   {subtitles?.tracks.length ? (
                     <ControlButton
                       icon={
@@ -1033,6 +1095,25 @@ const styles = StyleSheet.create({
   },
   controlButton: {
     padding: 8,
+  },
+  externalPlayback: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 24,
+    backgroundColor: "#000000",
+  },
+  externalTitle: {
+    color: CONTROL_COLOR,
+    fontSize: 15,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  externalNote: {
+    color: "rgba(255, 255, 255, 0.7)",
+    fontSize: 13,
+    textAlign: "center",
   },
   autoplaySwitch: {
     width: 40,
