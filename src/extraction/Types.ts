@@ -465,8 +465,29 @@ export interface YTComment {
   text: string;
   author?: Author;
   publishedTime?: string;
+  /** Like count as YouTube formats it while the viewer has not liked. */
   likeCount?: string;
+  /** Like count as YouTube formats it once the viewer has liked. */
+  likeCountLiked?: string;
   replyCount?: string;
   pinned: boolean;
   channelOwner: boolean;
+  /** The author's channel carries the verified badge. */
+  verified?: boolean;
+  /** Badge of a channel member, if the author is one. */
+  memberBadgeUrl?: string;
+  liked?: boolean;
+  disliked?: boolean;
+  /** The creator hearted the comment. */
+  hearted?: boolean;
+  /** Avatar of the creator who hearted the comment. */
+  heartThumbnailUrl?: string;
+  /** The session may like and dislike; only signed-in sessions can. */
+  canRate?: boolean;
+  /** The session may reply; only signed-in sessions can. */
+  canReply?: boolean;
+  /** The thread has replies that can be loaded. */
+  hasReplies?: boolean;
+  /** Written in this app session and not yet part of a loaded page. */
+  local?: boolean;
 }

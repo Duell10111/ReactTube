@@ -76,3 +76,14 @@ export async function requestCommentsWithFallback<T extends CommentPage>(
 
   throw lastError ?? new Error("No comment client is available");
 }
+
+/**
+ * Whether a failed request means the video has its comments turned off.
+ * YouTube then answers without a comment section, which youtubei.js reports
+ * with this message; the panel says so instead of offering a retry.
+ */
+export function isCommentsDisabledError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+
+  return message.includes("comments page did not have any content");
+}
