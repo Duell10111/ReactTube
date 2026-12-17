@@ -9,8 +9,8 @@
  * reads the requested byte ranges from disk.
  *
  * **Android** needs no server: media3's `DefaultDataSource` reads `file://`
- * with byte ranges. The master goes to the player as a `data:` URI, like the
- * generated manifest, and references the media playlists as files.
+ * with byte ranges. The master goes to the player as a base64 `data:` URI,
+ * like the generated manifest, and references the media playlists as files.
  */
 import {Directory, File, Paths} from "expo-file-system";
 import {Platform} from "react-native";
@@ -165,7 +165,7 @@ export async function prepareOfflineSource(
   );
   LOGGER.info(`Offline playback of ${row.id} from ${base}`);
   return {
-    uri: hlsMasterDataUri(master),
+    uri: hlsMasterDataUri(master, "base64"),
     dispose: () => {
       try {
         if (cache.exists) cache.delete();
