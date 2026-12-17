@@ -90,10 +90,10 @@ export default function OfflineNotice() {
     noticePending = false;
     if (shownRef.current) {
       shownRef.current = false;
-      if (noticeVisible) {
-        noticeVisible = false;
-        hideMessage();
-      }
+      // The toast replaces the notice in place. A `hideMessage()` first would
+      // start a hide animation whose completion, cut short by the new message,
+      // still clears it, so the toast never showed.
+      noticeVisible = false;
       showMessage({
         type: "success",
         message: t("network.online.title"),
