@@ -154,7 +154,7 @@ HLS-Quelle mit `DataSourceUtil.getDefaultDataSourceFactory`, also einer
 media3-`DefaultDataSource`. Die liest `file://` über `FileDataSource` und
 unterstützt dabei Position und Länge, also genau die `EXT-X-BYTERANGE`-Angaben.
 Den `data:`-Master akzeptiert Android seit #116 (Patch in `Source.kt` und
-`ReactExoplayerView.isHlsDataUri`). Auf Android zeigen die Segmente daher
+`ReactExoplayerView.isHlsDataUri`), allerdings nur base64-kodiert (§10). Auf Android zeigen die Segmente daher
 direkt auf `file://…/video.mp4`; `media-server` bleibt Apple-only, wie heute.
 Die lokale DASH-MPD ist nur noch Fallback, falls der Emulatortest (Phase 3)
 das widerlegt. `buildOfflineHls` bekommt deshalb pro Plattform eine andere
@@ -445,7 +445,8 @@ Abweichungen und bewusste Lücken gegenüber den Phasen:
   (`Mp4SidxParser`) und schreibt die Media-Playlists selbst. Das braucht kein
   Netz und umgeht die DRC-Rendition aus §3.1 vollständig.
 - **iOS spielt alles über den lokalen Server** (auch Master und Playlists),
-  Android über `data:`-Master und `file://`-Playlists und -Segmente.
+  Android über einen base64-`data:`-Master und `file://`-Playlists und
+  -Segmente.
 - **`fileUrl` eines Video-Downloads zeigt auf `audio.m4a`.** Der Musik-Player
   und Siri spielen ihn so offline als Audio. Die Watch-Übertragung filtert
   `kind = video` heraus (§9).
@@ -457,17 +458,37 @@ Abweichungen und bewusste Lücken gegenüber den Phasen:
 
 Prüfstand (17.12.2026):
 
-- Lint, `typecheck`, `typecheck:platforms` und `npm test` (892 Tests) grün.
+- Lint, `typecheck`, `typecheck:platforms` und `npm test` (893 Tests) grün.
 - **Mac, AVFoundation:** ein mit dem neuen Modell geladener Download
   (`aqz-KE-bpKQ`, 480p, 42 MB in 5 s über `Range`-Stücke) spielt über
   `LocalMediaServer.registerFile`, sowohl mit HTTP-Master als auch mit
   `data:`-Master; Sprung auf 400 s spielt weiter, `Range`-Antwort korrekt
   (`206 bytes 4-11/…`). Eine WebVTT-Rendition erscheint in der
   Legible-Gruppe und lässt sich auswählen.
-- **Android-Emulator: nicht gelaufen.** Release-APK (Phone-Prebuild) ist
-  gebaut; die Installation hing, weil der Host swappte (Load 50–110, Swap
-  7,3 von 8 GB, zusätzlich ein zweiter, hängender Emulator). Offen bleiben
-  damit: `file://`-Segmente mit Byte-Range in ExoPlayer, Download und
-  Pause/Fortsetzen in der App, Offline-Start aus dem Download-Tab.
+- **Android-Emulator (Pixel_10_Pro_XL, API 37, Release-APK):**
+  - Sheet über das Video-Menü: Qualitäten 1080p bis 144p mit Größe, 1080p
+    vorausgewählt, keine 1440p/2160p (kein AV1-Hardware-Decoder).
+  - 720p-Download (48 MB) in unter 30 s fertig; offline (WLAN und Mobilfunk
+    aus) startet er aus dem Download-Tab mit Titel, Beschreibung,
+    CC-Knopf und „Heruntergeladen“-Zustand. ExoPlayer spielt die
+    `file://`-Segmente mit Byte-Range.
+  - 1080p-Download (292 MB) bei 22 % pausiert, App beendet und neu
+    installiert: Zustand „Pausiert · 22 %“ bleibt, Fortsetzen läuft ab
+    66 MB weiter (rund 2 MB/s) bis 100 %. Offline-Sprung auf 10:02 spielt,
+    also ist die über den Neustart angehängte Datei intakt.
+  - Dabei gefundene und behobene Fehler:
+    1. Der Download-Eintrag fehlte im Video-Menü: gorhoms `BottomSheetModal`
+       rendert über den Portal-Host im `PlaylistManagerContext`, also
+       oberhalb des `VideoDownloadSheetProvider`; der Kontext kam leer an.
+       Der Menü-Provider reicht den Callback jetzt als Prop durch.
+    2. ExoPlayer lehnte jeden `data:`-Master ab („Unexpected URI format“):
+       `DataSchemeDataSource` dekodiert die URI und trennt dann an `,`, die
+       kodierten Kommas der Playlist zerlegen sie. Android bekommt den
+       Master jetzt base64-kodiert (`hlsMasterDataUri(master, "base64")`).
+       Das betrifft auch das generierte HLS beim Streamen (#116), das auf
+       Android damit bisher nie lief und auf den Fallback fiel.
+    3. Der Knopf „Aktive Downloads“ war nicht erreichbar (schon auf `main`):
+       der eigene Tab-Header ignorierte `headerLeft`/`headerRight`.
+       `AppHeader` hat dafür jetzt `leading`/`trailing`.
 - Offen außerdem: iOS-Simulator/iPhone in der App, PiP und Hintergrund-Audio,
   AV1-Download auf einem Gerät mit Hardware-Decoder.
