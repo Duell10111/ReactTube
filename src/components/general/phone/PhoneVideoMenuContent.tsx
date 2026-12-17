@@ -5,6 +5,7 @@ import React from "react";
 import {StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
+import {useVideoDownloadSheet} from "@/context/VideoDownloadSheetContext";
 import type {ElementData} from "@/extraction/Types";
 import useVideoMenuActions from "@/hooks/general/useVideoMenuActions";
 import type {VideoMenuAction} from "@/hooks/general/videoMenuModel";
@@ -48,6 +49,7 @@ export function PhoneVideoMenuContent({
   const {t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useSafeAreaInsets();
+  const {open: openDownload} = useVideoDownloadSheet();
 
   return (
     <BottomSheetView
@@ -108,6 +110,20 @@ export function PhoneVideoMenuContent({
           title={actionTitle(action)}
         />
       ))}
+      {openDownload && element.type === "video" ? (
+        <AppListItem
+          icon={"download"}
+          onPress={() => {
+            onClose();
+            openDownload({
+              videoId: data.id,
+              title: data.title,
+              thumbnailUrl: data.thumbnailImage?.url,
+            });
+          }}
+          title={t("video.action.download")}
+        />
+      ) : null}
     </BottomSheetView>
   );
 }

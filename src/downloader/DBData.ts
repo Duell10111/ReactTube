@@ -9,10 +9,12 @@ import {
   usePlaylists,
   useVideos as useVideosDB,
   useDownloadedVideos as useDownloadedVideosDB,
+  useDownloadedVideoRows,
   findVideo,
   deleteVideo as deleteVideoDB,
   deleteVideoLocalFileReferences,
   checkIfVideoIsInPlaylist,
+  getDownloadedVideos as getDownloadedVideosDB,
 } from "@/downloader/DownloadDatabaseOperations";
 import {Playlist, Video} from "@/downloader/schema";
 import {
@@ -73,6 +75,36 @@ export function useVideos() {
 export function useDownloadedVideos() {
   const videos = useDownloadedVideosDB();
   return videos.map(video => mapVideoToElementData(video));
+}
+
+export interface DownloadLibrary {
+  videos: VideoData[];
+  music: VideoData[];
+  /** Bytes of the video downloads; music rows do not record their size. */
+  videoBytes: number;
+}
+
+/** Downloads for the download tab, newest first, split by kind. */
+export function useDownloadLibrary(): DownloadLibrary {
+  const rows = useDownloadedVideoRows();
+  return useMemo(() => {
+    const videos = rows.filter(row => row.kind === "video");
+    return {
+      videos: videos.map(row => mapVideoToElementData(row)),
+      music: rows
+        .filter(row => row.kind !== "video")
+        .map(row => mapVideoToElementData(row)),
+      videoBytes: videos.reduce((sum, row) => sum + (row.sizeBytes ?? 0), 0),
+    };
+  }, [rows]);
+}
+
+/** Removes every video download; music downloads stay. */
+export async function deleteAllVideoDownloads() {
+  const rows = await getDownloadedVideosDB();
+  for (const row of rows.filter(candidate => candidate.kind === "video")) {
+    await deleteVideo(row.id);
+  }
 }
 
 export async function deleteVideo(id: string, deleteVideoRecursive = false) {

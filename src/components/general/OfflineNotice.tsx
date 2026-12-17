@@ -1,8 +1,10 @@
 import {useEffect, useRef} from "react";
+import {Platform} from "react-native";
 import {hideMessage} from "react-native-flash-message";
 
 import {useNetworkStatus} from "@/context/NetworkContext";
 import {useTranslation} from "@/localization";
+import {navigationRef} from "@/navigation/navigationRef";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 /**
@@ -21,10 +23,23 @@ export default function OfflineNotice() {
       showMessage({
         type: "warning",
         message: t("network.offline.title"),
-        description: t("network.offline.message"),
+        description: t(
+          Platform.isTV
+            ? "network.offline.message"
+            : "network.offline.messageDownloads",
+        ),
         autoHide: false,
         hideOnPress: true,
         icon: "warning",
+        // Touch devices keep their downloads in a tab; the notice leads there.
+        onPress: Platform.isTV
+          ? undefined
+          : () => {
+              if (navigationRef.isReady()) {
+                // @ts-ignore The tab route is nested in the root "Home" route.
+                navigationRef.navigate("Home", {screen: "Download"});
+              }
+            },
       });
       return;
     }

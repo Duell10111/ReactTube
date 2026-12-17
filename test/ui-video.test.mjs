@@ -157,16 +157,23 @@ test("translates the actions", () => {
   );
 });
 
-test("names the download action after the audio it saves", () => {
-  const options = {canDownload: true};
-  const label = translate =>
+test("labels the download action with the download state", () => {
+  const action = (translate, download) =>
     createVideoDetailViewModel(videoInfo(), {
-      ...options,
+      canDownload: true,
+      download,
       translate,
-    }).actions.find(action => action.id === "download")?.label;
+    }).actions.find(item => item.id === "download");
 
-  assert.equal(label(t), "Download audio");
-  assert.equal(label(tDe), "Audio herunterladen");
+  assert.equal(action(t).label, "Download");
+  assert.equal(action(tDe).label, "Herunterladen");
+  assert.equal(action(t, {status: "running", progress: 0.456}).label, "45%");
+  assert.equal(action(tDe, {status: "running", progress: 0.456}).label, "45 %");
+  assert.equal(action(t, {status: "paused", progress: 0.3}).label, "Paused");
+  const downloaded = action(tDe, {status: "downloaded", progress: 1});
+  assert.equal(downloaded.label, "Heruntergeladen");
+  assert.equal(downloaded.active, true);
+  assert.equal(downloaded.icon, "download-done");
 });
 
 test("keeps the queue position inside the playlist it describes", () => {
