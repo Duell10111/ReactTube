@@ -288,3 +288,34 @@ test("import links keep their snapshot and drop it with the link", () => {
     0,
   );
 });
+
+test("video download migration keeps existing music downloads as audio", () => {
+  const database = new DatabaseSync(":memory:");
+  database.exec("PRAGMA foreign_keys=ON");
+  const before = journal.findIndex(
+    entry => entry.tag === "0005_video_downloads",
+  );
+  assert.ok(before > 0);
+  migrate(database, before);
+  database
+    .prepare(
+      "INSERT INTO `video` (id, name, fileUrl, duration) VALUES (?, ?, ?, ?)",
+    )
+    .run("song", "Song", "song/audio.mp4", 180_000);
+
+  migrate(database);
+
+  const row = database
+    .prepare("SELECT kind, fileUrl, manifestJson FROM `video` WHERE id = ?")
+    .get("song");
+  assert.deepEqual(
+    {...row},
+    {
+      kind: "audio",
+      fileUrl: "song/audio.mp4",
+      manifestJson: null,
+    },
+  );
+  assert.ok(listTables(client(database)).includes("download_job"));
+  assert.deepEqual(missingSchemaParts(client(database)), []);
+});
