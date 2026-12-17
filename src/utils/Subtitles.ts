@@ -229,6 +229,10 @@ export function getSubtitleUrl(
   track: SubtitleTrack,
   format: "json3" | "vtt" = "json3",
 ) {
+  // A downloaded track is a stored WebVTT file, used as it is.
+  if (isLocalSubtitleTrack(track)) {
+    return track.baseUrl;
+  }
   const url = new URL(track.baseUrl);
   // Some clients (`ANDROID_VR`) already put `fmt=srv3` into the URL; the
   // first value would win over an appended one.
@@ -239,6 +243,70 @@ export function getSubtitleUrl(
     url.searchParams.delete("tlang");
   }
   return url.toString();
+}
+
+/** Whether the track is a stored WebVTT file of a video download. */
+export function isLocalSubtitleTrack(track: Pick<SubtitleTrack, "baseUrl">) {
+  return track.baseUrl.startsWith("file:");
+}
+
+const VTT_TIMING =
+  /^((?:\d+:)?\d{2}:\d{2}\.\d{3})\s+-->\s+((?:\d+:)?\d{2}:\d{2}\.\d{3})/;
+
+function parseVttTimestamp(value: string): number {
+  const parts = value.split(":").map(Number);
+  const seconds = parts.reduce((total, part) => total * 60 + part, 0);
+  return Math.round(seconds * 1000);
+}
+
+/** Cues this short only carry the rolling line of YouTube's ASR tracks. */
+const VTT_MIN_CUE_MS = 50;
+
+/**
+ * Parses a WebVTT document, as YouTube serves it with `fmt=vtt` and the
+ * download stores it, into the cues the app's own renderer draws.
+ *
+ * Auto-generated tracks roll: every cue repeats the previous line above the
+ * new one, word timing tags sit inline, and 10 ms cues bridge the gaps. The
+ * tags are dropped, the bridge cues skipped and a repeated first line removed,
+ * so each cue shows only its own text.
+ */
+export function parseWebVttSubtitles(text: string): SubtitleCue[] {
+  const cues: SubtitleCue[] = [];
+  let previousLine: string | undefined;
+  for (const block of text.replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
+    const lines = block.split("\n");
+    const timingIndex = lines.findIndex(line => VTT_TIMING.test(line));
+    if (timingIndex < 0) continue;
+    const match = lines[timingIndex].match(VTT_TIMING);
+    if (!match) continue;
+    const startMs = parseVttTimestamp(match[1]);
+    const endMs = parseVttTimestamp(match[2]);
+    if (endMs - startMs < VTT_MIN_CUE_MS) continue;
+    let textLines = lines
+      .slice(timingIndex + 1)
+      .map(line =>
+        line
+          .replace(/<[^>]*>/g, "")
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&nbsp;/g, " ")
+          .trim(),
+      )
+      .filter(line => line !== "");
+    if (textLines.length > 1 && textLines[0] === previousLine) {
+      textLines = textLines.slice(1);
+    }
+    if (textLines.length === 0) continue;
+    previousLine = textLines[textLines.length - 1];
+    cues.push({
+      startMs,
+      endMs,
+      segments: [{text: textLines.join("\n"), offsetMs: 0}],
+    });
+  }
+  return cues;
 }
 
 /** Whether the URL needs a PoToken that the app does not attach. */

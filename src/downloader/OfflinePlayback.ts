@@ -21,6 +21,7 @@ import {findVideo} from "@/downloader/DownloadDatabaseOperations";
 import type {Video} from "@/downloader/schema";
 import {
   offlineManifestFiles,
+  offlineSubtitleTrackList,
   parseOfflineManifest,
   renderOfflineMaster,
   resolveOfflinePlaylist,
@@ -208,6 +209,11 @@ export function offlineVideoInfo({row, manifest}: OfflineVideo): YTVideoInfo {
     channel_id: row.channelId ?? undefined,
     durationSeconds,
     chapters: parseChapters(row.chaptersJson, thumbnail),
+    // The overlay reads these from disk, so subtitles work offline too.
+    subtitles: offlineSubtitleTrackList(
+      manifest,
+      file => new File(new Directory(videoDir, row.id), file).uri,
+    ),
     frameSize:
       manifest.video.width && manifest.video.height
         ? {width: manifest.video.width, height: manifest.video.height}

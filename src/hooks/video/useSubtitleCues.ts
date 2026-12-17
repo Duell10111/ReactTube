@@ -1,3 +1,4 @@
+import {File} from "expo-file-system";
 import {useEffect, useState} from "react";
 
 import {useTranslation} from "@/localization";
@@ -6,6 +7,7 @@ import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {
   getSubtitleUrl,
   parseJson3Subtitles,
+  parseWebVttSubtitles,
   requiresPoToken,
   SubtitleCue,
   SubtitleTrack,
@@ -44,10 +46,23 @@ class SubtitleRateLimitError extends Error {
   }
 }
 
+function remember(url: string, cues: SubtitleCue[]) {
+  cache.set(url, cues);
+  if (cache.size > CACHE_SIZE) {
+    const oldest = cache.keys().next().value;
+    oldest !== undefined && cache.delete(oldest);
+  }
+  return cues;
+}
+
 async function loadCues(url: string, translation: boolean) {
   const cached = cache.get(url);
   if (cached) {
     return cached;
+  }
+  // A downloaded track: read from disk, no request and no rate limit.
+  if (url.startsWith("file:")) {
+    return remember(url, parseWebVttSubtitles(await new File(url).text()));
   }
   const now = Date.now();
   if (now < rateLimitedUntil) {
@@ -77,13 +92,7 @@ async function loadCues(url: string, translation: boolean) {
   if (!body) {
     throw new Error("empty response");
   }
-  const cues = parseJson3Subtitles(JSON.parse(body));
-  cache.set(url, cues);
-  if (cache.size > CACHE_SIZE) {
-    const oldest = cache.keys().next().value;
-    oldest !== undefined && cache.delete(oldest);
-  }
-  return cues;
+  return remember(url, parseJson3Subtitles(JSON.parse(body)));
 }
 
 function errorMessageKey(error: unknown) {
