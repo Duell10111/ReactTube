@@ -1323,7 +1323,10 @@ export default function useVideoDetails(
   /** Reports player progress to the account's watch history. */
   const trackWatchProgress = useCallback(
     (currentTime: number) => {
-      if (!trackingEnabled) return;
+      // Offline the signed-in player request behind the report can only fail
+      // (a played download would retry it every 30 s). Reports are not
+      // buffered yet (docs/plans/VIDEO_DOWNLOADS_PLAN.md, §10).
+      if (!trackingEnabled || networkDownRef.current) return;
       watchProgress.progress(currentTime)?.catch(LOGGER.warn);
     },
     [trackingEnabled, watchProgress],
@@ -1331,7 +1334,7 @@ export default function useVideoDetails(
 
   /** Reports the finished video to the account's watch history. */
   const trackWatchEnded = useCallback(() => {
-    if (!trackingEnabled) return;
+    if (!trackingEnabled || networkDownRef.current) return;
     watchProgress.ended(videoInfo?.durationSeconds)?.catch(LOGGER.warn);
   }, [trackingEnabled, watchProgress, videoInfo?.durationSeconds]);
 
