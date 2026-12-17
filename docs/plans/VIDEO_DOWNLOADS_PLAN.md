@@ -1,7 +1,8 @@
 # Plan: Video-Downloads für Phone und Tablet
 
-Stand: 11.12.2026. Status: Planung. Phase 0 (Spike) ist auf dem Mac
-abgeschlossen, Ergebnisse in §3.1; Gerätetests stehen noch aus.
+Stand: 17.12.2026. Status: **Stufe 1 umgesetzt** auf dem Branch
+`feat/video-downloads` (Phasen 1–4, Umsetzungsstand in §10). Phase 0 (Spike)
+ist auf dem Mac abgeschlossen (§3.1), die Entscheidungen sind getroffen (§8).
 Betroffene Oberflächen: **iPhone, iPad und Android-Phone/Tablet**. TV und Watch
 bleiben unverändert (siehe §9).
 
@@ -16,10 +17,12 @@ Verbindliches Verhalten:
 
 - Im Video-Screen und im Video-Menü (Feed, Suche, Kanal, Playlist) gibt es
   „Herunterladen“. Beim ersten Tippen erscheint ein Qualitäts-Sheet
-  (z. B. 360p / 720p / 1080p, jeweils mit geschätzter Größe); die Auswahl kann
-  als Standard gespeichert werden.
+  (z. B. 360p / 720p / 1080p, auf AV1-fähigen Geräten zusätzlich 1440p /
+  2160p, jeweils mit geschätzter Größe); vorausgewählt ist 1080p, die Auswahl
+  kann als Standard gespeichert werden (§8).
 - Laufende Downloads zeigen Fortschritt, lassen sich pausieren, fortsetzen und
-  abbrechen und überleben einen App-Neustart.
+  abbrechen und überleben einen App-Neustart. In Stufe 1 laden sie im
+  Vordergrund und setzen nach Rückkehr in die App automatisch fort (§8).
 - Der Download-Tab trennt **Videos** und **Musik**. Ein Video öffnet den
   Video-Player, kein Musik-Player.
 - Ein heruntergeladenes Video spielt **immer** aus der lokalen Datei, auch wenn
@@ -31,17 +34,18 @@ Verbindliches Verhalten:
 
 Nicht im Scope der ersten Ausbaustufe: Playlists als Ganzes als Video
 herunterladen, automatische Downloads („Smart Downloads“), Ablauf/Erneuerung
-nach 48 h Offline-Zeit, Download auf TV-Geräten.
+nach 48 h Offline-Zeit, Download auf TV-Geräten, echte Hintergrund-Downloads
+(Stufe 2, siehe §3.2), mehrere Audiospuren pro Download.
 
 ## 2. Befunde im aktuellen Code
 
 | Bereich                    | Aktuelles Verhalten                                                                                                                                                                                                                                                       | Konsequenz                                                                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Download-Knopf am Video    | `PhoneWatchView.tsx` (Zeile ~320) ruft `download(YTVideoInfo.id)` ohne Typ auf. `useDownloadProcessor.download` hat zwar `type: "audio" \| "video"`, lädt aber in beiden Fällen nur Audio (`resolveDownloadSource` mit Profil `audio-download`, `downloadResolvedAudio`). | Der Knopf am Video speichert heute **nur die Tonspur**. Für Nutzer ist das ein verdeckter Fehler, der mit diesem Plan behoben wird.        |
+| Download-Knopf am Video    | `PhoneWatchView.tsx` (Zeile ~320) ruft `download(YTVideoInfo.id)` ohne Typ auf. `useDownloadProcessor.download` hat zwar `type: "audio" \| "video"`, lädt aber in beiden Fällen nur Audio (`resolveDownloadSource` mit Profil `audio-download`, `downloadResolvedAudio`). | Der Knopf am Video speichert heute **nur die Tonspur**. Seit #136 heißt er ehrlich „Audio herunterladen“; der echte Video-Download folgt.  |
 | Ablage                     | `documents/downloads/videos/<id>/audio.mp4` und `cover.jpg`; `DownloadObject` kennt schon `type: "video"` und einen Pfad `video.mp4`.                                                                                                                                     | Die Verzeichnisstruktur lässt sich pro Video erweitern; der Rest des Prozessors ist auf eine Mediendatei ausgelegt.                        |
 | Schema                     | `src/downloader/schema.ts`, Tabelle `video`: `fileUrl`, `coverUrl`, `duration`, `author`, `album`, `loudnessDb`. Kein Feld für Art, Qualität, Größe, Kanal-ID, Zeitpunkt oder Untertitel.                                                                                 | Neue Migration (`0004`) nötig.                                                                                                             |
 | Laufende Downloads         | Nur im Speicher (`downloadRefs` als `useRef`), `createDownloadResumable` aus `expo-file-system/legacy` ohne gespeicherten Resume-Zustand. Fortschritt per `DeviceEventEmitter`.                                                                                           | Bei Videos (hunderte MB) gehen Abbruch, App-Wechsel und Neustart verloren. Eine persistente Warteschlange ist Voraussetzung.               |
-| Validierung                | `isUsableDownloadedVideo` prüft nur auf `ftyp`; `assertSuccessfulDownload` erwartet `audio/*` oder Binär-MIME.                                                                                                                                                            | Muss um `video/*` und um die Größe pro Datei erweitert werden.                                                                             |
+| Validierung                | `isUsableDownloadedVideo` prüft nur auf `ftyp` (seit #137 wieder funktionsfähig); `assertSuccessfulDownload` erwartet `audio/*` oder Binär-MIME.                                                                                                                          | Muss um `video/*` und um die Größe pro Datei erweitert werden.                                                                             |
 | Wiedergabe lokaler Dateien | `localFileUrl` (`DBData.ts`) wird nur vom Musik-Player gelesen (`MusicPlayerContext.tsx`, `useVideoDataGenerator.ts`). `useVideoDetails` kennt keine lokale Quelle; `PlaybackLadder` hat die Arten `sabr-hls`, `generated-hls`, `youtube-hls`, `progressive`, `vlc`.      | Für Videos braucht die Ladder eine neue Quelle `offline`, und `useVideoDetails` braucht einen Weg ohne `getInfo`.                          |
 | Lokales HLS                | `GeneratedHls.ts` baut aus den adaptiven Formaten per `info.toHLS({mode: "byterange"})` Media-Playlists, legt sie als `file://` ab und übergibt den Master als `data:`-URI (Patch in `react-native-video+6.19.2.patch`, iOS und Android).                                 | **Kernidee dieses Plans:** dieselben Playlists funktionieren offline, wenn die Segment-URLs auf die heruntergeladenen Dateien zeigen (§4). |
 | Vollständige Byte-Bereiche | Laut `GeneratedHls.ts` liefern die meisten Clients nach ~0,37 MB HTTP 403; `PLAYBACK_CLIENTS_FULL_BYTE_RANGE` (u. a. `VISIONOS`) wird für Audio-Downloads schon genutzt.                                                                                                  | Video-Downloads nutzen dieselben Clients.                                                                                                  |
@@ -131,10 +135,10 @@ Byte-Ranges aus dem Manifest bleiben also gültig.
 
 **Folgen für den Plan:**
 
-- Downloads immer in `Range`-Stücken (Phase 2). Das betrifft vermutlich auch
-  die **heutigen Musik-Downloads**: `useDownloadProcessor` lädt mit einer
-  einzigen `createDownloadResumable`-Anfrage. Ein eigener kleiner Fix lohnt
-  sich, unabhängig von Video-Downloads (erst in der App messen).
+- Downloads immer in `Range`-Stücken (Phase 2). Für Musik-Downloads ist das
+  seit #137 umgesetzt (`planByteRanges` in `downloadModel.ts`, in der App
+  gemessen: eine einzelne Anfrage lief mit ≈ 32 KB/s); der Video-Weg nutzt
+  dieselbe Hilfe.
 - `media-server` um eine dateibasierte Route erweitern (Phase 3); Android
   getrennt prüfen.
 - Media-Playlists beim Download speichern, nicht beim Abspielen erzeugen.
@@ -143,8 +147,62 @@ Byte-Ranges aus dem Manifest bleiben also gültig.
   Rendition weglassen oder ihre Datei getrennt laden; sie darf nicht auf
   `audio.m4a` zeigen.
 
-Offen bleibt: Test in der App auf iOS-Simulator und iPhone (Release),
-Hintergrund/PiP, Untertitel-Rendition, Android-Emulator.
+### 3.2 Geklärte Fragen (17.12.2026, Code-Analyse)
+
+**Android braucht keinen lokalen Server.** `react-native-video` baut die
+HLS-Quelle mit `DataSourceUtil.getDefaultDataSourceFactory`, also einer
+media3-`DefaultDataSource`. Die liest `file://` über `FileDataSource` und
+unterstützt dabei Position und Länge, also genau die `EXT-X-BYTERANGE`-Angaben.
+Den `data:`-Master akzeptiert Android seit #116 (Patch in `Source.kt` und
+`ReactExoplayerView.isHlsDataUri`). Auf Android zeigen die Segmente daher
+direkt auf `file://…/video.mp4`; `media-server` bleibt Apple-only, wie heute.
+Die lokale DASH-MPD ist nur noch Fallback, falls der Emulatortest (Phase 3)
+das widerlegt. `buildOfflineHls` bekommt deshalb pro Plattform eine andere
+Basis-URL (`http://127.0.0.1:<port>/dl/<id>/` bzw. das `file://`-Verzeichnis).
+
+**Hintergrund-Downloads gibt es in Stufe 1 nicht** (Entscheidung §8):
+
+- Android: `expo-file-system` 58 lädt über OkHttp im App-Prozess
+  (`FileSystemDownloadTask.kt`), ohne Foreground-Service oder WorkManager.
+  Nach dem Wechsel in den Hintergrund kann das System den Prozess jederzeit
+  beenden.
+- iOS: Die Downloads laufen zwar in einer `background`-`URLSession`
+  (Standard in `FileSystemDownloadTask.swift`), aber jedes 10-MB-Stück ist eine
+  eigene Aufgabe, die JavaScript startet. Ist die App suspendiert, läuft nur
+  das aktuelle Stück zu Ende.
+- Stufe 1 sichert daher den Byte-Offset nach jedem Stück, zeigt im
+  Download-Tab „Downloads laufen nur, solange die App geöffnet ist“ und setzt
+  beim Zurückkehren (`AppState` → `active`) und beim Start automatisch fort.
+- Stufe 2 (eigener Plan): iOS gibt beim Wechsel in den Hintergrund den Rest
+  der Datei als **eine** Background-Aufgabe mit `Range: bytes=<offset>-` ab.
+  Die ist gedrosselt (§3.1: ≈ 0,4 MB/s für Video, etwa 1,6-fache
+  Echtzeit), läuft aber weiter; dafür muss die App
+  `handleEventsForBackgroundURLSession` bedienen. Android bekommt einen
+  eigenen Foreground-Service vom Typ `dataSync` (Android 15 begrenzt ihn auf
+  6 h pro 24 h).
+
+**AV1 nur bei Hardware-Decoder.** `src/utils/PlaybackCapabilities.ts` prüft
+schon heute: iOS über `MediaServer.supportsAv1()`
+(`VTIsHardwareDecodeSupported`, ab A17 Pro bzw. M3), Android über
+`VideoDecoderProperties.isCodecSupported("video/av01", 3840, 2160)`. Für
+Downloads zählt auf Android nur `"hardware"`, nicht `"software"`: ein
+Software-Decoder schafft 2160p nicht dauerhaft (vgl. VLC auf dem Apple TV).
+Das Ergebnis ist pro Gerät stabil; ein Download bleibt auf dem Gerät, auf dem
+er geprüft wurde.
+
+**Konto:** Der Audio-Weg löst schon heute mit `skipAuth: true` auf
+(`useDownloadProcessor.ts`). Für Mitgliedervideos gibt es seit #130 einen
+angemeldeten Fallback bei der Wiedergabe; der Download nutzt denselben
+Fallback (§8).
+
+**Noch offen (nur Gerätetests, keine Designfragen):**
+
+- iOS-Simulator und iPhone (Release): offline-HLS über `registerFile`,
+  Sprung, Untertitel-Rendition, PiP und Hintergrund-Audio (Phase 3).
+- Android-Emulator (Release-APK): `file://`-Segmente mit Byte-Range,
+  ebenfalls Sprung und Untertitel (Phase 3).
+- AV1-Download auf einem Gerät mit Hardware-Decoder (iPhone 15 Pro oder
+  neuer) abspielen (Phase 5).
 
 ## 4. Datenmodell
 
@@ -213,12 +271,15 @@ documents/downloads/videos/<id>/
 - Migration `0004`, Schema-Typen, `DatabaseSchemaRecovery`.
 - Neues Modul `src/downloader/videoDownloadModel.ts` (reine Funktionen, mit
   Tests unter `test/`):
-  - `chooseDownloadFormats(info, qualityHeight)` → Video- + Audio-Format,
-    Fallback auf itag 18.
+  - `chooseDownloadFormats(info, qualityHeight, {av1})` → Video- +
+    Audio-Format. Bis 1080p immer `avc1`; über 1080p `av01`, nur wenn `av1`
+    gesetzt ist. Fehlt die gewünschte Höhe, die nächstniedrigere. Audio: nur
+    die Originalsprache bzw. die bevorzugte Sprache. Fallback auf itag 18.
+  - `availableDownloadQualities(info, {av1})` für das Qualitäts-Sheet.
   - `estimateDownloadSize(formats)` für das Qualitäts-Sheet.
   - `buildOfflineHls(playlists, baseUrl, subtitles)` → Master-Text und
-    Media-Playlists, deren Segmente auf den lokalen Server zeigen; ohne
-    DRC-Rendition.
+    Media-Playlists, deren Segmente auf `baseUrl` zeigen (iOS: lokaler
+    Server, Android: `file://`-Verzeichnis, §3.2); ohne DRC-Rendition.
   - Zustandsübergänge der Warteschlange (`nextJob`, `onJobError` mit
     Wiederholungslimit).
 
@@ -233,10 +294,13 @@ documents/downloads/videos/<id>/
   Anfrage). Fortschritt und Fortsetzen ergeben sich aus der Zahl fertiger
   Stücke; `resumeData` speichert nur den Byte-Offset je Datei. Beim App-Start
   laufende Jobs als `paused` wiederherstellen und automatisch fortsetzen.
-- iOS: `sessionType: BACKGROUND` für die Medien-Downloads, damit sie im
-  Hintergrund weiterlaufen. Android: Foreground-Service-Benachrichtigung
-  prüfen (Phase 0); falls `expo-file-system` keinen anbietet, läuft der
-  Download nur im Vordergrund und das wird in der UI gesagt.
+- Stufe 1 lädt nur im Vordergrund (§3.2, §8): Byte-Offset nach jedem Stück
+  in `download_job` sichern, bei `AppState` → `active` und beim Start
+  fortsetzen, Hinweis in der UI. Echte Hintergrund-Downloads folgen als
+  Stufe 2.
+- Auflösen ohne Konto (`skipAuth`); nur wenn YouTube das Video als
+  Mitgliedervideo ablehnt, erneut mit der angemeldeten Sitzung (gleiche
+  Erkennung wie seit #130 bei der Wiedergabe).
 - Abgelaufene Stream-URL (HTTP 403 nach ~6 h): Job erneut auflösen und mit
   Byte-Offset fortsetzen, statt neu zu beginnen.
 - Untertitel (Originalsprache + Gerätesprache, **keine** `tlang`-Spuren wegen
@@ -245,9 +309,11 @@ documents/downloads/videos/<id>/
 
 ### Phase 3 – Wiedergabe
 
-- `modules/media-server`: dateibasierte Route (`registerFile`) mit `Range`
-  über `FileHandle`; Downloads beim Abspielen unter einem eigenen Präfix
-  registrieren und danach wieder freigeben.
+- iOS: `modules/media-server` bekommt eine dateibasierte Route
+  (`registerFile`) mit `Range` über `FileHandle`; Downloads beim Abspielen
+  unter einem eigenen Präfix registrieren und danach wieder freigeben.
+- Android: kein Server, die Segmente zeigen auf `file://` (§3.2). Zuerst auf
+  dem Emulator bestätigen; schlägt das fehl, lokale DASH-MPD.
 - `PlaybackLadder`: neue Art `"offline"` an erster Stelle, unabhängig vom
   Modus. VLC bekommt die lokalen Dateien nicht (kann den `data:`-Master nicht
   öffnen, siehe Kommentar in `PlaybackLadder.ts`); bei VLC-Auswahl spielt
@@ -272,7 +338,8 @@ documents/downloads/videos/<id>/
   (Herunterladen / Fortschritt / Heruntergeladen); Tippen auf
   „Heruntergeladen“ öffnet „Download löschen“.
 - Qualitäts-Sheet (Bottom Sheet, wie `PhoneVideoSettingsSheet`) mit Größe je
-  Stufe und „Auswahl merken“. Accessibility-Hinweis aus
+  Stufe und „Auswahl merken“; 1080p vorausgewählt, 1440p/2160p nur auf
+  AV1-fähigen Geräten. Accessibility-Hinweis aus
   `gorhom-sheet-accessibility` beachten.
 - Download-Tab (`DownloadScreen.tsx`): Segmente „Videos“ / „Musik“, Sortierung
   nach `downloadedAt`, Gesamtgröße und freier Speicher oben, Mehrfachauswahl
@@ -280,7 +347,9 @@ documents/downloads/videos/<id>/
   Musik-Player.
 - `ActiveDownloadScreen`: Pause, Fortsetzen, Abbrechen, Fehlergrund,
   „Erneut versuchen“.
-- Einstellungen: Standardqualität, „Nur über WLAN“, „Alle Downloads löschen“.
+- Einstellungen: Standardqualität (Default 1080p), „Nur über WLAN“, „Alle
+  Downloads löschen“.
+- Hinweis, dass Downloads nur bei geöffneter App laufen (Stufe 1).
 - Offline-Hinweis (`OfflineNotice`) verlinkt auf den Download-Tab.
 - Alle neuen Texte in `src/localization/en.ts` und `de.ts` mit stabilen Keys
   unter `downloads.*`; keine zusammengesetzten Sätze, Größen über
@@ -311,33 +380,37 @@ documents/downloads/videos/<id>/
 | 4     | UI + Lokalisierung        | 2–3 Tage | 2, 3              |
 | 5     | Prüfung                   | 2 Tage   | alle              |
 
-Ein sinnvoller erster PR nach Phase 0: **Hotfix für den Video-Knopf**, der
-bis zur Fertigstellung entweder ausgeblendet wird oder ehrlich „Audio
-herunterladen“ heißt.
+Der Hotfix für den Video-Knopf ist mit #136 erledigt (er heißt bis zur
+Fertigstellung „Audio herunterladen“), Range-Downloads für Musik mit #137.
 
 ## 7. Risiken
 
-| Risiko                                              | Gegenmaßnahme                                                                       |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| AVPlayer akzeptiert `file://`-Segmente nicht        | Bestätigt (§3.1); Segmente über `media-server` auf `127.0.0.1`                      |
-| ExoPlayer akzeptiert `file://`-Segmente nicht       | Auf dem Emulator prüfen; sonst lokale DASH-MPD                                      |
-| YouTube drosselt vollständige Downloads             | Bestätigt (§3.1); `Range`-Stücke zu 10 MB mit `VISIONOS`                            |
-| Stream-URLs laufen während langer Downloads ab      | Neu auflösen und mit Offset fortsetzen                                              |
-| Bot-Check / PoToken verhindert das Auflösen         | Gleiche Diagnose wie bei Wiedergabefehlern; Job bleibt `failed` mit Grund und Retry |
-| Speicher läuft voll                                 | Freien Speicher vor dem Start mit `estimateDownloadSize` vergleichen                |
-| Migration auf bestehenden Installationen            | Additive Spalten mit Default, Recovery-Pfad testen                                  |
-| iOS-Hintergrund-Downloads werden vom System beendet | Resume-Daten persistent; beim Start automatisch fortsetzen                          |
+| Risiko                                             | Gegenmaßnahme                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| AVPlayer akzeptiert `file://`-Segmente nicht       | Bestätigt (§3.1); Segmente über `media-server` auf `127.0.0.1`                      |
+| ExoPlayer akzeptiert `file://`-Segmente nicht      | Laut Code unwahrscheinlich (§3.2); Emulatortest in Phase 3, sonst lokale DASH-MPD   |
+| YouTube drosselt vollständige Downloads            | Bestätigt (§3.1); `Range`-Stücke zu 10 MB mit `VISIONOS`                            |
+| Stream-URLs laufen während langer Downloads ab     | Neu auflösen und mit Offset fortsetzen                                              |
+| Bot-Check / PoToken verhindert das Auflösen        | Gleiche Diagnose wie bei Wiedergabefehlern; Job bleibt `failed` mit Grund und Retry |
+| Speicher läuft voll                                | Freien Speicher vor dem Start mit `estimateDownloadSize` vergleichen                |
+| Migration auf bestehenden Installationen           | Additive Spalten mit Default, Recovery-Pfad testen                                  |
+| Download bricht beim Wechsel in den Hintergrund ab | Stufe 1: Offset je Stück persistent, Fortsetzen bei Rückkehr; Stufe 2 nativ         |
+| AV1-Download spielt ruckelig oder gar nicht        | Nur bei Hardware-Decoder anbieten (§3.2); avc1 bis 1080p bleibt Standard            |
 
-## 8. Offene Entscheidungen
+## 8. Entscheidungen (17.12.2026)
 
-1. **Standardqualität:** Vorschlag 720p (gute Balance aus Größe und Bild).
-2. **AV1 für 1440p/2160p:** Vorschlag nein in Stufe 1; Phone-Decoder sind
-   uneinheitlich, und ein heruntergeladenes Video muss sicher abspielen.
-3. **Mehrere Audiospuren (Synchronisation):** Vorschlag nur die
-   Originalsprache bzw. die bevorzugte Sprache; weitere Spuren später.
-4. **Signierte Wiedergabe:** Downloads ohne Konto auflösen (`skipAuth` wie bei
-   Audio), damit sie nicht an die Sitzung gebunden sind. Mitgliedervideos sind
-   dann nicht ladbar; das ist akzeptabel.
+1. **Standardqualität: 1080p.** Höchste `avc1`-Stufe; fehlt sie, wird die
+   nächstniedrigere vorausgewählt. Die Größe steht im Sheet.
+2. **AV1 für 1440p/2160p: ja, auf fähigen Geräten.** Nur mit
+   Hardware-Decoder (§3.2); sonst endet das Sheet bei 1080p.
+3. **Mehrere Audiospuren:** nur die Originalsprache bzw. die bevorzugte
+   Sprache; weitere Spuren später. (Vorschlag übernommen.)
+4. **Konto:** ohne Konto auflösen (`skipAuth` wie bei Audio), damit
+   Downloads nicht an die Sitzung gebunden sind; nur Mitgliedervideos über
+   die angemeldete Sitzung, wie bei der Wiedergabe seit #130.
+5. **Hintergrund:** Stufe 1 lädt im Vordergrund und setzt automatisch fort;
+   echte Hintergrund-Downloads (iOS-Background-Session, Android
+   Foreground-Service) sind Stufe 2.
 
 ## 9. Abgrenzung zu anderen Oberflächen
 
@@ -350,3 +423,51 @@ herunterladen“ heißt.
 - **AirPlay:** ein lokales HLS wird nicht per AirPlay-Video übertragen (das
   Apple TV erreicht keine `file://`-URLs); siehe `AIRPLAY_SUPPORT_PLAN.md`.
   Bei Downloads gilt dort derselbe Fallback wie für das generierte HLS.
+
+## 10. Umsetzungsstand (17.12.2026)
+
+Branch `feat/video-downloads`, drei Commits (Schema/Modell, Prozessor/
+Wiedergabe, Oberfläche).
+
+| Baustein                         | Datei                                                                     | Stand                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migration `0005_video_downloads` | `src/downloader/drizzle/`, `schema.ts`                                    | Neue Spalten in `video`, Tabelle `download_job`; Altbestand wird `kind = audio` (Test in `database-recovery.test.mjs`).                     |
+| Reine Logik                      | `src/downloader/videoDownloadModel.ts`                                    | Formatwahl, Größe, Offline-Playlists, Master, Warteschlange, UI-Zustand; Tests in `video-download-model.test.mjs`.                          |
+| Prozessor                        | `src/downloader/VideoDownloadManager.ts`, `chunkedDownload.ts`            | Persistente Warteschlange, `Range`-Stücke mit Fortsetzen ab Dateigröße, Neuauflösen bei HTTP 403, Untertitel, Cover, Speicherprüfung.       |
+| Wiedergabe                       | `src/downloader/OfflinePlayback.ts`, `useVideoDetails.ts`                 | Download hat Vorrang vor jeder Quelle; offline keine YouTube-Anfrage; defekter Download → Streaming.                                        |
+| Lokaler Server (iOS)             | `modules/media-server` (`registerFile`), `src/utils/MediaServerLease.ts`  | Datei-Route liest Byte-Bereiche in 1-MB-Schritten per `FileHandle`; SABR und Downloads teilen sich den Server über eine Lease.              |
+| Oberfläche                       | `VideoDownloadSheetContext.tsx`, `VideoDownloadSheetContent.tsx`, Screens | Sheet (Qualität, Größe, merken), Zustand am Knopf, Download-Tab Videos/Musik, aktive Downloads, Einstellungen, Offline-Hinweis → Downloads. |
+
+Abweichungen und bewusste Lücken gegenüber den Phasen:
+
+- **Playlists aus dem lokalen `sidx`:** statt `info.toHLS()` beim Download
+  liest der Prozessor den Segment-Index aus der heruntergeladenen Datei
+  (`Mp4SidxParser`) und schreibt die Media-Playlists selbst. Das braucht kein
+  Netz und umgeht die DRC-Rendition aus §3.1 vollständig.
+- **iOS spielt alles über den lokalen Server** (auch Master und Playlists),
+  Android über `data:`-Master und `file://`-Playlists und -Segmente.
+- **`fileUrl` eines Video-Downloads zeigt auf `audio.m4a`.** Der Musik-Player
+  und Siri spielen ihn so offline als Audio. Die Watch-Übertragung filtert
+  `kind = video` heraus (§9).
+- **Nicht umgesetzt in Stufe 1:** SponsorBlock-Segmente speichern (Spalte
+  `sponsorBlockJson` entfällt vorerst), „Nur über WLAN“, Wiedergabeposition
+  und Watch-History offline puffern und nachreichen, Mehrfachauswahl zum
+  Löschen im Download-Tab, Maestro-Flow.
+- **Neu:** „Erneut herunterladen“ im Sheet eines fertigen Downloads.
+
+Prüfstand (17.12.2026):
+
+- Lint, `typecheck`, `typecheck:platforms` und `npm test` (892 Tests) grün.
+- **Mac, AVFoundation:** ein mit dem neuen Modell geladener Download
+  (`aqz-KE-bpKQ`, 480p, 42 MB in 5 s über `Range`-Stücke) spielt über
+  `LocalMediaServer.registerFile`, sowohl mit HTTP-Master als auch mit
+  `data:`-Master; Sprung auf 400 s spielt weiter, `Range`-Antwort korrekt
+  (`206 bytes 4-11/…`). Eine WebVTT-Rendition erscheint in der
+  Legible-Gruppe und lässt sich auswählen.
+- **Android-Emulator: nicht gelaufen.** Release-APK (Phone-Prebuild) ist
+  gebaut; die Installation hing, weil der Host swappte (Load 50–110, Swap
+  7,3 von 8 GB, zusätzlich ein zweiter, hängender Emulator). Offen bleiben
+  damit: `file://`-Segmente mit Byte-Range in ExoPlayer, Download und
+  Pause/Fortsetzen in der App, Offline-Start aus dem Download-Tab.
+- Offen außerdem: iOS-Simulator/iPhone in der App, PiP und Hintergrund-Audio,
+  AV1-Download auf einem Gerät mit Hardware-Decoder.

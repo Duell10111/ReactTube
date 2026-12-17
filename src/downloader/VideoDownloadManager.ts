@@ -268,7 +268,8 @@ export class VideoDownloadManager {
   kick() {
     if (!this.started || this.running || this.kickPending) return;
     if (!this.deps.youtube) return;
-    if (AppState.currentState !== "active") return;
+    // Only a backgrounded app waits; `unknown` at launch must not block.
+    if (AppState.currentState === "background") return;
     this.kickPending = true;
     getDownloadJobs()
       .then(jobs => {
@@ -323,6 +324,13 @@ export class VideoDownloadManager {
   private async run(job: DownloadJob) {
     const control = new DownloadControl();
     this.running = {videoId: job.videoId, control};
+    // Paused or cancelled between choosing the job and starting it.
+    const current = await getDownloadJob(job.videoId);
+    if (current?.state !== "queued") {
+      this.running = undefined;
+      this.kick();
+      return;
+    }
     await updateDownloadJob(job.videoId, {state: "running", error: null});
     try {
       await this.download(job, control);
@@ -332,8 +340,8 @@ export class VideoDownloadManager {
       LOGGER.info(`Video download completed for ${job.videoId}`);
     } catch (error) {
       if (error instanceof DownloadStoppedError || control.isStopped) {
-        const current = await getDownloadJob(job.videoId);
-        if (!current) {
+        const remaining = await getDownloadJob(job.videoId);
+        if (!remaining) {
           // Cancelled: the job row is gone, so are its files.
           this.removePartialFiles(job.videoId);
         }
