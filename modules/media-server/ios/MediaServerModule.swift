@@ -48,6 +48,12 @@ public class MediaServerModule: Module {
       self.server.registerText(path: path, body: body, contentType: contentType)
     }
 
+    Function("registerFile") { (path: String, fileUri: String, contentType: String) in
+      // Accepts `file://` URIs as expo-file-system hands them out, and plain paths.
+      let url = URL(string: fileUri).flatMap { $0.isFileURL ? $0 : nil } ?? URL(fileURLWithPath: fileUri)
+      self.server.registerFile(path: path, fileURL: url, contentType: contentType)
+    }
+
     Function("registerStreamPrefix") { (prefix: String) in
       self.lock.lock()
       self.registeredPrefixes.insert(prefix)

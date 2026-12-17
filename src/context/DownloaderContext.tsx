@@ -4,6 +4,8 @@ import {
   ReactNode,
   useContext,
   useEffect,
+  useRef,
+  useState,
 } from "react";
 
 import DatabaseRecoveryComponent from "../components/general/DatabaseRecoveryComponent";
@@ -14,13 +16,18 @@ import useDownloadProcessor, {
 // @ts-ignore Ignore atm as not relevant for Android
 import useWatchSync from "../hooks/watchSync/useWatchSync";
 
+import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {useDatabaseMigration} from "@/downloader/DownloadDatabaseOperations";
+import {VideoDownloadManager} from "@/downloader/VideoDownloadManager";
+import {useSubtitleTranslationLanguages} from "@/hooks/video/useSubtitleChoices";
 import {useTranslation} from "@/localization";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 interface DownloaderContextValue {
   currentDownloads: MutableRefObject<DownloadRef>;
   download: (id: string) => Promise<void>;
+  /** Video downloads; missing on TV, which has no local database. */
+  videoDownloads?: VideoDownloadManager;
 }
 
 // TODO: Create some placeholder functions that generate warnings
@@ -65,6 +72,32 @@ function InitializedDownloaderContext({
 }: DownloaderContextProps & {recovered: boolean}) {
   const {t} = useTranslation();
   const {downloadRefs, download} = useDownloadProcessor();
+  const youtube = useYoutubeContext();
+  const signedInYoutube = useYoutubeTVContext();
+  const subtitleLanguages = useSubtitleTranslationLanguages();
+  const subtitleLanguagesRef = useRef(subtitleLanguages);
+  subtitleLanguagesRef.current = subtitleLanguages;
+  const [videoDownloads] = useState(
+    () =>
+      new VideoDownloadManager({
+        subtitleLanguages: () => subtitleLanguagesRef.current,
+      }),
+  );
+
+  useEffect(() => {
+    videoDownloads.setDependencies({
+      youtube,
+      signedInYoutube,
+      subtitleLanguages: () => subtitleLanguagesRef.current,
+    });
+  }, [videoDownloads, youtube, signedInYoutube]);
+
+  useEffect(() => {
+    videoDownloads.start().catch(error => {
+      console.warn("Video download queue could not start: ", error);
+    });
+    return () => videoDownloads.stop();
+  }, [videoDownloads]);
 
   useEffect(() => {
     if (recovered) {
@@ -80,6 +113,7 @@ function InitializedDownloaderContext({
       value={{
         download,
         currentDownloads: downloadRefs,
+        videoDownloads,
       }}
       children={children}
     />
