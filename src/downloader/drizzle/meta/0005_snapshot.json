@@ -168,23 +168,15 @@
           "name": "playlist_import_entry_link_id_playlist_import_link_id_fk",
           "tableFrom": "playlist_import_entry",
           "tableTo": "playlist_import_link",
-          "columnsFrom": [
-            "link_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["link_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "playlist_import_entry_link_id_source_key_occurrence_pk": {
-          "columns": [
-            "link_id",
-            "source_key",
-            "occurrence"
-          ],
+          "columns": ["link_id", "source_key", "occurrence"],
           "name": "playlist_import_entry_link_id_source_key_occurrence_pk"
         }
       },
@@ -311,12 +303,8 @@
           "name": "playlist_videos_playlist_id_playlist_id_fk",
           "tableFrom": "playlist_videos",
           "tableTo": "playlist",
-          "columnsFrom": [
-            "playlist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["playlist_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "cascade"
         },
@@ -324,22 +312,15 @@
           "name": "playlist_videos_video_id_video_id_fk",
           "tableFrom": "playlist_videos",
           "tableTo": "video",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["video_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "playlist_videos_playlist_id_video_id_pk": {
-          "columns": [
-            "playlist_id",
-            "video_id"
-          ],
+          "columns": ["playlist_id", "video_id"],
           "name": "playlist_videos_playlist_id_video_id_pk"
         }
       },

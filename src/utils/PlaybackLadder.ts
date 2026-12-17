@@ -18,6 +18,7 @@ import type {PlaybackMode} from "@/utils/PlaybackSource";
 
 /** How a step is identified — for logging and display. */
 export type PlaybackSourceKind =
+  | "offline"
   | "vlc"
   | "sabr-hls"
   | "generated-hls"
@@ -38,6 +39,8 @@ export interface PlaybackStep {
 
 export function describeSourceKind(kind: PlaybackSourceKind): string {
   switch (kind) {
+    case "offline":
+      return "Download";
     case "vlc":
       return "VLC";
     case "sabr-hls":
@@ -95,7 +98,9 @@ export function buildPlaybackLadder(
   mode: PlaybackMode = "generated",
   player: PlaybackPlayer = "native",
 ): PlaybackStep[] {
+  // A download plays outside the ladder (see `useVideoDetails`).
   const byKind: Record<PlaybackSourceKind, string | undefined> = {
+    offline: undefined,
     vlc: sources.vlc?.videoUrl,
     "sabr-hls": sources.sabrHlsUrl,
     "generated-hls": sources.generatedHlsUrl,

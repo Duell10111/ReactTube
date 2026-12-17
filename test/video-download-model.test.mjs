@@ -7,17 +7,20 @@ import {
   chooseDownloadAudio,
   chooseDownloadFormats,
   chooseDownloadSubtitles,
+  downloadErrorCode,
   estimateDownloadBytes,
   jobStateAfterError,
   nextDownloadJob,
   offlineManifestFiles,
   parseOfflineManifest,
+  rememberedDownloadQuality,
   renderOfflineMaster,
   renderOfflineMediaPlaylist,
   renderOfflineSubtitlePlaylist,
   resolveOfflinePlaylist,
   restoredJobState,
   resumeOffset,
+  videoDownloadStatus,
 } from "../src/downloader/videoDownloadModel.ts";
 
 const indexed = {
@@ -278,4 +281,31 @@ test("stores the original subtitle track and the UI language, no translations", 
     tracks[2],
   ]);
   assert.deepEqual(chooseDownloadSubtitles([], ["de"]), []);
+});
+
+test("derives the download button state from queue and library", () => {
+  assert.equal(videoDownloadStatus(undefined, undefined), "none");
+  assert.equal(videoDownloadStatus({state: "running"}, undefined), "running");
+  assert.equal(
+    videoDownloadStatus(undefined, {kind: "video", fileUrl: "x/audio.m4a"}),
+    "downloaded",
+  );
+  // A music download of the same video is not a video download.
+  assert.equal(
+    videoDownloadStatus(undefined, {kind: "audio", fileUrl: "x/audio.mp4"}),
+    "none",
+  );
+  assert.equal(
+    videoDownloadStatus({state: "paused"}, {kind: "video", fileUrl: "x"}),
+    "paused",
+  );
+});
+
+test("reads the error code and the remembered quality", () => {
+  assert.equal(downloadErrorCode("notEnoughSpace: needs 5"), "notEnoughSpace");
+  assert.equal(downloadErrorCode("HTTP 500"), "failed");
+  assert.equal(downloadErrorCode(null), "failed");
+  assert.equal(rememberedDownloadQuality(720), 720);
+  assert.equal(rememberedDownloadQuality("ask"), undefined);
+  assert.equal(rememberedDownloadQuality(undefined), undefined);
 });

@@ -28,6 +28,10 @@ class MediaServerWebModule extends NativeModule<MediaServerModuleEvents> {
     throw new Error("The local media server is not available on web");
   }
 
+  registerFile(): void {
+    throw new Error("The local media server is not available on web");
+  }
+
   registerStreamPrefix(): void {
     throw new Error("The local media server is not available on web");
   }

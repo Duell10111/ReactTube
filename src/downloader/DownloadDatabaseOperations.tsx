@@ -231,6 +231,12 @@ export async function deleteVideoLocalFileReferences(
     .set({
       fileUrl: null,
       coverUrl: coverURLReplacement ?? null,
+      // The row stays for playlist memberships; it no longer is a download.
+      kind: "audio",
+      qualityHeight: null,
+      sizeBytes: null,
+      downloadedAt: null,
+      manifestJson: null,
     })
     .where(eq(schema.videos.id, id))
     .execute();
@@ -404,6 +410,97 @@ export function usePlaylists() {
 export function usePlaylist(id: string) {
   const {data} = useLiveQuery(
     db.select().from(schema.playlists).where(eq(schema.playlists.id, id)),
+  );
+  return data?.[0];
+}
+
+// Video downloads
+
+/** Stores a finished video download, replacing an older download of it. */
+export async function saveVideoDownload(
+  values: schema.VideoInsert & {kind: "video"},
+) {
+  const {id: _id, ...update} = values;
+  await db
+    .insert(schema.videos)
+    .values(values)
+    .onConflictDoUpdate({target: schema.videos.id, set: update})
+    .execute();
+}
+
+export function useDownloadedVideoRows() {
+  const {data} = useLiveQuery(
+    db
+      .select()
+      .from(schema.videos)
+      .where(isNotNull(schema.videos.fileUrl))
+      .orderBy(desc(schema.videos.downloadedAt)),
+  );
+  return data;
+}
+
+// Download queue
+
+export async function getDownloadJobs() {
+  return db.select().from(schema.downloadJobs).execute();
+}
+
+export async function getDownloadJob(videoId: string) {
+  const result = await db
+    .select()
+    .from(schema.downloadJobs)
+    .where(eq(schema.downloadJobs.videoId, videoId))
+    .limit(1)
+    .execute();
+  return result[0];
+}
+
+export async function insertDownloadJob(job: schema.DownloadJob) {
+  const {videoId: _videoId, ...update} = job;
+  await db
+    .insert(schema.downloadJobs)
+    .values(job)
+    .onConflictDoUpdate({target: schema.downloadJobs.videoId, set: update})
+    .execute();
+}
+
+export async function updateDownloadJob(
+  videoId: string,
+  update: Partial<Omit<schema.DownloadJob, "videoId">>,
+) {
+  await db
+    .update(schema.downloadJobs)
+    .set(update)
+    .where(eq(schema.downloadJobs.videoId, videoId))
+    .execute();
+}
+
+export async function deleteDownloadJob(videoId: string) {
+  await db
+    .delete(schema.downloadJobs)
+    .where(eq(schema.downloadJobs.videoId, videoId))
+    .execute();
+}
+
+export function useDownloadJobs() {
+  const {data} = useLiveQuery(
+    db
+      .select()
+      .from(schema.downloadJobs)
+      .orderBy(schema.downloadJobs.createdAt),
+  );
+  return data;
+}
+
+/** The library row of one video, updated live. */
+export function useVideoRow(id: string | undefined) {
+  const {data} = useLiveQuery(
+    db
+      .select()
+      .from(schema.videos)
+      .where(eq(schema.videos.id, id ?? ""))
+      .limit(1),
+    [id],
   );
   return data?.[0];
 }

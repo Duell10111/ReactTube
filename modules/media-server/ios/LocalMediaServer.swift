@@ -81,6 +81,8 @@ public final class LocalMediaServer {
   private var connections: [ObjectIdentifier: NWConnection] = [:]
 
   private var texts: [String: MediaServerResponse] = [:]
+  /// Downloaded media served from disk, so a large file never sits in memory.
+  private var files: [String: (url: URL, contentType: String)] = [:]
   private var streamPrefixes: [String] = []
   private var provider: MediaServerProvider?
 
@@ -152,6 +154,7 @@ public final class LocalMediaServer {
     let open = connections
     connections.removeAll()
     texts.removeAll()
+    files.removeAll()
     streamPrefixes.removeAll()
     provider = nil
     lock.unlock()
@@ -174,6 +177,14 @@ public final class LocalMediaServer {
     lock.unlock()
   }
 
+  /// Serves a file from disk under `path`, honouring `Range` without loading
+  /// the whole file — the downloaded videos (several hundred MB each).
+  public func registerFile(path: String, fileURL: URL, contentType: String) {
+    lock.lock()
+    files[normalize(path)] = (fileURL, contentType)
+    lock.unlock()
+  }
+
   /// Marks a path prefix as provider-backed: everything under it is asked for on
   /// demand rather than stored. This is how the SABR segments are served.
   public func registerStreamPrefix(_ prefix: String, provider: @escaping MediaServerProvider) {
@@ -189,6 +200,7 @@ public final class LocalMediaServer {
   public func unregisterAll() {
     lock.lock()
     texts.removeAll()
+    files.removeAll()
     streamPrefixes.removeAll()
     provider = nil
     lock.unlock()
@@ -200,6 +212,7 @@ public final class LocalMediaServer {
     let descendant = root.hasSuffix("/") ? root : root + "/"
     lock.lock()
     texts = texts.filter { $0.key != root && !$0.key.hasPrefix(descendant) }
+    files = files.filter { $0.key != root && !$0.key.hasPrefix(descendant) }
     streamPrefixes.removeAll { $0 == root || $0.hasPrefix(descendant) }
     if streamPrefixes.isEmpty {
       provider = nil
@@ -294,12 +307,18 @@ public final class LocalMediaServer {
 
     lock.lock()
     let stored = texts[request.path]
+    let file = files[request.path]
     let isStream = streamPrefixes.contains { request.path.hasPrefix($0) }
     let provider = self.provider
     lock.unlock()
 
     if let stored {
       respond(with: stored, to: request, on: connection)
+      return
+    }
+
+    if let file {
+      respond(withFile: file.url, contentType: file.contentType, to: request, on: connection)
       return
     }
 
@@ -379,6 +398,99 @@ public final class LocalMediaServer {
       extraHeaders: headers,
       body: request.method == "HEAD" ? Data() : body
     )
+  }
+
+  /// Bytes read from disk and written per step, so memory stays flat even
+  /// when a client asks for a whole file.
+  private static let fileChunkBytes = 1024 * 1024
+
+  /// Writes a file range out in steps of `fileChunkBytes`, honouring `Range`
+  /// and `HEAD`.
+  private func respond(withFile url: URL, contentType: String, to request: HTTPRequest, on connection: NWConnection) {
+    guard
+      let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+      let total = (attributes[.size] as? NSNumber)?.intValue,
+      let handle = try? FileHandle(forReadingFrom: url)
+    else {
+      send(status: 404, reason: "Not Found", to: connection)
+      return
+    }
+
+    var status = 200
+    var reason = "OK"
+    var range = 0..<total
+    var headers: [String: String] = [
+      "Content-Type": contentType,
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "no-store"
+    ]
+
+    if let requested = request.range {
+      guard let resolved = requested.resolve(totalLength: total) else {
+        try? handle.close()
+        send(
+          status: 416,
+          reason: "Range Not Satisfiable",
+          to: connection,
+          extraHeaders: ["Content-Range": "bytes */\(total)"]
+        )
+        return
+      }
+      status = 206
+      reason = "Partial Content"
+      range = resolved
+      headers["Content-Range"] = "bytes \(resolved.lowerBound)-\(resolved.upperBound - 1)/\(total)"
+    }
+
+    headers["Content-Length"] = String(range.count)
+    headers["Connection"] = "keep-alive"
+
+    var head = "HTTP/1.1 \(status) \(reason)\r\n"
+    for (name, value) in headers.sorted(by: { $0.key < $1.key }) {
+      head += "\(name): \(value)\r\n"
+    }
+    head += "\r\n"
+
+    if request.method == "HEAD" || range.isEmpty {
+      try? handle.close()
+      connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+      return
+    }
+
+    connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+    sendFileChunks(handle: handle, from: range.lowerBound, until: range.upperBound, on: connection)
+  }
+
+  /// Sends the next piece once the previous one was handed to the network, so
+  /// a slow reader never makes the server buffer the whole range.
+  private func sendFileChunks(handle: FileHandle, from offset: Int, until end: Int, on connection: NWConnection) {
+    guard offset < end else {
+      try? handle.close()
+      return
+    }
+    let length = min(Self.fileChunkBytes, end - offset)
+    let data: Data
+    do {
+      try handle.seek(toOffset: UInt64(offset))
+      data = try handle.read(upToCount: length) ?? Data()
+    } catch {
+      try? handle.close()
+      connection.cancel()
+      return
+    }
+    guard data.count == length else {
+      // The file shrank under us; the promised length cannot be met.
+      try? handle.close()
+      connection.cancel()
+      return
+    }
+    connection.send(content: data, completion: .contentProcessed { [weak self] error in
+      guard error == nil, let self else {
+        try? handle.close()
+        return
+      }
+      self.sendFileChunks(handle: handle, from: offset + length, until: end, on: connection)
+    })
   }
 
   private func send(

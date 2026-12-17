@@ -1,10 +1,19 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {Platform} from "react-native";
 // @ts-ignore
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
 import {useAppData} from "@/context/AppDataContext";
 import {useNetworkStatus} from "@/context/NetworkContext";
 import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
+import {
+  canPlayOfflineHls,
+  findOfflineVideo,
+  offlineVideoInfo,
+  prepareOfflineSource,
+  type OfflineSource,
+  type OfflineVideo,
+} from "@/downloader/OfflinePlayback";
 import {HorizontalData} from "@/extraction/ShelfExtraction";
 import {ElementData, YTVideoInfo} from "@/extraction/Types";
 import {
@@ -42,6 +51,7 @@ import {getPlaybackCapabilities} from "@/utils/PlaybackCapabilities";
 import {describeStreamingData} from "@/utils/PlaybackDiagnostics";
 import {
   buildPlaybackLadder,
+  describeSourceKind,
   sameLadder,
   type PlaybackStep,
 } from "@/utils/PlaybackLadder";
@@ -315,6 +325,13 @@ type AutomaticVideoState = AutomaticPlaybackState<AutomaticVideoSource> & {
   sessionOrderSize: number;
 };
 
+interface OfflineDownloadState {
+  videoId?: string;
+  status: "checking" | "none" | "ready" | "broken";
+  video?: OfflineVideo;
+  step?: PlaybackStep;
+}
+
 export interface VideoDetailsOptions {
   /**
    * The player is (or was, during this AirPlay session) on an AirPlay device.
@@ -432,6 +449,92 @@ export default function useVideoDetails(
   // TODO: Consider replacing this with a function.
   const [refresh, setRefresh] = useState<boolean>(false);
 
+  /**
+   * A downloaded video always plays from its files, also when online
+   * (docs/plans/VIDEO_DOWNLOADS_PLAN.md, phase 3). Streaming only takes over
+   * when the download turns out to be broken.
+   */
+  const downloadVideoId =
+    typeof videoId === "string"
+      ? videoId
+      : (videoId.payload?.videoId as string | undefined);
+  const offlineCapable = !!downloadVideoId && client !== "TV" && !Platform.isTV;
+  const [download, setDownload] = useState<OfflineDownloadState>({
+    videoId: downloadVideoId,
+    status: offlineCapable ? "checking" : "none",
+  });
+  // Until the check for this video ran, nothing may start streaming.
+  const downloadStatus: OfflineDownloadState["status"] =
+    download.videoId === downloadVideoId
+      ? download.status
+      : offlineCapable
+        ? "checking"
+        : "none";
+  const offlineVideo = downloadStatus === "ready" ? download.video : undefined;
+  const offlineStep = downloadStatus === "ready" ? download.step : undefined;
+  const network = useNetworkStatus();
+  const networkDownRef = useRef(false);
+  networkDownRef.current = network.offline || network.connectionLost;
+
+  useEffect(() => {
+    if (!offlineCapable || !downloadVideoId || !canPlayOfflineHls()) {
+      setDownload({videoId: downloadVideoId, status: "none"});
+      return;
+    }
+    let active = true;
+    let source: OfflineSource | undefined;
+    setDownload({videoId: downloadVideoId, status: "checking"});
+    findOfflineVideo(downloadVideoId)
+      .then(async ({video, broken}) => {
+        if (!active) return;
+        if (!video) {
+          if (broken) {
+            LOGGER.warn(`Download of ${downloadVideoId} is broken, streaming`);
+          }
+          setDownload({
+            videoId: downloadVideoId,
+            status: broken ? "broken" : "none",
+          });
+          return;
+        }
+        const prepared = await prepareOfflineSource(video);
+        if (!active) {
+          prepared.dispose();
+          return;
+        }
+        source = prepared;
+        setDownload({
+          videoId: downloadVideoId,
+          status: "ready",
+          video,
+          step: {
+            uri: prepared.uri,
+            kind: "offline",
+            label: describeSourceKind("offline"),
+          },
+        });
+      })
+      .catch(reason => {
+        LOGGER.warn(`Download of ${downloadVideoId} cannot play: `, reason);
+        if (active) setDownload({videoId: downloadVideoId, status: "broken"});
+      });
+    return () => {
+      active = false;
+      source?.dispose();
+    };
+  }, [downloadVideoId, offlineCapable]);
+
+  /** The player could not play the download: stream instead. */
+  const reportOfflineFailure = useCallback(
+    (reason: string) => {
+      LOGGER.warn(
+        `Download of ${downloadVideoId} did not play (${reason}) — streaming instead.`,
+      );
+      setDownload({videoId: downloadVideoId, status: "broken"});
+    },
+    [downloadVideoId],
+  );
+
   useEffect(() => {
     let active = true;
     const sameVideo = startVideoRef.current === videoId;
@@ -460,7 +563,7 @@ export default function useVideoDetails(
         (positionRef.current !== undefined || previous.fromPlayback),
     }));
 
-    if (!youtube) {
+    if (downloadStatus === "checking") {
       return () => {
         active = false;
       };
@@ -488,6 +591,48 @@ export default function useVideoDetails(
         if (feed) setWatchNextFeed(feed);
       }
     };
+
+    if (offlineVideo && downloadVideoId) {
+      const local = offlineVideoInfo(offlineVideo);
+      publish(local);
+      setLoading(false);
+      // Online, comments and recommendations still come from YouTube; the
+      // source stays the download. Offline, no request is made at all.
+      if (youtube && !networkDownRef.current) {
+        youtube
+          .getInfo(downloadVideoId)
+          .then(info => {
+            if (!active) return;
+            videoRef.current = info;
+            const parsed = getElementDataFromVideoInfo(info);
+            publish({
+              ...parsed,
+              chapters: parsed.chapters?.length
+                ? parsed.chapters
+                : local.chapters,
+              quality_tiers: local.quality_tiers,
+              hls_manifest_url: undefined,
+              generated_hls_url: undefined,
+              sabr_hls_url: undefined,
+              vlc_source: undefined,
+              best_format: undefined,
+              expires: undefined,
+            });
+          })
+          .catch(reason =>
+            LOGGER.info(`Online details for the download failed: ${reason}`),
+          );
+      }
+      return () => {
+        active = false;
+      };
+    }
+
+    if (!youtube) {
+      return () => {
+        active = false;
+      };
+    }
 
     const tvMetadata =
       client === "TV" ? tvYoutube?.tv?.getInfo(videoId) : undefined;
@@ -688,6 +833,9 @@ export default function useVideoDetails(
     tvYoutube,
     client,
     refresh,
+    downloadStatus,
+    offlineVideo,
+    downloadVideoId,
   ]);
 
   // TODO: Add tracking again once reworked
@@ -730,6 +878,7 @@ export default function useVideoDetails(
     Boolean(appSettings.ownOverlayEnabled || appSettings.vlcEnabled);
   const extrasVideoId =
     wantsPlayerExtras &&
+    !(offlineStep && (network.offline || network.connectionLost)) &&
     videoInfo &&
     (!videoInfo.endscreen || (client !== "TV" && !videoInfo.storyboard))
       ? videoInfo.id
@@ -830,9 +979,11 @@ export default function useVideoDetails(
     autoState.session.state.phase !== "disposed"
       ? autoState
       : undefined;
-  const currentStep = automatic
-    ? automaticState?.source
-    : ladder[Math.min(ladderIndex, ladder.length - 1)];
+  const currentStep =
+    offlineStep ??
+    (automatic
+      ? automaticState?.source
+      : ladder[Math.min(ladderIndex, ladder.length - 1)]);
   const automaticSession = automaticState?.session;
   const automaticAttemptId = automaticState?.attemptId;
   const automaticCallbacks = useMemo(
@@ -944,6 +1095,7 @@ export default function useVideoDetails(
    */
   const airPlayReloadedFor = useRef<typeof videoId>(undefined);
   const automaticSourceNeedsAirPlaySwitch =
+    !offlineStep &&
     automatic &&
     preferAirPlaySources &&
     currentStep !== undefined &&
@@ -1194,20 +1346,36 @@ export default function useVideoDetails(
     /** The source currently in effect — the result of the plan phase 4.1 ladder. */
     videoUrl: currentStep?.uri,
     playbackSource: currentStep,
-    playbackLadderSize: automatic
-      ? (automaticState?.sessionOrderSize ?? 0)
-      : ladder.length,
-    playbackLadderStep: automatic
-      ? (automaticState?.index ?? 0) + 1
-      : Math.min(ladderIndex, Math.max(ladder.length - 1, 0)) + 1,
-    reportPlaybackFailure: reportFailureUnlessOffline,
-    onPlaybackActive: automatic ? automaticCallbacks.active : undefined,
-    onPlaybackAdvanced: automatic ? automaticCallbacks.advance : undefined,
-    playbackAttemptKey: automaticState
-      ? `auto:${automaticState.runId}:${automaticState.attemptId}`
-      : undefined,
+    playbackLadderSize: offlineStep
+      ? 1
+      : automatic
+        ? (automaticState?.sessionOrderSize ?? 0)
+        : ladder.length,
+    playbackLadderStep: offlineStep
+      ? 1
+      : automatic
+        ? (automaticState?.index ?? 0) + 1
+        : Math.min(ladderIndex, Math.max(ladder.length - 1, 0)) + 1,
+    reportPlaybackFailure: offlineStep
+      ? reportOfflineFailure
+      : reportFailureUnlessOffline,
+    onPlaybackActive:
+      automatic && !offlineStep ? automaticCallbacks.active : undefined,
+    onPlaybackAdvanced:
+      automatic && !offlineStep ? automaticCallbacks.advance : undefined,
+    playbackAttemptKey: offlineStep
+      ? `offline:${offlineStep.uri}`
+      : automaticState
+        ? `auto:${automaticState.runId}:${automaticState.attemptId}`
+        : undefined,
     /** Why automatic playback gave up, as a message key for the screens. */
-    playbackFailureKey: automaticPlaybackFailureKey(automatic, automaticState),
+    playbackFailureKey: offlineStep
+      ? undefined
+      : automaticPlaybackFailureKey(automatic, automaticState),
+    /** The video plays from its download. */
+    playingDownload: !!offlineStep,
+    /** A download exists but could not be played; offer to download again. */
+    downloadBroken: downloadStatus === "broken",
     reportProgress,
     startTime: resumeSeconds,
     watchNextFeed,
