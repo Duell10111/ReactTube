@@ -32,6 +32,7 @@ import {
   type MiniPlayerBounds,
 } from "./miniPlayerModel";
 
+import {setOfflineNoticeCovered} from "@/components/general/OfflineNotice";
 import {
   useVideoSession,
   type PhoneVideoSession,
@@ -214,6 +215,12 @@ function WatchSheet({
   const {reduceMotion} = useAppTheme();
   const presentation = session.presentation;
   const expanded = presentation === "expanded";
+
+  // The offline notice would cover the player's top controls.
+  useEffect(() => {
+    setOfflineNoticeCovered(expanded);
+    return () => setOfflineNoticeCovered(false);
+  }, [expanded]);
   const {width, height} = bounds.screen;
   const miniSize = getMiniPlayerSize(width, MINI_ASPECT_RATIO);
   const cornerPosition = getMiniCornerPosition(corner, bounds, miniSize);

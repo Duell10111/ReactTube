@@ -7,10 +7,28 @@ import {useTranslation} from "@/localization";
 import {navigationRef} from "@/navigation/navigationRef";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
+let noticeVisible = false;
+let playerExpanded = false;
+
+/**
+ * The expanded phone player calls this: the notice sits over the player's
+ * top controls (subtitles, settings), and a played download needs no
+ * explanation. While the player is expanded the notice is hidden and not
+ * shown again; other flash messages are left alone.
+ */
+export function setOfflineNoticeCovered(expanded: boolean) {
+  playerExpanded = expanded;
+  if (expanded && noticeVisible) {
+    noticeVisible = false;
+    hideMessage();
+  }
+}
+
 /**
  * Tells the user when the connection drops and when it returns. The offline
  * notice stays until the connection is back or the user dismisses it, so a
- * spinner that waits for the network is never left unexplained.
+ * spinner that waits for the network is never left unexplained. The expanded
+ * player is the exception, see `setOfflineNoticeCovered`.
  */
 export default function OfflineNotice() {
   const {offline} = useNetworkStatus();
@@ -20,6 +38,10 @@ export default function OfflineNotice() {
   useEffect(() => {
     if (offline) {
       shownRef.current = true;
+      if (playerExpanded) {
+        return;
+      }
+      noticeVisible = true;
       showMessage({
         type: "warning",
         message: t("network.offline.title"),
@@ -30,6 +52,9 @@ export default function OfflineNotice() {
         ),
         autoHide: false,
         hideOnPress: true,
+        onHide: () => {
+          noticeVisible = false;
+        },
         icon: "warning",
         // Touch devices keep their downloads in a tab; the notice leads there.
         onPress: Platform.isTV
@@ -45,7 +70,10 @@ export default function OfflineNotice() {
     }
     if (shownRef.current) {
       shownRef.current = false;
-      hideMessage();
+      if (noticeVisible) {
+        noticeVisible = false;
+        hideMessage();
+      }
       showMessage({
         type: "success",
         message: t("network.online.title"),
