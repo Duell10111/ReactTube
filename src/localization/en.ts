@@ -350,7 +350,7 @@ export const en = {
     "YouTube could not be reached. Check your connection and try again.",
   "network.offline.title": "You are offline",
   "network.offline.message":
-    "Downloads still play. Everything else loads again once the connection is back.",
+    "Videos and everything else load again once the connection is back.",
   "network.offline.messageDownloads":
     "Downloads still play, tap to open them. Everything else loads again once the connection is back.",
   "network.online.title": "Back online",

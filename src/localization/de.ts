@@ -358,7 +358,7 @@ export const de = {
     "YouTube war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
   "network.offline.title": "Du bist offline",
   "network.offline.message":
-    "Downloads lassen sich weiter abspielen. Alles andere lädt wieder, sobald die Verbindung zurück ist.",
+    "Videos und alles andere laden wieder, sobald die Verbindung zurück ist.",
   "network.offline.messageDownloads":
     "Downloads lassen sich weiter abspielen, tippe, um sie zu öffnen. Alles andere lädt wieder, sobald die Verbindung zurück ist.",
   "network.online.title": "Wieder online",
