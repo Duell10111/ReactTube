@@ -8,6 +8,7 @@ import PlayerTypeSelectorScreen from "../components/settings/screens/PlayerSelec
 import SettingsScreen from "../screens/SettingsScreen";
 
 import ChannelSelectorScreen from "@/components/settings/screens/ChannelSelector";
+import DownloadSettingsScreen from "@/components/settings/screens/DownloadSettings";
 import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/LoudnessNormalizationSelector";
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
 import TrackingSelector from "@/components/settings/screens/TrackingSelector";
@@ -29,6 +30,7 @@ export type SettingsStackParamList = {
   PlaybackDiagnostics: undefined;
   ChannelSelector: undefined;
   SiriSettings: undefined;
+  DownloadSettings: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -97,6 +99,13 @@ export default function SettingsNavigator() {
         component={ChannelSelectorScreen}
         options={{title: t("settings.channel")}}
       />
+      {!Platform.isTV ? (
+        <Stack.Screen
+          name={"DownloadSettings"}
+          component={DownloadSettingsScreen}
+          options={{title: t("settings.downloads")}}
+        />
+      ) : null}
       {siriSupported ? (
         <Stack.Screen
           name={"SiriSettings"}

@@ -108,6 +108,21 @@ export default function SettingsScreen({navigation}: Props) {
           )}
           onPress={() => navigate("TrackingSelector")}
         />
+        {!Platform.isTV ? (
+          <SettingsItem
+            icon={"download"}
+            iconBackground={theme.colors.success}
+            label={t("settings.downloads")}
+            value={
+              typeof appSettings.downloadQuality === "number"
+                ? t("downloads.sheet.quality", {
+                    tier: appSettings.downloadQuality,
+                  })
+                : t("settings.downloadQuality.ask")
+            }
+            onPress={() => navigate("DownloadSettings")}
+          />
+        ) : null}
         <SettingsItem
           icon={"volume-2"}
           iconBackground={theme.colors.success}
