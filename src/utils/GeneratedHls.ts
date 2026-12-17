@@ -46,6 +46,7 @@
  * on the Mac: every rendition shows up in the legible group with its `NAME`).
  */
 import {Directory, File, Paths} from "expo-file-system";
+import {Platform} from "react-native";
 
 import Logger from "@/utils/Logger";
 import {
@@ -235,10 +236,12 @@ export async function buildGeneratedHls(
       ? pinHlsMasterToQuality(fullMaster, options.fixedQuality).master
       : fullMaster;
 
-    // Percent-encoded on purpose instead of base64: `encodeURIComponent` is
-    // UTF-8 safe (track names can contain umlauts) and needs no extra
-    // dependency. Checked with AVFoundation; it is accepted.
-    const source = hlsMasterDataUri(master);
+    // Percent-encoded for AVFoundation, base64 for media3, which rejects
+    // encoded commas (see `hlsMasterDataUri`).
+    const source = hlsMasterDataUri(
+      master,
+      Platform.OS === "android" ? "base64" : "percent",
+    );
     if (options?.signal) generatedDirectories.set(source, directory);
 
     pruneOldManifests(name);

@@ -9,6 +9,7 @@ import {
   availableQualityTiers,
   fitsVideoQuality,
   fixedVideoHeight,
+  hlsMasterDataUri,
   parseVideoQuality,
   pickQualityTier,
   pinHlsMasterToQuality,
@@ -184,4 +185,21 @@ test("marks the tier that plays when the saved one is missing", () => {
   assert.equal(selectedVideoQualityOption(720, options), 720);
   assert.equal(selectedVideoQualityOption("auto", options), "auto");
   assert.equal(selectedVideoQualityOption(2160, videoQualityOptions), 2160);
+});
+
+test("hlsMasterDataUri keeps commas out of the base64 payload media3 splits", () => {
+  const master = `${MASTER}\n#EXT-X-MEDIA:TYPE=SUBTITLES,NAME="Français, Übersetzt"`;
+  const base64 = hlsMasterDataUri(master, "base64");
+  const prefix = "data:application/vnd.apple.mpegurl;base64,";
+  assert.ok(base64.startsWith(prefix));
+  const payload = base64.slice(prefix.length);
+  // media3 decodes the URI and needs exactly one "," between header and data.
+  assert.equal(decodeURIComponent(payload).includes(","), false);
+  assert.equal(Buffer.from(payload, "base64").toString("utf8"), master);
+
+  const percent = hlsMasterDataUri(master);
+  assert.equal(
+    decodeURIComponent(percent.slice(percent.indexOf(",") + 1)),
+    master,
+  );
 });
