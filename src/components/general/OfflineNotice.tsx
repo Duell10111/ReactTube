@@ -9,18 +9,32 @@ import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 let noticeVisible = false;
 let playerExpanded = false;
+/** The expanded player hid the notice or held it back; it returns after. */
+let noticePending = false;
+/** Shows the offline notice; set only while the app is offline. */
+let showOfflineNotice: (() => void) | undefined;
 
 /**
  * The expanded phone player calls this: the notice sits over the player's
  * top controls (subtitles, settings), and a played download needs no
- * explanation. While the player is expanded the notice is hidden and not
- * shown again; other flash messages are left alone.
+ * explanation. While the player is expanded the notice is hidden; once the
+ * player is collapsed or closed it returns if the app is still offline.
+ * A notice the user dismissed stays dismissed, and other flash messages are
+ * left alone.
  */
 export function setOfflineNoticeCovered(expanded: boolean) {
   playerExpanded = expanded;
-  if (expanded && noticeVisible) {
-    noticeVisible = false;
-    hideMessage();
+  if (expanded) {
+    if (noticeVisible) {
+      noticeVisible = false;
+      noticePending = true;
+      hideMessage();
+    }
+    return;
+  }
+  if (noticePending) {
+    noticePending = false;
+    showOfflineNotice?.();
   }
 }
 
@@ -38,36 +52,42 @@ export default function OfflineNotice() {
   useEffect(() => {
     if (offline) {
       shownRef.current = true;
+      showOfflineNotice = () => {
+        noticeVisible = true;
+        showMessage({
+          type: "warning",
+          message: t("network.offline.title"),
+          description: t(
+            Platform.isTV
+              ? "network.offline.message"
+              : "network.offline.messageDownloads",
+          ),
+          autoHide: false,
+          hideOnPress: true,
+          onHide: () => {
+            noticeVisible = false;
+          },
+          icon: "warning",
+          // Touch devices keep their downloads in a tab; the notice leads there.
+          onPress: Platform.isTV
+            ? undefined
+            : () => {
+                if (navigationRef.isReady()) {
+                  // @ts-ignore The tab route is nested in the root "Home" route.
+                  navigationRef.navigate("Home", {screen: "Download"});
+                }
+              },
+        });
+      };
       if (playerExpanded) {
+        noticePending = true;
         return;
       }
-      noticeVisible = true;
-      showMessage({
-        type: "warning",
-        message: t("network.offline.title"),
-        description: t(
-          Platform.isTV
-            ? "network.offline.message"
-            : "network.offline.messageDownloads",
-        ),
-        autoHide: false,
-        hideOnPress: true,
-        onHide: () => {
-          noticeVisible = false;
-        },
-        icon: "warning",
-        // Touch devices keep their downloads in a tab; the notice leads there.
-        onPress: Platform.isTV
-          ? undefined
-          : () => {
-              if (navigationRef.isReady()) {
-                // @ts-ignore The tab route is nested in the root "Home" route.
-                navigationRef.navigate("Home", {screen: "Download"});
-              }
-            },
-      });
+      showOfflineNotice();
       return;
     }
+    showOfflineNotice = undefined;
+    noticePending = false;
     if (shownRef.current) {
       shownRef.current = false;
       if (noticeVisible) {
