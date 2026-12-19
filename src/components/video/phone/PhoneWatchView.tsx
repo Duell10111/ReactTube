@@ -570,6 +570,16 @@ export default function PhoneWatchView({
     return lastPositionSeconds.current;
   }, []);
 
+  // The native controls have no countdown screen, so autoplay moves straight
+  // on, as the mini player does. It also keeps playback going with the screen
+  // locked, where a countdown could outlast the app's background time.
+  const onNativePlayerEnd = useCallback(() => {
+    trackWatchEnded();
+    if (autoplay && upNext) {
+      onPlayNext(upNext);
+    }
+  }, [autoplay, onPlayNext, trackWatchEnded, upNext]);
+
   // Back to the start without changing play/pause: a paused video stays
   // paused, as in music players.
   const restart = useCallback(() => {
@@ -917,6 +927,7 @@ export default function PhoneWatchView({
           onPlaybackAdvanced={onPlaybackAdvanced}
           playbackAttemptKey={playbackAttemptKey}
           onProgress={onPlayerProgress}
+          onEnd={onNativePlayerEnd}
           metadata={{
             title: YTVideoInfo.title,
             artist: YTVideoInfo.author?.name,
