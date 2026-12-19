@@ -23,6 +23,8 @@ interface VideoPlayerPhoneProps {
   /** AirPlay video; the native controls bring their own AirPlay button. */
   allowsExternalPlayback?: boolean;
   onExternalPlaybackChange?: (data: OnExternalPlaybackChangeData) => void;
+  /** Shown by the iOS lock screen and Control Center controls. */
+  metadata?: {title?: string; artist?: string; imageUri?: string};
   style?: ViewStyle;
 }
 
@@ -43,6 +45,7 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
       onProgress,
       allowsExternalPlayback,
       onExternalPlaybackChange,
+      metadata,
     },
     ref,
   ) => {
@@ -60,11 +63,15 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
         source={{
           uri: sourceURL,
           startPosition: (startPositionSeconds ?? 0) * 1000,
+          metadata,
         }}
         {...withPlaybackWatchdog(watchdog, {onProgress})}
         resizeMode={ResizeMode.CONTAIN}
         controls
-        playInBackground={Platform.OS === "android"}
+        // Picture in picture on leaving; without it (or with the screen
+        // locked) the audio continues in the background.
+        playInBackground
+        showNotificationControls={Platform.OS === "ios"}
         enterPictureInPictureOnLeave={Platform.OS === "ios"}
         ignoreSilentSwitch={"ignore"}
         allowsExternalPlayback={allowsExternalPlayback}
