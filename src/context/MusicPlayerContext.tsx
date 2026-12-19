@@ -14,6 +14,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import {Platform} from "react-native";
 import {SharedValue, useSharedValue} from "react-native-reanimated";
 
 import useVideoDataGenerator from "../hooks/music/useVideoDataGenerator";
@@ -1314,9 +1315,14 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   // JS (see setCommands in MusicInit): the native side only holds the current
   // item, so only the playlist logic here knows which track follows.
   // The system has one set of next/previous commands: while a phone video is
-  // open and music is not what is playing, they belong to the video.
+  // open and music is not what is playing, they belong to the video. iOS
+  // only: there the video has its own Now Playing card, while on Android the
+  // only controls are the music notification, whose buttons stay with music.
   useEffect(() => {
     const videoCommands = () => {
+      if (Platform.OS !== "ios") {
+        return undefined;
+      }
       const status = playbackStatusRef.current;
       const musicActive =
         status === "playing" || status === "loading" || status === "buffering";

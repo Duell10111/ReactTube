@@ -553,6 +553,16 @@ export default function PhoneWatchView({
     return lastPositionSeconds.current;
   }, []);
 
+  // Back to the start without changing play/pause: a paused video stays
+  // paused, as in music players.
+  const restart = useCallback(() => {
+    if (playerRef.current) {
+      playerRef.current.seek(0);
+    } else {
+      nativePlayerRef.current?.seek(0);
+    }
+  }, []);
+
   // Lock screen, Control Center and headphone next/previous; the music
   // player routes them here while this video is the active media.
   useEffect(
@@ -576,13 +586,13 @@ export default function PhoneWatchView({
                 pendingSwap.current = "back";
                 onReplace(previousVideo);
               } else {
-                seekTo(0);
+                restart();
               }
             })
             .catch(LOGGER.warn);
         },
       }),
-    [getPositionSeconds, onPlayNext, onReplace, seekTo, upNext],
+    [getPositionSeconds, onPlayNext, onReplace, restart, upNext],
   );
 
   const playerAspectRatio = detailLayout.playerAspectRatio;
