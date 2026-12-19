@@ -17,6 +17,26 @@
 * create LICENSE ([329576f](https://github.com/Duell10111/ReactTube/commit/329576fd7f60aca592a588d4558488bf7fa58f97))
 * update release upload step to run on tag refs ([c1be27d](https://github.com/Duell10111/ReactTube/commit/c1be27d6129a51d9e2c5384e3894ba3dba7a65a3))
 
+## [0.7.0](https://github.com/Duell10111/ReactTube/compare/v0.6.0...v0.7.0) (2026-12-19)
+
+
+### ✨ Features
+
+* **airplay:** AirPlay for the music player and the phone overlay player ([#132](https://github.com/Duell10111/ReactTube/issues/132)) ([14b3b38](https://github.com/Duell10111/ReactTube/commit/14b3b3851618b4c926f2eda652832a41f56f2a3d))
+* **music:** import Spotify, Amazon Music and CSV playlists into YouTube Music ([#139](https://github.com/Duell10111/ReactTube/issues/139)) ([8b1e339](https://github.com/Duell10111/ReactTube/commit/8b1e339b6b3b924fc38217489c8f7b2d6fc8b01d))
+* **social:** expand comments and add live chat for streams ([#133](https://github.com/Duell10111/ReactTube/issues/133)) ([765e3e5](https://github.com/Duell10111/ReactTube/commit/765e3e528a92fe30946cb43af36548ca48e94154))
+
+
+### 🐛 Bugfixes
+
+* **music:** show signed-in account playlists in the music library ([#129](https://github.com/Duell10111/ReactTube/issues/129)) ([e0a7cb6](https://github.com/Duell10111/ReactTube/commit/e0a7cb67c9cb83961b314bba0e2d304655a694df))
+* **video:** background playback and lock screen controls for phone videos on iOS ([#141](https://github.com/Duell10111/ReactTube/issues/141)) ([8c10ebd](https://github.com/Duell10111/ReactTube/commit/8c10ebd959ec8a2a4db273a342fa6151458a31f5))
+
+
+### 📄 Documentation
+
+* **plans:** add YouTube parity roadmap and feature plans ([#135](https://github.com/Duell10111/ReactTube/issues/135)) ([efcd0ed](https://github.com/Duell10111/ReactTube/commit/efcd0edb39630a5e657f356c706bc90a626a71ee))
+
 ## [0.6.0](https://github.com/Duell10111/ReactTube/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
