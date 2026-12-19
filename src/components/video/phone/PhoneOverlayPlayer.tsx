@@ -11,6 +11,7 @@ import {
   AccessibilityActionEvent,
   ActivityIndicator,
   Animated,
+  AppState,
   DeviceEventEmitter,
   LayoutChangeEvent,
   Pressable,
@@ -582,9 +583,11 @@ const PhoneOverlayPlayer = forwardRef<
     const upNextShown =
       ended && autoplay && upNext !== undefined && !upNextDismissed;
     // The mini player has no room for the countdown; like YouTube it moves
-    // straight on to the next video.
+    // straight on to the next video. So does a player nobody sees, e.g. with
+    // the screen locked, where nothing plays during the countdown and the
+    // app could be suspended before it ends.
     useEffect(() => {
-      if (minimized && upNextShown) {
+      if (upNextShown && (minimized || AppState.currentState !== "active")) {
         onPlayNext(upNext);
       }
     }, [minimized, onPlayNext, upNext, upNextShown]);

@@ -29,6 +29,17 @@ const VideoPlayerNative = forwardRef<
 >((props, ref) => {
   // @ts-ignore
   const videoInfo = props.props.videoInfo;
+  // The screens pass youtubei.js' raw VideoInfo, which keeps these fields in
+  // `basic_info`; the flat fields are the app's own YTVideoInfo shape.
+  const mediaTitle: string | undefined =
+    videoInfo?.basic_info?.title ?? videoInfo?.title;
+  const mediaAuthor: string | undefined =
+    videoInfo?.basic_info?.author ?? videoInfo?.author?.name;
+  // No webp, as in the extraction: iOS cannot show it.
+  const mediaImage: string | undefined =
+    videoInfo?.basic_info?.thumbnail?.find(
+      (thumbnail: {url: string}) => !thumbnail.url.endsWith("webp"),
+    )?.url ?? videoInfo?.thumbnailImage?.url;
 
   const videoRef = useRef<VideoRef>(undefined);
 
@@ -95,10 +106,16 @@ const VideoPlayerNative = forwardRef<
         // uri: "https://sample.vodobox.net/skate_phantom_flex_4k/skate_phantom_flex_4k.m3u8",
         uri: props.props.url,
         // @ts-ignore Own version
-        title: videoInfo?.title,
-        subtitle: videoInfo?.author?.name,
+        title: mediaTitle,
+        subtitle: mediaAuthor,
         description: videoInfo?.description,
-        customImageUri: videoInfo?.thumbnailImage?.url,
+        customImageUri: mediaImage,
+        // Shown by the iOS lock screen and Control Center controls.
+        metadata: {
+          title: mediaTitle,
+          artist: mediaAuthor,
+          imageUri: mediaImage,
+        },
         startPosition: props.props.startPosition,
       }}
       paused={props.paused}
@@ -134,6 +151,7 @@ const VideoPlayerNative = forwardRef<
       onAudioTracks={props.onAudioTracks}
       // Phone-only behavior; the TV screen leaves these unset.
       playInBackground={props.props.playInBackground}
+      showNotificationControls={props.props.showNotificationControls}
       enterPictureInPictureOnLeave={props.props.enterPictureInPictureOnLeave}
       ignoreSilentSwitch={props.props.ignoreSilentSwitch}
       // AirPlay video: the phone surfaces turn the handoff off when the Apple

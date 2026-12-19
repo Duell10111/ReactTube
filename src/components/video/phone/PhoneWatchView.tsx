@@ -60,6 +60,12 @@ import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
 import {useDescriptionLinkPress} from "@/hooks/video/useDescriptionLinkPress";
 import usePlayerFullscreen from "@/hooks/video/usePlayerFullscreen";
+import {
+  registerVideoRemoteCommands,
+  resolvePreviousCommand,
+  updateVideoHistory,
+  type VideoSwap,
+} from "@/hooks/video/videoRemoteCommands";
 import {isOverlayPlayerEnabled} from "@/hooks/video/videoScreenHeader";
 import {useTranslation} from "@/localization";
 import {AppIconButton, ErrorState} from "@/ui/components";
@@ -83,6 +89,9 @@ import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
+
+/** How many played videos next and autoplay avoid returning to. */
+const MAX_RECENT_VIDEOS = 50;
 
 type PanelId =
   | "description"
@@ -174,8 +183,18 @@ export default function PhoneWatchView({
 
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
+  // Videos played in this session, so next and autoplay move on instead of
+  // returning to one of them.
+  const recentVideoIds = useRef<string[]>([]);
   const upNext = useMemo(
-    () => (YTVideoInfo ? resolveUpNext(YTVideoInfo, watchNextFeed) : undefined),
+    () =>
+      YTVideoInfo
+        ? resolveUpNext(
+            YTVideoInfo,
+            watchNextFeed,
+            new Set([...recentVideoIds.current, YTVideoInfo.id]),
+          )
+        : undefined,
     [YTVideoInfo, watchNextFeed],
   );
   // The same player setting as on TV: the own overlay draws YouTube's
@@ -471,8 +490,12 @@ export default function PhoneWatchView({
 
   const durationSeconds = YTVideoInfo?.durationSeconds;
   const {reportProgress: reportAirPlayProgress} = airPlay;
+  // For the remote "previous" command, which restarts a video once it has
+  // played a few seconds.
+  const lastPositionSeconds = useRef(0);
   const onPlayerProgress = useCallback(
     (data: OnProgressData) => {
+      lastPositionSeconds.current = data.currentTime;
       reportProgress(data.currentTime);
       reportAirPlayProgress(data.currentTime);
       trackWatchProgress(data.currentTime);
@@ -492,16 +515,111 @@ export default function PhoneWatchView({
     ],
   );
 
+  // How the next swap of the shown video happens; anything not marked is a
+  // video the user opened.
+  const pendingSwap = useRef<VideoSwap>("open");
   const onPlayNext = useCallback(
-    (next: UpNextVideo) =>
+    (next: UpNextVideo) => {
+      pendingSwap.current = "advance";
       // The same view instead of a new one, so full screen and its
       // orientation survive the switch, as in the YouTube app.
       onReplace({
         videoId: next.videoId,
         navEndpoint: next.navEndpoint,
         startSeconds: undefined,
-      }),
+      });
+    },
     [onReplace],
+  );
+
+  // The next/autoplay chain the remote "previous" command can walk back.
+  const videoHistory = useRef<PhoneVideoTarget[]>([]);
+  const shownTarget = useRef(target);
+  useEffect(() => {
+    const left = shownTarget.current;
+    shownTarget.current = target;
+    if (left.videoId === target.videoId) {
+      return;
+    }
+    lastPositionSeconds.current = 0;
+    recentVideoIds.current = [
+      ...recentVideoIds.current.filter(id => id !== left.videoId),
+      left.videoId,
+    ].slice(-MAX_RECENT_VIDEOS);
+    videoHistory.current = updateVideoHistory(
+      videoHistory.current,
+      {...left, startSeconds: undefined},
+      pendingSwap.current,
+    );
+    pendingSwap.current = "open";
+  }, [target]);
+
+  // Asked at the moment of the command: progress events can lag behind,
+  // e.g. with the screen locked.
+  const getPositionSeconds = useCallback(async () => {
+    try {
+      if (playerRef.current) {
+        return await playerRef.current.getCurrentPositionSeconds();
+      }
+      if (nativePlayerRef.current) {
+        return await nativePlayerRef.current.getCurrentPosition();
+      }
+    } catch (positionError) {
+      LOGGER.debug("Could not read the playback position: ", positionError);
+    }
+    return lastPositionSeconds.current;
+  }, []);
+
+  // The native controls have no countdown screen, so autoplay moves straight
+  // on, as the mini player does. It also keeps playback going with the screen
+  // locked, where a countdown could outlast the app's background time.
+  const onNativePlayerEnd = useCallback(() => {
+    trackWatchEnded();
+    if (autoplay && upNext) {
+      onPlayNext(upNext);
+    }
+  }, [autoplay, onPlayNext, trackWatchEnded, upNext]);
+
+  // Back to the start without changing play/pause: a paused video stays
+  // paused, as in music players.
+  const restart = useCallback(() => {
+    if (playerRef.current) {
+      playerRef.current.seek(0);
+    } else {
+      nativePlayerRef.current?.seek(0);
+    }
+  }, []);
+
+  // Lock screen, Control Center and headphone next/previous; the music
+  // player routes them here while this video is the active media.
+  useEffect(
+    () =>
+      registerVideoRemoteCommands({
+        next: () => {
+          if (upNext) {
+            onPlayNext(upNext);
+          }
+        },
+        previous: () => {
+          getPositionSeconds()
+            .then(position => {
+              const action = resolvePreviousCommand(
+                position,
+                videoHistory.current.length > 0,
+              );
+              const previousVideo =
+                action === "previous" ? videoHistory.current.pop() : undefined;
+              if (previousVideo) {
+                pendingSwap.current = "back";
+                onReplace(previousVideo);
+              } else {
+                restart();
+              }
+            })
+            .catch(LOGGER.warn);
+        },
+      }),
+    [getPositionSeconds, onPlayNext, onReplace, restart, upNext],
   );
 
   const playerAspectRatio = detailLayout.playerAspectRatio;
@@ -757,7 +875,12 @@ export default function PhoneWatchView({
             // Kept from the native-controls player: playback goes on in the
             // background and in picture in picture. While the picture is on
             // the TV, picture in picture would only show an empty window.
-            playInBackground: Platform.OS === "android",
+            // On iOS react-native-video keeps the picture attached while
+            // picture in picture is active and otherwise detaches it so the
+            // audio continues, e.g. with the screen locked.
+            playInBackground: true,
+            // Lock screen and Control Center controls for background playback.
+            showNotificationControls: Platform.OS === "ios",
             enterPictureInPictureOnLeave:
               Platform.OS === "ios" && !airPlaySession.externalActive,
             ignoreSilentSwitch: "ignore",
@@ -804,6 +927,12 @@ export default function PhoneWatchView({
           onPlaybackAdvanced={onPlaybackAdvanced}
           playbackAttemptKey={playbackAttemptKey}
           onProgress={onPlayerProgress}
+          onEnd={onNativePlayerEnd}
+          metadata={{
+            title: YTVideoInfo.title,
+            artist: YTVideoInfo.author?.name,
+            imageUri: YTVideoInfo.thumbnailImage?.url,
+          }}
           {...externalPlaybackProps}
           style={styles.player}
         />

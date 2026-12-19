@@ -14,6 +14,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import {Platform} from "react-native";
 import {SharedValue, useSharedValue} from "react-native-reanimated";
 
 import useVideoDataGenerator from "../hooks/music/useVideoDataGenerator";
@@ -38,6 +39,7 @@ import {
   parseTrackInfoPlaylist,
   parseTrackInfoPlaylistContinuation,
 } from "@/extraction/YTElements";
+import {getVideoRemoteCommands} from "@/hooks/video/videoRemoteCommands";
 import {useTranslation} from "@/localization";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {
@@ -223,6 +225,9 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   const audioPlaying = useIsPlaying();
   const [playbackStatus, setPlaybackStatus] =
     useState<MusicPlaybackStatus>("idle");
+  // Read by the remote command listeners without re-subscribing them.
+  const playbackStatusRef = useRef(playbackStatus);
+  playbackStatusRef.current = playbackStatus;
   const [playbackError, setPlaybackError] = useState<MusicPlaybackError>();
   const duration = useSharedValue(0);
   const currentTime = useSharedValue(0);
@@ -1309,10 +1314,30 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   // Lock screen, notification and headset buttons for next/previous run through
   // JS (see setCommands in MusicInit): the native side only holds the current
   // item, so only the playlist logic here knows which track follows.
+  // The system has one set of next/previous commands: while a phone video is
+  // open and music is not what is playing, they belong to the video. iOS
+  // only: there the video has its own Now Playing card, while on Android the
+  // only controls are the music notification, whose buttons stay with music.
   useEffect(() => {
+    const videoCommands = () => {
+      if (Platform.OS !== "ios") {
+        return undefined;
+      }
+      const status = playbackStatusRef.current;
+      const musicActive =
+        status === "playing" || status === "loading" || status === "buffering";
+      return musicActive ? undefined : getVideoRemoteCommands();
+    };
+
     const nextSubscription = TrackPlayer.addEventListener(
       Event.RemoteNext,
       () => {
+        const video = videoCommands();
+        if (video) {
+          LOGGER.debug("Remote control requested the next video");
+          video.next();
+          return;
+        }
         LOGGER.debug("Remote control requested the next track");
         return next().catch(LOGGER.warn);
       },
@@ -1321,6 +1346,12 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     const previousSubscription = TrackPlayer.addEventListener(
       Event.RemotePrevious,
       () => {
+        const video = videoCommands();
+        if (video) {
+          LOGGER.debug("Remote control requested the previous video");
+          video.previous();
+          return;
+        }
         LOGGER.debug("Remote control requested the previous track");
         return previous().catch(LOGGER.warn);
       },

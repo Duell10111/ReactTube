@@ -146,6 +146,127 @@ index e16ac96..01285bc 100644
          } else {
              type = Util.inferContentType(!TextUtils.isEmpty(overrideExtension) ? "." + overrideExtension
                      : uri.getLastPathSegment());
+diff --git a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
+index 93a8a9f..595d7d0 100644
+--- a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
++++ b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
+@@ -1,5 +1,6 @@
+ import AVFoundation
+ import Foundation
++import UIKit
+ 
+ class AudioSessionManager {
+     static let shared = AudioSessionManager()
+@@ -7,6 +8,15 @@ class AudioSessionManager {
+     private var videoViews = NSHashTable<RCTVideo>.weakObjects()
+     private var isAudioSessionActive = false
+     private var remoteControlEventsActive = false
++    private var pendingDeactivation: DispatchWorkItem?
++    // A video swap tears the old player down before the next one exists. A
++    // released session cannot be activated again from the background, so the
++    // next video would stay silent with the screen locked. In the foreground
++    // the session is released at once, so other apps' audio resumes.
++    private let deactivationGracePeriod: TimeInterval = 10
++    // Tracked from notifications: deactivation may run off the main thread,
++    // where UIApplication.applicationState must not be read.
++    private var isAppInBackground = false
+     private var isAudioSessionManagementForcedDisabled = false
+ 
+     private var isAudioSessionManagementDisabled: Bool {
+@@ -39,6 +49,20 @@ class AudioSessionManager {
+             name: AVAudioSession.routeChangeNotification,
+             object: nil
+         )
++
++        NotificationCenter.default.addObserver(
++            self,
++            selector: #selector(handleAppDidEnterBackground),
++            name: UIApplication.didEnterBackgroundNotification,
++            object: nil
++        )
++
++        NotificationCenter.default.addObserver(
++            self,
++            selector: #selector(handleAppWillEnterForeground),
++            name: UIApplication.willEnterForegroundNotification,
++            object: nil
++        )
+     }
+ 
+     deinit {
+@@ -167,7 +191,13 @@ class AudioSessionManager {
+             return
+         }
+ 
+-        if !anyPlayerPlaying {
++        // While the lock screen controls are shown or the session is kept for
++        // the next video, it must stay non-mixable: a mixable session loses the
++        // lock screen controls, and a background app cannot make it
++        // non-mixable again to play the next video.
++        let keptForNextPlayer = pendingDeactivation != nil || remoteControlEventsActive
++
++        if !anyPlayerPlaying && !keptForNextPlayer {
+             options.insert(.mixWithOthers)
+         } else if canAllowMixing {
+             let shouldEnableMixing = videoViews.allObjects.contains { view in
+@@ -287,6 +317,9 @@ class AudioSessionManager {
+     }
+ 
+     private func activateAudioSession() {
++        pendingDeactivation?.cancel()
++        pendingDeactivation = nil
++
+         if isAudioSessionActive {
+             return
+         }
+@@ -300,6 +333,30 @@ class AudioSessionManager {
+     }
+ 
+     private func deactivateAudioSession() {
++        if !isAudioSessionActive || pendingDeactivation != nil {
++            return
++        }
++
++        if !isAppInBackground {
++            deactivateAudioSessionNow()
++            return
++        }
++
++        let work = DispatchWorkItem { [weak self] in
++            guard let self else { return }
++            self.pendingDeactivation = nil
++            let anyPlayerPlaying = self.videoViews.allObjects.contains { view in
++                return view._player != nil && view._player?.rate != 0
++            }
++            if !anyPlayerPlaying && !self.remoteControlEventsActive {
++                self.deactivateAudioSessionNow()
++            }
++        }
++        pendingDeactivation = work
++        DispatchQueue.main.asyncAfter(deadline: .now() + deactivationGracePeriod, execute: work)
++    }
++
++    private func deactivateAudioSessionNow() {
+         if !isAudioSessionActive {
+             return
+         }
+@@ -316,6 +373,16 @@ class AudioSessionManager {
+ 
+     // MARK: - Notification Handlers
+ 
++    @objc
++    private func handleAppDidEnterBackground(notification _: Notification) {
++        isAppInBackground = true
++    }
++
++    @objc
++    private func handleAppWillEnterForeground(notification _: Notification) {
++        isAppInBackground = false
++    }
++
+     @objc
+     private func handleAudioSessionInterruption(notification: Notification) {
+         guard let userInfo = notification.userInfo,
 diff --git a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift b/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift
 index 339932f..c54bcec 100644
 --- a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift
@@ -264,7 +385,7 @@ index 8788d83..6407ab0 100644
      }
  #endif
 diff --git a/node_modules/react-native-video/ios/Video/RCTVideo.swift b/node_modules/react-native-video/ios/Video/RCTVideo.swift
-index 5f2f5f6..fe83862 100644
+index 5f2f5f6..cf968b0 100644
 --- a/node_modules/react-native-video/ios/Video/RCTVideo.swift
 +++ b/node_modules/react-native-video/ios/Video/RCTVideo.swift
 @@ -63,6 +63,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
@@ -304,7 +425,47 @@ index 5f2f5f6..fe83862 100644
              }
          #endif
  
-@@ -1804,8 +1819,28 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -1193,6 +1208,31 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+         }
+ 
+         _playerObserver.playerViewController = _playerViewController
++        detachPlayerIfInBackground()
++    }
++
++    /// A player set up while the app is in the background, e.g. the next video
++    /// started from the lock screen, would be paused by the system while it is
++    /// attached to a view. Like on entering the background, keep it detached;
++    /// entering the foreground attaches it again.
++    private func detachPlayerIfInBackground() {
++        #if os(iOS)
++            guard _playInBackground,
++                  UIApplication.shared.applicationState == .background,
++                  !isPictureInPictureActive(),
++                  !getIsExternalPlaybackActive() else { return }
++            _playerLayer?.player = nil
++            _playerViewController?.player = nil
++            // Set when the player was created, maybe before this prop arrived.
++            if #available(iOS 15.0, *) {
++                _player?.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
++            }
++            // The system may already have paused it while it was attached.
++            if !_paused {
++                _player?.play()
++                _player?.rate = _rate
++            }
++        #endif
+     }
+ 
+     func createPlayerViewController(player: AVPlayer) -> RCTVideoPlayerViewController {
+@@ -1237,6 +1277,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+                     _pip?.setupPipController(_playerLayer)
+                 }
+             #endif
++            detachPlayerIfInBackground()
+         }
+     }
+ 
+@@ -1804,8 +1845,28 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
          guard let lastEvent = accessLog.events.last else { return }
          if lastEvent.indicatedBitrate != _lastBitrate {
              _lastBitrate = lastEvent.indicatedBitrate
@@ -334,7 +495,7 @@ index 5f2f5f6..fe83862 100644
      }
  
      func handleTracksChange(playerItem _: AVPlayerItem, change _: NSKeyValueObservedChange<[AVPlayerItemTrack]>) {
-@@ -2013,6 +2048,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -2013,6 +2074,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
              }
  
              _playerItem = playerItem
