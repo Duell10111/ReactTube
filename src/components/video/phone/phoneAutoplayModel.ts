@@ -58,18 +58,30 @@ function preview(element: ElementData | undefined) {
  * return that pick, so the first video of the watch-next feed stands in for
  * it, which is what YouTube shows as "Up next" there anyway.
  *
+ * Outside a playlist, videos in `recentlyPlayed` are passed over: YouTube
+ * picks without knowing what played before, so two related videos often
+ * suggest each other and next would bounce between them. Only when every
+ * candidate was played already does the plain pick play.
+ *
  * Title and thumbnail come along when the playlist or the feed already has
  * them, so the countdown can show them without another request.
  */
 export function resolveUpNext(
   video: UpNextSource,
   watchNextFeed: readonly ElementData[] | undefined,
+  recentlyPlayed: ReadonlySet<string> = new Set(),
 ): UpNextVideo | undefined {
   const target: NextVideoTarget = resolveNextVideo(video);
   const feed = (watchNextFeed ?? []).filter(isPlayableVideo);
   const playlistEntries = video.playlist?.content ?? [];
+  const autoplayId = video.originalData.autoplay_video_endpoint?.payload
+    ?.videoId as string | undefined;
+  const fromPlaylist =
+    !!target.videoId &&
+    (target.videoId !== autoplayId ||
+      playlistEntries.some(entry => entry.id === target.videoId));
 
-  if (target.videoId) {
+  if (target.videoId && (fromPlaylist || !recentlyPlayed.has(target.videoId))) {
     const known =
       playlistEntries.find(entry => entry.id === target.videoId) ??
       feed.find(entry => entry.id === target.videoId);
@@ -80,13 +92,15 @@ export function resolveUpNext(
     };
   }
 
-  const first = feed[0];
-  if (!first) {
-    return undefined;
+  const fresh = feed.find(entry => !recentlyPlayed.has(entry.id));
+  const pick = fresh ?? (target.videoId ? undefined : feed[0]);
+  if (!pick) {
+    // Everything was played already: the plain pick rather than nothing.
+    return target.videoId ? resolveUpNext(video, watchNextFeed) : undefined;
   }
   return {
-    videoId: first.id,
-    navEndpoint: "navEndpoint" in first ? first.navEndpoint : undefined,
-    ...preview(first),
+    videoId: pick.id,
+    navEndpoint: "navEndpoint" in pick ? pick.navEndpoint : undefined,
+    ...preview(pick),
   };
 }

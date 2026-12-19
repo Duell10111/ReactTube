@@ -90,6 +90,9 @@ import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
 
+/** How many played videos next and autoplay avoid returning to. */
+const MAX_RECENT_VIDEOS = 50;
+
 type PanelId =
   | "description"
   | "comments"
@@ -180,8 +183,18 @@ export default function PhoneWatchView({
 
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
+  // Videos played in this session, so next and autoplay move on instead of
+  // returning to one of them.
+  const recentVideoIds = useRef<string[]>([]);
   const upNext = useMemo(
-    () => (YTVideoInfo ? resolveUpNext(YTVideoInfo, watchNextFeed) : undefined),
+    () =>
+      YTVideoInfo
+        ? resolveUpNext(
+            YTVideoInfo,
+            watchNextFeed,
+            new Set([...recentVideoIds.current, YTVideoInfo.id]),
+          )
+        : undefined,
     [YTVideoInfo, watchNextFeed],
   );
   // The same player setting as on TV: the own overlay draws YouTube's
@@ -529,6 +542,10 @@ export default function PhoneWatchView({
       return;
     }
     lastPositionSeconds.current = 0;
+    recentVideoIds.current = [
+      ...recentVideoIds.current.filter(id => id !== left.videoId),
+      left.videoId,
+    ].slice(-MAX_RECENT_VIDEOS);
     videoHistory.current = updateVideoHistory(
       videoHistory.current,
       {...left, startSeconds: undefined},
