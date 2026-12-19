@@ -1,16 +1,18 @@
 import {CompositeScreenProps} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
-import React, {useCallback, useEffect} from "react";
-import {FlatList, ListRenderItem} from "react-native";
+import {Paths} from "expo-file-system";
+import React, {useCallback, useEffect, useState} from "react";
+import {FlatList, ListRenderItem, StyleSheet, View} from "react-native";
 
 import {DownloadListItem} from "@/components/downloader/DownloadListItem";
 import {useWatchLibrary} from "@/context/WatchLibraryContext";
-import {useDownloadedVideos} from "@/downloader/DBData";
-import {ElementData} from "@/extraction/Types";
+import {useDownloadLibrary} from "@/downloader/DBData";
+import {VideoData} from "@/extraction/Types";
+import {formatByteSize} from "@/hooks/watchSync/WatchLibraryProtocol";
 import {useTranslation} from "@/localization";
 import {RootBottomTabParamList} from "@/navigation/BottomTabBarNavigator";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
-import {AppIconButton, EmptyState} from "@/ui/components";
+import {AppIconButton, AppText, Chip, EmptyState} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 
 type Props = CompositeScreenProps<
@@ -18,9 +20,12 @@ type Props = CompositeScreenProps<
   NativeStackScreenProps<RootBottomTabParamList, "Download">
 >;
 
+type Segment = "videos" | "music";
+
 export function DownloadScreen({navigation}: Props) {
-  const videos = useDownloadedVideos();
-  const {t} = useTranslation();
+  const library = useDownloadLibrary();
+  const [segment, setSegment] = useState<Segment>("videos");
+  const {t, language} = useTranslation();
   const {theme} = useAppTheme();
   const {available: watchAvailable} = useWatchLibrary();
 
@@ -48,25 +53,69 @@ export function DownloadScreen({navigation}: Props) {
     });
   }, [navigation, t, watchAvailable]);
 
-  const renderItem = useCallback<ListRenderItem<ElementData>>(({item}) => {
-    return <DownloadListItem data={item} />;
-  }, []);
+  const kind = segment === "videos" ? "video" : "audio";
+  const renderItem = useCallback<ListRenderItem<VideoData>>(
+    ({item}) => <DownloadListItem data={item} kind={kind} />,
+    [kind],
+  );
+  const data = segment === "videos" ? library.videos : library.music;
 
   return (
     <FlatList
+      ListHeaderComponent={
+        <View style={[styles.header, {gap: theme.spacing.sm}]}>
+          <View style={[styles.segments, {gap: theme.spacing.sm}]}>
+            <Chip
+              label={t("downloads.segment.videos")}
+              onPress={() => setSegment("videos")}
+              selected={segment === "videos"}
+            />
+            <Chip
+              label={t("downloads.segment.music")}
+              onPress={() => setSegment("music")}
+              selected={segment === "music"}
+            />
+          </View>
+          {segment === "videos" ? (
+            <AppText color={"textSecondary"} variant={"bodySmall"}>
+              {t("downloads.summary", {
+                used: formatByteSize(library.videoBytes, language),
+                free: formatByteSize(Paths.availableDiskSpace, language),
+              })}
+            </AppText>
+          ) : null}
+        </View>
+      }
       ListEmptyComponent={
-        <EmptyState
-          message={t("downloads.empty.message")}
-          title={t("downloads.empty.title")}
-        />
+        segment === "videos" ? (
+          <EmptyState
+            message={t("downloads.empty.videos.message")}
+            title={t("downloads.empty.videos.title")}
+          />
+        ) : (
+          <EmptyState
+            message={t("downloads.empty.music.message")}
+            title={t("downloads.empty.music.title")}
+          />
+        )
       }
       contentContainerStyle={{
         flexGrow: 1,
         gap: theme.spacing.xs,
         padding: theme.spacing.md,
       }}
-      data={videos}
+      data={data}
+      keyExtractor={item => item.id}
       renderItem={renderItem}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    paddingBottom: 8,
+  },
+  segments: {
+    flexDirection: "row",
+  },
+});

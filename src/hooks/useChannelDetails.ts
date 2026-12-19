@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useState} from "react";
 import Logger from "../utils/Logger";
 import {YT} from "../utils/Youtube";
 
+import {useNetworkStatus} from "@/context/NetworkContext";
 import {useYoutubeContext} from "@/context/YoutubeContext";
 import {getElementDataFromYTChannel} from "@/extraction/YTElements";
 
@@ -13,6 +14,8 @@ export default function useChannelDetails(channelID: string) {
   const [channel, setChannel] = useState<YT.Channel>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();
+  const {offline, connectionLost, reconnectCount} = useNetworkStatus();
+  const networkDown = offline || connectionLost;
 
   const parsedChannel = useMemo(
     () => (channel ? getElementDataFromYTChannel(channel) : undefined),
@@ -28,6 +31,14 @@ export default function useChannelDetails(channelID: string) {
       return;
     }
 
+    // Offline the request can only fail; skipping it keeps a played download
+    // free of network requests. A reconnect loads again.
+    if (networkDown) {
+      setError(new TypeError("Network request failed"));
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(undefined);
     innerTube
@@ -40,7 +51,8 @@ export default function useChannelDetails(channelID: string) {
         LOGGER.warn(loadError);
       })
       .finally(() => setLoading(false));
-  }, [innerTube, channelID]);
+    // reconnectCount reloads after a reconnect.
+  }, [innerTube, channelID, networkDown, reconnectCount]);
 
   useEffect(() => {
     load();

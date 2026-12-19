@@ -1,11 +1,16 @@
-import * as Clipboard from "expo-clipboard";
 import React, {useState} from "react";
-import {ScrollView, StyleSheet, TextInput, View} from "react-native";
+import {Platform, ScrollView, StyleSheet, TextInput, View} from "react-native";
 
 import {useTranslation} from "@/localization";
 import type {ImportDraft} from "@/musicImport/importDraftStorage";
 import {AppButton, AppText} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
+
+// expo-clipboard has no tvOS module; a static import crashes the TV app at
+// launch because this screen is part of the shared navigation bundle.
+const Clipboard: typeof import("expo-clipboard") | undefined = !Platform.isTV
+  ? require("expo-clipboard")
+  : undefined;
 
 interface ImportSourceStepProps {
   title: string;
@@ -37,7 +42,9 @@ export function ImportSourceStep({
   // Read only on request: reading the clipboard unasked shows a system
   // prompt on iOS.
   const paste = async () => {
-    const value = await Clipboard.getStringAsync().catch(() => "");
+    const value = await (
+      Clipboard?.getStringAsync() ?? Promise.resolve("")
+    ).catch(() => "");
     if (value) {
       setText(value);
     }

@@ -1,5 +1,6 @@
 import type {Translate} from "./mediaCardModel.ts";
 
+import type {VideoDownloadStatus} from "@/downloader/videoDownloadModel";
 import type {YTVideoInfo} from "@/extraction/Types";
 import type {TranslationKey} from "@/localization/en";
 
@@ -58,6 +59,8 @@ export interface VideoDetailOptions {
   disliked?: boolean;
   /** Downloads exist on touch surfaces only. */
   canDownload?: boolean;
+  /** State of the video download, shown on the download action. */
+  download?: {status: VideoDownloadStatus; progress: number};
   /** Comments are unreachable on some surfaces, so the action is left out. */
   canOpenComments?: boolean;
   /** Offers the live chat while the video is live. */
@@ -82,9 +85,7 @@ const actionLabelKeys = {
   like: "video.action.like",
   dislike: "video.action.dislike",
   save: "video.action.save",
-  // Video downloads only save the audio track until real video downloads
-  // exist (docs/plans/VIDEO_DOWNLOADS_PLAN.md), so the label says so.
-  download: "video.action.downloadAudio",
+  download: "video.action.download",
   description: "video.action.description",
   comments: "video.action.comments",
   liveChat: "video.action.liveChat",
@@ -144,6 +145,7 @@ export function createVideoDetailViewModel(
     canDownload,
     canOpenComments,
     canOpenLiveChat,
+    download,
   } = options;
   const livestream = Boolean(info.livestream);
   const metadata = getVideoDetailMetadata(info);
@@ -156,7 +158,9 @@ export function createVideoDetailViewModel(
     {id: "like", active: isLiked},
     {id: "dislike", active: isDisliked},
     {id: "save", active: false},
-    ...(canDownload ? [{id: "download" as const, active: false}] : []),
+    ...(canDownload
+      ? [{id: "download" as const, active: download?.status === "downloaded"}]
+      : []),
     {id: "description", active: false},
     // A running stream talks in its chat, so the chat comes before comments.
     ...(canOpenLiveChat && livestream
@@ -167,12 +171,18 @@ export function createVideoDetailViewModel(
   ];
 
   const actions: VideoDetailAction[] = actionStates.map(action => {
-    const label = translate(actionLabelKeys[action.id]);
+    const label =
+      action.id === "download" && download
+        ? downloadLabel(download, translate)
+        : translate(actionLabelKeys[action.id]);
 
     return {
       ...action,
       label,
-      icon: actionIcons[action.id],
+      icon:
+        action.id === "download" && download
+          ? downloadIcon(download.status)
+          : actionIcons[action.id],
       accessibilityLabel: label,
     };
   });
@@ -198,4 +208,41 @@ export function createVideoDetailViewModel(
       .filter(Boolean)
       .join(metadataSeparator),
   };
+}
+
+function downloadLabel(
+  download: NonNullable<VideoDetailOptions["download"]>,
+  translate: Translate,
+) {
+  switch (download.status) {
+    case "queued":
+    case "running":
+      return translate("video.action.downloadProgress", {
+        percent: Math.floor(Math.min(1, Math.max(0, download.progress)) * 100),
+      });
+    case "paused":
+      return translate("video.action.downloadPaused");
+    case "failed":
+      return translate("video.action.downloadFailed");
+    case "downloaded":
+      return translate("video.action.downloaded");
+    case "none":
+      return translate("video.action.download");
+  }
+}
+
+function downloadIcon(status: VideoDownloadStatus) {
+  switch (status) {
+    case "queued":
+    case "running":
+      return "downloading";
+    case "paused":
+      return "pause-circle-outline";
+    case "failed":
+      return "error-outline";
+    case "downloaded":
+      return "download-done";
+    case "none":
+      return actionIcons.download;
+  }
 }

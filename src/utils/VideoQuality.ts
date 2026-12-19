@@ -216,9 +216,45 @@ export function absolutizeHlsMaster(master: string, baseUrl: string): string {
     .join("\n");
 }
 
-/** The player source for a master playlist, as the generated HLS uses it. */
-export function hlsMasterDataUri(master: string): string {
+export type DataUriEncoding = "percent" | "base64";
+
+/**
+ * The player source for a master playlist, as the generated HLS uses it.
+ *
+ * AVFoundation takes the percent-encoded form. Android needs base64: media3's
+ * `DataSchemeDataSource` decodes the URI before it splits header and payload
+ * at ",", so every encoded comma of the playlist (`CODECS`, `EXT-X-MEDIA`
+ * attributes) makes it reject the URI as "Unexpected URI format". The base64
+ * alphabet has neither commas nor percent signs.
+ */
+export function hlsMasterDataUri(
+  master: string,
+  encoding: DataUriEncoding = "percent",
+): string {
+  if (encoding === "base64") {
+    return `data:application/vnd.apple.mpegurl;base64,${utf8Base64(master)}`;
+  }
   return `data:application/vnd.apple.mpegurl,${encodeURIComponent(master)}`;
+}
+
+const BASE64_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** Base64 of the UTF-8 bytes; track names can contain non-ASCII letters. */
+function utf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const triple = (a << 16) | (b << 8) | c;
+    out += BASE64_ALPHABET[(triple >> 18) & 63];
+    out += BASE64_ALPHABET[(triple >> 12) & 63];
+    out += i + 1 < bytes.length ? BASE64_ALPHABET[(triple >> 6) & 63] : "=";
+    out += i + 2 < bytes.length ? BASE64_ALPHABET[triple & 63] : "=";
+  }
+  return out;
 }
 
 /**

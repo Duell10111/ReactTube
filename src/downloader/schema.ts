@@ -12,12 +12,32 @@ export const videos = sqliteTable("video", {
   name: text("name"),
   // Music Properties
   author: text("author"),
-  // TODO: Add Author ID?
   album: text("album"),
   coverUrl: text("coverUrl"),
+  /**
+   * The downloaded audio file, relative to the downloads directory. A video
+   * download points at its audio track (`<id>/audio.m4a`), so the music
+   * player, Siri and the watch transfer keep working on it unchanged.
+   */
   fileUrl: text("fileUrl"),
   /** Offset from the YouTube loudness reference in dB of the downloaded file. */
   loudnessDb: real("loudnessDb"),
+  /** `audio` for music downloads (and every row from before video downloads). */
+  kind: text("kind", {enum: ["audio", "video"]})
+    .notNull()
+    .default("audio"),
+  channelId: text("channelId"),
+  description: text("description"),
+  /** Quality tier of a video download, e.g. 1080. */
+  qualityHeight: integer("qualityHeight"),
+  /** All files of the download together. */
+  sizeBytes: integer("sizeBytes"),
+  /** Epoch milliseconds. */
+  downloadedAt: integer("downloadedAt"),
+  /** `OfflineManifest` (see `videoDownloadModel.ts`) of a video download. */
+  manifestJson: text("manifestJson"),
+  /** `YTChapter[]` without thumbnails, for offline playback. */
+  chaptersJson: text("chaptersJson"),
 });
 
 export type Video = typeof videos.$inferSelect; // return type when queried
@@ -121,3 +141,29 @@ export const playlistImportEntries = sqliteTable(
 );
 
 export type PlaylistImportEntry = typeof playlistImportEntries.$inferSelect;
+
+/**
+ * The persistent video download queue. A row lives from "Download" until the
+ * video is stored or the user cancels it; progress survives app restarts.
+ */
+export const downloadJobs = sqliteTable("download_job", {
+  videoId: text("video_id").primaryKey(),
+  kind: text("kind", {enum: ["video"]})
+    .notNull()
+    .default("video"),
+  qualityHeight: integer("quality_height").notNull(),
+  state: text("state", {
+    enum: ["queued", "running", "paused", "failed", "done"],
+  }).notNull(),
+  /** Shown in the active downloads list before the video is resolved. */
+  title: text("title"),
+  thumbnailUrl: text("thumbnail_url"),
+  bytesDone: integer("bytes_done").notNull().default(0),
+  bytesTotal: integer("bytes_total").notNull().default(0),
+  /** Last error message, shown with "Retry". */
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: integer("created_at").notNull(),
+});
+
+export type DownloadJob = typeof downloadJobs.$inferSelect;

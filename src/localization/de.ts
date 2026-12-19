@@ -358,7 +358,9 @@ export const de = {
     "YouTube war nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
   "network.offline.title": "Du bist offline",
   "network.offline.message":
-    "Downloads lassen sich weiter abspielen. Alles andere lädt wieder, sobald die Verbindung zurück ist.",
+    "Videos und alles andere laden wieder, sobald die Verbindung zurück ist.",
+  "network.offline.messageDownloads":
+    "Downloads lassen sich weiter abspielen, tippe, um sie zu öffnen. Alles andere lädt wieder, sobald die Verbindung zurück ist.",
   "network.online.title": "Wieder online",
   "database.error.title": "Lokale Datenbank konnte nicht vorbereitet werden",
   "database.error.message":
@@ -456,9 +458,6 @@ export const de = {
   "playlist.manager.added": "Zur Playlist hinzugefügt",
   "playlist.manager.saveError":
     "Video konnte nicht in der Playlist gespeichert werden",
-  "downloads.empty.title": "Keine Downloads",
-  "downloads.empty.message":
-    "Heruntergeladene Videos und Musik erscheinen hier.",
   "downloads.active.empty.title": "Keine aktiven Downloads",
   "downloads.active.empty.message":
     "Neue Downloads erscheinen während der Übertragung hier.",
@@ -626,10 +625,60 @@ export const de = {
   "video.action.dislike": "Gefällt mir nicht",
   "video.action.save": "Speichern",
   "video.action.download": "Herunterladen",
-  "video.action.downloadAudio": "Audio herunterladen",
-  "video.download.started": "Audio-Download gestartet",
-  "video.download.complete": "Audio-Download abgeschlossen",
-  "video.download.failed": "Audio-Download fehlgeschlagen",
+  "video.action.downloaded": "Heruntergeladen",
+  "video.action.downloadProgress": "{percent} %",
+  "video.action.downloadPaused": "Pausiert",
+  "video.action.downloadFailed": "Download fehlgeschlagen",
+  "downloads.sheet.title": "Video herunterladen",
+  "downloads.sheet.loading": "Verfügbare Qualitäten werden geladen",
+  "downloads.sheet.unavailable":
+    "Dieses Video kann gerade nicht heruntergeladen werden.",
+  "downloads.sheet.quality": "{tier}p",
+  "downloads.sheet.remember": "Diese Qualität merken",
+  "downloads.sheet.rememberHint":
+    "Downloads starten dann sofort. Du kannst das in den Einstellungen ändern.",
+  "downloads.sheet.freeSpace": "{size} frei auf diesem Gerät",
+  "downloads.sheet.notEnoughSpace": "Nicht genug freier Speicher",
+  "downloads.sheet.pause": "Download pausieren",
+  "downloads.sheet.resume": "Download fortsetzen",
+  "downloads.sheet.cancel": "Download abbrechen",
+  "downloads.sheet.retry": "Download erneut versuchen",
+  "downloads.sheet.delete": "Download löschen",
+  "downloads.sheet.downloaded": "Heruntergeladen in {tier}p · {size}",
+  "downloads.sheet.redownload": "Erneut herunterladen",
+  "downloads.toast.queued": "Download hinzugefügt",
+  "downloads.toast.failed": "Download konnte nicht gestartet werden",
+  "downloads.segment.videos": "Videos",
+  "downloads.segment.music": "Musik",
+  "downloads.summary": "{used} belegt · {free} frei",
+  "downloads.foregroundOnly":
+    "Downloads laufen nur, solange ReactTube geöffnet ist.",
+  "downloads.state.queued": "Wartet",
+  "downloads.state.running": "{percent} % · {done} von {total}",
+  "downloads.state.paused": "Pausiert · {percent} %",
+  "downloads.error.notEnoughSpace":
+    "Nicht genug freier Speicher auf diesem Gerät.",
+  "downloads.error.notDownloadable":
+    "Dieses Video kann nicht heruntergeladen werden.",
+  "downloads.error.failed":
+    "Der Download ist fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+  "downloads.empty.videos.title": "Keine heruntergeladenen Videos",
+  "downloads.empty.videos.message":
+    "Heruntergeladene Videos spielen hier auch ohne Verbindung.",
+  "downloads.empty.music.title": "Keine heruntergeladene Musik",
+  "downloads.empty.music.message":
+    "Heruntergeladene Songs spielen hier auch ohne Verbindung.",
+  "settings.downloads": "Downloads",
+  "settings.downloadQuality": "Download-Qualität",
+  "settings.downloadQuality.ask": "Jedes Mal fragen",
+  "settings.downloadQuality.hint":
+    "Höhere Qualitäten brauchen mehr Speicher. 1440p und 2160p gibt es nur auf Geräten, die AV1 in Hardware decodieren.",
+  "settings.downloads.deleteAll": "Alle Video-Downloads löschen",
+  "settings.downloads.deleteAll.title": "Alle Video-Downloads löschen?",
+  "settings.downloads.deleteAll.message":
+    "Heruntergeladene Videos werden von diesem Gerät entfernt. Musik-Downloads bleiben erhalten.",
+  "settings.downloads.deleteAll.confirm": "Löschen",
+  "settings.downloads.deleteAll.done": "Video-Downloads gelöscht",
   "video.action.description": "Beschreibung",
   "video.action.comments": "Kommentare",
   "video.action.queue": "Warteschlange",

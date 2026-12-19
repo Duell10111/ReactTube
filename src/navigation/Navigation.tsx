@@ -7,6 +7,7 @@ import {navigationRef} from "./navigationRef";
 
 import PhoneWatchHost from "@/components/video/phone/PhoneWatchHost";
 import {PlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import {VideoDownloadSheetProvider} from "@/context/VideoDownloadSheetContext";
 import {VideoMenuProvider} from "@/context/VideoMenuContext";
 import {useVideoSession} from "@/context/VideoSessionContext";
 import {navigationTheme} from "@/ui/theme";
@@ -28,15 +29,20 @@ export default function Navigation() {
        * there as well: its watch-next feed, channel links, and menus navigate.
        */}
       <PlaylistManagerContext>
-        <VideoMenuProvider>
-          <View
-            accessibilityElementsHidden={covered}
-            importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
-            style={styles.navigator}>
-            <RootStackNavigator />
-          </View>
-          <PhoneWatchHost />
-        </VideoMenuProvider>
+        {/* Outside the video menu, whose entry opens the download sheet. */}
+        <VideoDownloadSheetProvider>
+          <VideoMenuProvider>
+            <View
+              accessibilityElementsHidden={covered}
+              importantForAccessibility={
+                covered ? "no-hide-descendants" : "auto"
+              }
+              style={styles.navigator}>
+              <RootStackNavigator />
+            </View>
+            <PhoneWatchHost />
+          </VideoMenuProvider>
+        </VideoDownloadSheetProvider>
       </PlaylistManagerContext>
     </NavigationContainer>
   );
