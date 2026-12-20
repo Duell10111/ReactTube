@@ -384,6 +384,91 @@ index 8788d83..6407ab0 100644
 +        }
      }
  #endif
+diff --git a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
+index 7927c37..327e8a3 100644
+--- a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
++++ b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
+@@ -22,6 +22,46 @@ class NowPlayingInfoCenterManager {
+ 
+     private let remoteCommandCenter = MPRemoteCommandCenter.shared()
+ 
++    // Reading an asset property before AVFoundation has loaded it blocks the
++    // calling thread until the load finishes. updateNowPlayingInfo runs on the
++    // main thread (setupPlayer), so a stream that is slow to start froze the
++    // whole app. Properties are only read once loaded; until then they are
++    // loaded asynchronously and the info is refreshed afterwards.
++    private let assetLoadLock = NSLock()
++    private var requestedAssets = NSHashTable<AVAsset>.weakObjects()
++
++    private func isLoaded(_ key: String, of asset: AVAsset) -> Bool {
++        return asset.statusOfValue(forKey: key, error: nil) == .loaded
++    }
++
++    private func loadAssetValuesIfNeeded(_ asset: AVAsset) {
++        let keys = ["commonMetadata", "duration"]
++        if keys.allSatisfy({ isLoaded($0, of: asset) }) {
++            return
++        }
++
++        // Once per asset: a key that failed to load stays failed.
++        assetLoadLock.lock()
++        let alreadyRequested = requestedAssets.contains(asset)
++        if !alreadyRequested {
++            requestedAssets.add(asset)
++        }
++        assetLoadLock.unlock()
++        if alreadyRequested {
++            return
++        }
++
++        asset.loadValuesAsynchronously(forKeys: keys) { [weak self, weak asset] in
++            DispatchQueue.main.async {
++                guard let self, let asset,
++                      self.currentPlayer?.currentItem?.asset === asset else {
++                    return
++                }
++                self.updateNowPlayingInfo()
++            }
++        }
++    }
++
+     var receivingRemoveControlEvents = false {
+         didSet {
+             if receivingRemoveControlEvents {
+@@ -206,6 +246,13 @@ class NowPlayingInfoCenterManager {
+             return
+         }
+ 
++        loadAssetValuesIfNeeded(currentItem.asset)
++        // Until the asset's duration is loaded, the item's duration tells a
++        // live stream apart once the item is ready.
++        let isLiveStream = isLoaded("duration", of: currentItem.asset)
++            ? CMTIME_IS_INDEFINITE(currentItem.asset.duration)
++            : currentItem.status == .readyToPlay && CMTIME_IS_INDEFINITE(currentItem.duration)
++
+         // commonMetadata is metadata from asset, externalMetadata is custom metadata set by user
+         // externalMetadata should override commonMetadata to allow override metadata from source
+         // When the metadata has the tag "iTunSMPB" or "iTunNORM" then the metadata is not converted correctly and comes [nil, nil, ...]
+@@ -223,7 +270,9 @@ class NowPlayingInfoCenterManager {
+                 return result
+             }
+ 
+-            let common = processMetadataItems(currentItem.asset.commonMetadata)
++            let common = processMetadataItems(
++                isLoaded("commonMetadata", of: currentItem.asset) ? currentItem.asset.commonMetadata : []
++            )
+             let external = processMetadataItems(currentItem.externalMetadata)
+ 
+             return Array(common.merging(external) { _, new in new }.values)
+@@ -246,7 +295,7 @@ class NowPlayingInfoCenterManager {
+             MPMediaItemPropertyPlaybackDuration: currentItem.duration.seconds,
+             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentItem.currentTime().seconds.rounded(),
+             MPNowPlayingInfoPropertyPlaybackRate: player.rate,
+-            MPNowPlayingInfoPropertyIsLiveStream: CMTIME_IS_INDEFINITE(currentItem.asset.duration),
++            MPNowPlayingInfoPropertyIsLiveStream: isLiveStream,
+         ]
+         let currentNowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+ 
 diff --git a/node_modules/react-native-video/ios/Video/RCTVideo.swift b/node_modules/react-native-video/ios/Video/RCTVideo.swift
 index 5f2f5f6..cf968b0 100644
 --- a/node_modules/react-native-video/ios/Video/RCTVideo.swift
