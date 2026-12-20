@@ -36,6 +36,13 @@
       "when": 1796949656241,
       "tag": "0004_music_playlist_import",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797472710268,
+      "tag": "0005_video_downloads",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,12 @@ declare class MediaServerModule extends NativeModule<MediaServerModuleEvents> {
   /** Stores a body to serve verbatim — the manifests. */
   registerText(path: string, body: string, contentType: string): void;
   /**
+   * Serves a file from disk under `path`, with `Range` support, without
+   * loading it into memory — the downloaded videos. Optional for native builds
+   * from before video downloads.
+   */
+  registerFile?(path: string, fileUri: string, contentType: string): void;
+  /**
    * Marks a path prefix as answered from JavaScript. Requests below it arrive as
    * `onSegmentRequest` and have to be answered.
    */

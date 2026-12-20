@@ -68,10 +68,12 @@ export default function BottomTabBarNavigator() {
           header: ({options}) => (
             <AppHeader
               brand={route.name === "HomeFeed"}
+              leading={options.headerLeft?.({canGoBack: false})}
               leadingAction={destination?.headerAction}
               searchRoute={destination?.searchRoute}
               showAccount={route.name !== "You"}
               title={options.title ?? route.name}
+              trailing={options.headerRight?.({canGoBack: false})}
             />
           ),
           tabBarIcon: ({color, size}) => (

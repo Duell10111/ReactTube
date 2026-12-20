@@ -20,6 +20,11 @@ export interface AppSettings {
    * source. See `src/utils/VideoQuality.ts`.
    */
   videoQuality?: VideoQuality;
+  /**
+   * Quality tier video downloads start with right away, or "ask" / unset to
+   * show the quality sheet each time.
+   */
+  downloadQuality?: number | "ask";
   hlsEnabled?: boolean;
   localHlsEnabled?: boolean;
   /**
