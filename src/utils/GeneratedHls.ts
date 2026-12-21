@@ -55,10 +55,23 @@ import {
   HlsSubtitleRendition,
   SubtitleTrack,
 } from "@/utils/Subtitles";
-import {hlsMasterDataUri, pinHlsMasterToQuality} from "@/utils/VideoQuality";
+import {
+  absolutizeHlsMaster,
+  hlsMasterDataUri,
+  pinHlsMasterToQuality,
+} from "@/utils/VideoQuality";
 import {YT} from "@/utils/Youtube";
-import {preferReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
-import {rewriteGooglevideoUrls} from "@/utils/network/googlevideoHosts";
+import {
+  googlevideoHostHealth,
+  preferReachableGooglevideoUrl,
+} from "@/utils/network/googlevideoFailover";
+import {
+  googlevideoHost,
+  hlsManifestNetworkUrls,
+  hlsPlaylistUrls,
+  isCompleteMediaPlaylist,
+  rewriteGooglevideoUrls,
+} from "@/utils/network/googlevideoHosts";
 
 const LOGGER = Logger.extend("PLAYBACK");
 
@@ -283,6 +296,129 @@ export async function buildGeneratedHls(
       `Eigenes HLS nicht möglich (${String(
         error?.message ?? error,
       )}) — es bleibt bei YouTubes Manifest.`,
+    );
+    return undefined;
+  }
+}
+
+/**
+ * YouTube's own HLS with its segments moved off an unreachable edge node.
+ *
+ * AVPlayer loads YouTube's playlists itself, and their segment URLs name the
+ * node YouTube assigned (`hls_chunk_host`). When the probe finds that node's
+ * network unreachable, the media playlists are loaded here, their segment
+ * URLs moved to the fallback node (see `googlevideoHosts.ts`) and stored like
+ * the app's own manifest: `file://` playlists behind a `data:` master.
+ *
+ * @returns `undefined` when the node is reachable, the manifest is live (its
+ *   playlists change with every reload) or anything fails; the caller then
+ *   keeps YouTube's URL.
+ */
+export async function buildReachableYoutubeHls(
+  masterUrl: string,
+  videoId: string,
+  options?: {fixedQuality?: number; signal?: AbortSignal},
+): Promise<{uri: string; tier?: number} | undefined> {
+  const started = Date.now();
+  const networks = hlsManifestNetworkUrls(masterUrl);
+  if (!networks || options?.signal?.aborted) return undefined;
+  if (await googlevideoHostHealth.probeNetwork(networks.primary)) {
+    return undefined;
+  }
+  const from = googlevideoHost(networks.primary);
+  if (
+    !networks.fallback ||
+    !(await googlevideoHostHealth.probeNetwork(networks.fallback))
+  ) {
+    LOGGER.warn(
+      `YouTube HLS: edge node ${from} unreachable and no reachable fallback; keeping YouTube's URL`,
+    );
+    return undefined;
+  }
+  const to = googlevideoHost(networks.fallback);
+
+  let directory: Directory | undefined;
+  try {
+    const signal = options?.signal;
+    const response = await fetch(masterUrl, {signal});
+    const text = response.ok ? await response.text() : "";
+    if (!text.startsWith("#EXTM3U")) return undefined;
+
+    let master = absolutizeHlsMaster(text, masterUrl);
+    let tier: number | undefined;
+    if (options?.fixedQuality) {
+      const pinned = pinHlsMasterToQuality(master, options.fixedQuality);
+      if (pinned.tier !== undefined && pinned.variants > 0) {
+        master = pinned.master;
+        tier = pinned.tier;
+      }
+    }
+
+    const urls = hlsPlaylistUrls(master);
+    const playlists = await Promise.all(
+      urls.map(async url => {
+        const playlist = await fetch(url, {signal});
+        if (!playlist.ok) {
+          throw new Error(`HTTP ${playlist.status} for a media playlist`);
+        }
+        return playlist.text();
+      }),
+    );
+    if (signal?.aborted) return undefined;
+    if (!playlists.every(isCompleteMediaPlaylist)) {
+      LOGGER.info(
+        "YouTube HLS is live; its playlists cannot be moved to the fallback node",
+      );
+      return undefined;
+    }
+
+    const name = `${videoId.replace(/[^a-zA-Z0-9_-]/g, "_")}-yt-${++generation}-${started}`;
+    directory = new Directory(rootDirectory(), name);
+    directory.create({intermediates: true, idempotent: true});
+
+    const uriByUrl = new Map<string, string>();
+    playlists.forEach((playlist, index) => {
+      const file = new File(directory!, `youtube-${index}.m3u8`);
+      file.create({overwrite: true});
+      file.writeSync(
+        rewriteGooglevideoUrls(playlist, preferReachableGooglevideoUrl),
+      );
+      uriByUrl.set(urls[index], file.uri);
+    });
+
+    const localMaster = master
+      .split("\n")
+      .map(line =>
+        line.startsWith("#")
+          ? line.replace(/URI="([^"]+)"/g, (match, url) =>
+              uriByUrl.has(url) ? `URI="${uriByUrl.get(url)}"` : match,
+            )
+          : (uriByUrl.get(line.trim()) ?? line),
+      )
+      .join("\n");
+
+    const source = hlsMasterDataUri(
+      localMaster,
+      Platform.OS === "android" ? "base64" : "percent",
+    );
+    if (signal) generatedDirectories.set(source, directory);
+    pruneOldManifests(name);
+
+    LOGGER.info(
+      `YouTube HLS moved from ${from} to ${to}: ${playlists.length} playlists · ` +
+        `${Date.now() - started} ms`,
+    );
+    return {uri: source, tier};
+  } catch (error: any) {
+    try {
+      if (directory?.exists) directory.delete();
+    } catch {
+      // An incomplete cache directory can be pruned on a later preparation.
+    }
+    LOGGER.warn(
+      `YouTube HLS could not be moved to the fallback node (${String(
+        error?.message ?? error,
+      )}); keeping YouTube's URL`,
     );
     return undefined;
   }

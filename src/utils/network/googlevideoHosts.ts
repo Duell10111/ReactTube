@@ -14,6 +14,9 @@
  * does not cover the host, so the URL stays valid there, for byte ranges as
  * well as for SABR POSTs.
  *
+ * YouTube's own HLS uses path-style URLs (`/mn/a,b/fvip/5/`) for its segments;
+ * those work on the fallback node unchanged, without `fallback_count`.
+ *
  * Free of React Native imports so it can be tested in Node.
  */
 
@@ -60,6 +63,19 @@ function queryParameter(url: string, name: string): string | undefined {
   return undefined;
 }
 
+/** A `/name/value/` segment of a path-style URL (YouTube's HLS URLs). */
+function pathParameter(url: string, name: string): string | undefined {
+  const path = splitUrl(url)?.rest.split(/[?#]/)[0] ?? "";
+  const segments = path.split("/");
+  const index = segments.indexOf(name);
+  if (index < 0 || index + 1 >= segments.length) return undefined;
+  try {
+    return decodeURIComponent(segments[index + 1]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The host of a URL, or `undefined` when it has none. */
 export function googlevideoHost(url: string | undefined): string | undefined {
   return splitUrl(url)?.host.toLowerCase();
@@ -84,8 +100,13 @@ export function toFallbackUrl(url: string | undefined): string | undefined {
   const parts = splitUrl(url);
   if (!url || !parts || !googlevideoNetwork(url)) return undefined;
 
-  const fvip = queryParameter(url, "fvip");
-  const networks = queryParameter(url, "mn")?.split(",") ?? [];
+  const queryFvip = queryParameter(url, "fvip");
+  const pathStyle = queryFvip === undefined;
+  const fvip = queryFvip ?? pathParameter(url, "fvip");
+  const networks =
+    (pathStyle ? pathParameter(url, "mn") : queryParameter(url, "mn"))?.split(
+      ",",
+    ) ?? [];
   const fallbackNetwork = networks[1];
 
   if (
@@ -103,7 +124,11 @@ export function toFallbackUrl(url: string | undefined): string | undefined {
   }
 
   const moved = `${parts.scheme}${fallbackHost}${parts.rest}`;
-  if (queryParameter(moved, "fallback_count") !== undefined) return moved;
+  // Measured: path-style segment URLs load on the fallback node as they are;
+  // appending a query would change their signed path semantics.
+  if (pathStyle || queryParameter(moved, "fallback_count") !== undefined) {
+    return moved;
+  }
 
   const [beforeHash, hash] = moved.split("#");
   const separator = beforeHash.includes("?") ? "&" : "?";
@@ -116,6 +141,58 @@ export function rewriteGooglevideoUrls(
   map: (url: string) => string,
 ): string {
   return text.replace(MEDIA_URL_PATTERN, url => map(url));
+}
+
+/**
+ * URLs on the primary and the fallback edge network of a YouTube HLS
+ * manifest, for probing.
+ *
+ * The master URL (`manifest.googlevideo.com/…/mn/a,b/…`) names the networks
+ * its segments come from, but not the host number; `rr1` exists on every
+ * network (checked on ten networks on 2026-12-21).
+ */
+export function hlsManifestNetworkUrls(
+  manifestUrl: string | undefined,
+): {primary: string; fallback?: string} | undefined {
+  if (!manifestUrl) return undefined;
+  const probeUrl = (network: string | undefined) =>
+    network && /^sn-[a-z0-9-]+$/i.test(network)
+      ? `https://rr1---${network.toLowerCase()}${GOOGLEVIDEO_SUFFIX}/generate_204`
+      : undefined;
+  const networks = (
+    pathParameter(manifestUrl, "mn") ?? queryParameter(manifestUrl, "mn")
+  )?.split(",");
+  const primary = probeUrl(networks?.[0]);
+  if (!primary) return undefined;
+  const fallback = probeUrl(networks?.[1]);
+  return fallback ? {primary, fallback} : {primary};
+}
+
+/**
+ * The playlist URLs a master playlist references, in order and without
+ * duplicates: the line after `#EXT-X-STREAM-INF` and every `URI="…"`.
+ */
+export function hlsPlaylistUrls(master: string): string[] {
+  const urls = new Set<string>();
+  for (const line of master.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("#")) {
+      for (const match of trimmed.matchAll(/URI="([^"]+)"/g)) {
+        urls.add(match[1]);
+      }
+    } else if (/^https?:\/\//i.test(trimmed)) {
+      urls.add(trimmed);
+    }
+  }
+  return [...urls];
+}
+
+/**
+ * Whether a media playlist is complete. Only those can be stored rewritten;
+ * a live playlist changes with every reload.
+ */
+export function isCompleteMediaPlaylist(playlist: string): boolean {
+  return /^#EXT-X-ENDLIST\s*$/m.test(playlist);
 }
 
 function requestUrl(input: unknown): string | undefined {
@@ -146,6 +223,8 @@ export class GooglevideoHostHealth {
   readonly #failed = new Map<string, number>();
   readonly #verified = new Map<string, number>();
   readonly #probes = new Map<string, Promise<boolean>>();
+  /** The failure (its timestamp) last reported per network. */
+  readonly #reported = new Map<string, number>();
   readonly #options: GooglevideoHostHealthOptions;
 
   constructor(options: GooglevideoHostHealthOptions = {}) {
@@ -236,17 +315,6 @@ export class GooglevideoHostHealth {
           this.#verified.set(network, this.#now());
         } else {
           this.markNetworkFailed(network);
-          // Reported here, once per probe, rather than by every request
-          // that waited on it (the generated manifest loads several indexes
-          // in parallel).
-          const switched = this.preferReachableUrl(url);
-          if (switched !== url) {
-            this.#options.onFailover?.(
-              host,
-              googlevideoHost(switched) ?? switched,
-              "probe failed",
-            );
-          }
         }
         return reachable;
       });
@@ -256,19 +324,41 @@ export class GooglevideoHostHealth {
   }
 
   /**
+   * Reports a failure once, not for every request that waited on the same
+   * probe (the generated manifest loads several indexes in parallel).
+   */
+  #reportOnce(url: string, to: string, reason: string) {
+    const network = googlevideoNetwork(url);
+    const since = network ? this.#failed.get(network) : undefined;
+    if (!network || since === undefined) return;
+    if (this.#reported.get(network) === since) return;
+    this.#reported.set(network, since);
+    this.#options.onFailover?.(googlevideoHost(url) ?? url, to, reason);
+  }
+
+  /**
    * The URL to use for a request: the original when its node answers, the
-   * fallback when it does not. URLs without a fallback are returned untouched
-   * and not probed, because there would be nothing to switch to.
+   * fallback when it does not and the fallback does. When both are
+   * unreachable the original stays, because switching cannot help. URLs
+   * without a fallback are returned untouched and not probed.
    */
   async ensureReachableUrl(url: string): Promise<string> {
     const fallback = toFallbackUrl(url);
     if (!fallback) return url;
 
-    const preferred = this.preferReachableUrl(url);
-    if (preferred !== url) return preferred;
-
     if (await this.probeNetwork(url)) return url;
-    return this.preferReachableUrl(url);
+
+    const fallbackHost = googlevideoHost(fallback) ?? fallback;
+    if (await this.probeNetwork(fallback)) {
+      this.#reportOnce(url, fallbackHost, "probe failed");
+      return fallback;
+    }
+    this.#reportOnce(
+      url,
+      googlevideoHost(url) ?? url,
+      `probe failed; fallback ${fallbackHost} unreachable too`,
+    );
+    return url;
   }
 
   /**
