@@ -18,6 +18,7 @@ import {
   withDeadline,
   withRequestTimeout,
 } from "@/utils/network/connectivity";
+import {withGooglevideoFailover} from "@/utils/network/googlevideoFailover";
 
 const LOGGER = Logger.extend("INNERTUBE");
 
@@ -78,8 +79,12 @@ export interface YoutubeSession {
 /** Retry interval for the session while the device reports being offline. */
 const OFFLINE_RETRY_MS = 30_000;
 
-/** InnerTube API requests give up instead of hanging on a dead connection. */
-const sessionFetch = withRequestTimeout(fetch);
+/**
+ * InnerTube API requests give up instead of hanging on a dead connection;
+ * googlevideo requests (segment indexes of the generated manifest) move to the
+ * fallback node when theirs is unreachable.
+ */
+const sessionFetch = withGooglevideoFailover(withRequestTimeout(fetch));
 
 export default function useYoutube(): YoutubeSession {
   const [youtube, setYoutube] = useState<Innertube>();

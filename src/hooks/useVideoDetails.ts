@@ -87,6 +87,7 @@ import {
   canHandOffToAirPlay,
   preferAirPlaySteps,
 } from "@/utils/airplay/AirPlayPlayback";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 import {
   clientNeedsPoToken,
   getContentPoToken,
@@ -235,8 +236,13 @@ async function resolveVlcSource(
   const player = youtube.session.player;
   // Without a player `decipher` returns the plain URL, which is what the
   // uncapped clients deliver anyway.
-  const decipher = async (format: Misc.Format | undefined) =>
-    format ? (await format.decipher(player)) || undefined : undefined;
+  const decipher = async (format: Misc.Format | undefined) => {
+    const url = format
+      ? (await format.decipher(player)) || undefined
+      : undefined;
+    // VLC fetches the URLs itself, so they must already name a reachable node.
+    return url ? ensureReachableGooglevideoUrl(url) : undefined;
+  };
 
   try {
     const [videoUrl, audioUrl] = await Promise.all([

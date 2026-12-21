@@ -4,6 +4,7 @@ import {AUDIO_PLAYBACK_RESOLVER_PROFILE} from "@/utils/PlaybackClientProfiles";
 import {resolvePlaybackInfo} from "@/utils/PlaybackResolver";
 import {Innertube, Misc, YT, YTNodes} from "@/utils/Youtube";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 
 export {audioSourceToMediaItem} from "./MediaItemAdapter";
 
@@ -122,7 +123,10 @@ export async function resolveAudioStreamingSource(
 
   if (format) {
     try {
-      const url = await format.decipher(youtube.session.player);
+      const deciphered = await format.decipher(youtube.session.player);
+      const url = deciphered
+        ? await ensureReachableGooglevideoUrl(deciphered)
+        : deciphered;
 
       if (url) {
         LOGGER.info(

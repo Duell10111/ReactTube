@@ -57,6 +57,8 @@ import {
 } from "@/utils/Subtitles";
 import {hlsMasterDataUri, pinHlsMasterToQuality} from "@/utils/VideoQuality";
 import {YT} from "@/utils/Youtube";
+import {preferReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
+import {rewriteGooglevideoUrls} from "@/utils/network/googlevideoHosts";
 
 const LOGGER = Logger.extend("PLAYBACK");
 
@@ -209,7 +211,12 @@ export async function buildGeneratedHls(
     for (const playlist of manifest.playlists) {
       const file = new File(directory, playlist.name);
       file.create({overwrite: true});
-      file.writeSync(playlist.content);
+      // Loading the segment indexes went through the session fetch, which
+      // probed the edge node; an unreachable one is replaced by its fallback
+      // here, because AVPlayer fetches these URLs itself.
+      file.writeSync(
+        rewriteGooglevideoUrls(playlist.content, preferReachableGooglevideoUrl),
+      );
       uriByName.set(playlist.name, file.uri);
     }
 
