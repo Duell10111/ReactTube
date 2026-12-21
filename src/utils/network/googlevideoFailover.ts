@@ -31,3 +31,14 @@ export function withGooglevideoFailover<F extends (...args: any[]) => any>(
 ): F {
   return googlevideoHostHealth.wrapFetch(fetchImpl);
 }
+
+/**
+ * After a connection error on `url`: the URL to retry on, or `undefined` when
+ * no other node is left.
+ */
+export function failoverGooglevideoUrl(
+  url: string,
+  error?: unknown,
+): string | undefined {
+  return googlevideoHostHealth.failover(url, error);
+}

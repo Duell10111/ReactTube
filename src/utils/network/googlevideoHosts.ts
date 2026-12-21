@@ -292,18 +292,35 @@ export class GooglevideoHostHealth {
       } catch (error) {
         if (init?.signal?.aborted) throw error;
 
-        this.markNetworkFailed(googlevideoNetwork(target));
-        const fallback = this.preferReachableUrl(target);
-        if (fallback === target) throw error;
-
-        this.#options.onFailover?.(
-          googlevideoHost(target) ?? target,
-          googlevideoHost(fallback) ?? fallback,
-          String((error as {message?: unknown})?.message ?? error),
-        );
+        const fallback = this.failover(target, error);
+        if (!fallback) throw error;
         return fetchImpl(fallback, init);
       }
     };
     return wrapped as F;
+  }
+
+  /**
+   * Records that a request to `url` failed with a connection error and
+   * returns the URL to retry on, or `undefined` when there is no other node
+   * left. For transports that are not a `fetch`, such as native downloads.
+   * Do not call it for HTTP errors: an answer proves the node is reachable.
+   */
+  failover(url: string, error?: unknown): string | undefined {
+    const network = googlevideoNetwork(url);
+    if (!network) return undefined;
+
+    this.markNetworkFailed(network);
+    const fallback = this.preferReachableUrl(url);
+    if (fallback === url) return undefined;
+
+    this.#options.onFailover?.(
+      googlevideoHost(url) ?? url,
+      googlevideoHost(fallback) ?? fallback,
+      error === undefined
+        ? "request failed"
+        : String((error as {message?: unknown})?.message ?? error),
+    );
+    return fallback;
   }
 }

@@ -223,3 +223,26 @@ test("parallel requests on a dead node report the switch once", async () => {
     ],
   ]);
 });
+
+test("failover marks the node and names the retry URL once", () => {
+  const failovers = [];
+  const health = new GooglevideoHostHealth({
+    onFailover: (from, to, reason) => failovers.push([from, to, reason]),
+  });
+
+  assert.equal(
+    health.failover(PRIMARY, new Error("Could not connect to the server.")),
+    FALLBACK,
+  );
+  assert.equal(health.isNetworkFailed("sn-2oh0j5-5c"), true);
+  assert.deepEqual(failovers, [
+    [
+      "rr1---sn-2oh0j5-5c.googlevideo.com",
+      "r5---sn-oj1gi5-5b.googlevideo.com",
+      "Could not connect to the server.",
+    ],
+  ]);
+  // The fallback node failing too leaves nothing to switch to.
+  assert.equal(health.failover(FALLBACK), undefined);
+  assert.equal(health.failover("https://i.ytimg.com/vi/x/hq.jpg"), undefined);
+});
