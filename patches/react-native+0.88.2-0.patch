@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native/types_generated/Libraries/Components/Pressable/Pressable.d.ts b/node_modules/react-native/types_generated/Libraries/Components/Pressable/Pressable.d.ts
-index f5c9d9c..67d4b42 100644
+index aaabfb1..1b3c5a5 100644
 --- a/node_modules/react-native/types_generated/Libraries/Components/Pressable/Pressable.d.ts
 +++ b/node_modules/react-native/types_generated/Libraries/Components/Pressable/Pressable.d.ts
 @@ -10,7 +10,7 @@
@@ -21,23 +21,19 @@ index f5c9d9c..67d4b42 100644
  type PressableStateCallbackTypeCore = Readonly<{
    pressed: boolean;
 diff --git a/node_modules/react-native/types_generated/Libraries/Components/TV/TVFocusGuideView.d.ts b/node_modules/react-native/types_generated/Libraries/Components/TV/TVFocusGuideView.d.ts
-index 484e8f9..584773b 100644
+index e17cd5f..d289951 100644
 --- a/node_modules/react-native/types_generated/Libraries/Components/TV/TVFocusGuideView.d.ts
 +++ b/node_modules/react-native/types_generated/Libraries/Components/TV/TVFocusGuideView.d.ts
-@@ -10,6 +10,7 @@
-  * Original file: packages/react-native/Libraries/Components/TV/TVFocusGuideView.js
-  */
- 
-+import type { HostInstance } from "../../../src/private/types/HostInstance";
- import type { BlurEvent, FocusEvent } from "../../Types/CoreEventTypes";
- import type { ViewProps } from "../View/ViewPropTypes";
+@@ -16,7 +16,7 @@ import type { ViewProps } from "../View/ViewPropTypes";
  import type { ComponentOrHandleType } from "./tagForComponentOrHandle";
-@@ -50,10 +51,12 @@ type TVFocusGuideViewProps = Readonly<Omit<ViewProps, "enabled" | "destinations"
-    * not fire when focus moves between descendants. Pairs with `onFocusEnter`.
-    */
-   onFocusLeave?: ((event: BlurEvent) => void) | undefined;
+ import * as React from "react";
+ type TVFocusGuideViewProps = Readonly<Omit<ViewProps, "ref" | "enabled" | "destinations" | "safePadding" | "autoFocus" | "trapFocusUp" | "trapFocusDown" | "trapFocusLeft" | "trapFocusRight" | "focusable" | "onFocusEnter" | "onFocusLeave"> & {
+-  ref?: React.Ref<HostInstance & TVFocusGuideViewImperativeMethods> | undefined;
 +  ref?: React.Ref<TVFocusGuideViewInstance> | undefined;
- }>;
+   /**
+    * If the view should be "visible". display "flex" if visible, otherwise "none".
+    * Useful for absolute focus guides without children
+@@ -56,6 +56,7 @@ type TVFocusGuideViewProps = Readonly<Omit<ViewProps, "ref" | "enabled" | "desti
  export type TVFocusGuideViewImperativeMethods = Readonly<{
    setDestinations: (destinations: (ComponentOrHandleType | number)[]) => void;
  }>;
