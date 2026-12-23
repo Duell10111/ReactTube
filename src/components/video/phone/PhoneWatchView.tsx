@@ -64,6 +64,7 @@ import usePlayerFullscreen from "@/hooks/video/usePlayerFullscreen";
 import {
   registerVideoRemoteCommands,
   resolvePreviousCommand,
+  updateRecentVideoIds,
   updateVideoHistory,
   type VideoSwap,
 } from "@/hooks/video/videoRemoteCommands";
@@ -89,9 +90,6 @@ import Logger from "@/utils/Logger";
 import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
-
-/** How many played videos next and autoplay avoid returning to. */
-const MAX_RECENT_VIDEOS = 50;
 
 type PanelId =
   | "description"
@@ -543,10 +541,12 @@ export default function PhoneWatchView({
       return;
     }
     lastPositionSeconds.current = 0;
-    recentVideoIds.current = [
-      ...recentVideoIds.current.filter(id => id !== left.videoId),
+    recentVideoIds.current = updateRecentVideoIds(
+      recentVideoIds.current,
       left.videoId,
-    ].slice(-MAX_RECENT_VIDEOS);
+      target.videoId,
+      pendingSwap.current,
+    );
     videoHistory.current = updateVideoHistory(
       videoHistory.current,
       {...left, startSeconds: undefined},

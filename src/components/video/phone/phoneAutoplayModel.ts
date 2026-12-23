@@ -58,7 +58,8 @@ function preview(element: ElementData | undefined) {
  * return that pick, so the first video of the watch-next feed stands in for
  * it, which is what YouTube shows as "Up next" there anyway.
  *
- * Outside a playlist, videos in `recentlyPlayed` are passed over: YouTube
+ * Without a next playlist entry (no playlist, or its last entry is playing),
+ * videos in `recentlyPlayed` are passed over: YouTube
  * picks without knowing what played before, so two related videos often
  * suggest each other and next would bounce between them. Only when every
  * candidate was played already does the plain pick play.
@@ -74,12 +75,14 @@ export function resolveUpNext(
   const target: NextVideoTarget = resolveNextVideo(video);
   const feed = (watchNextFeed ?? []).filter(isPlayableVideo);
   const playlistEntries = video.playlist?.content ?? [];
-  const autoplayId = video.originalData.autoplay_video_endpoint?.payload
-    ?.videoId as string | undefined;
+  // Resolved without the autoplay pick, only a next playlist entry is left.
+  // Looking the target up in the playlist is not enough: after the last entry
+  // the autoplay pick can point back to an earlier one.
   const fromPlaylist =
-    !!target.videoId &&
-    (target.videoId !== autoplayId ||
-      playlistEntries.some(entry => entry.id === target.videoId));
+    resolveNextVideo({
+      ...video,
+      originalData: {autoplay_video_endpoint: null},
+    }).videoId !== undefined;
 
   if (target.videoId && (fromPlaylist || !recentlyPlayed.has(target.videoId))) {
     const known =

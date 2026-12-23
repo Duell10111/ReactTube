@@ -3,9 +3,11 @@ import test from "node:test";
 
 import {
   getVideoRemoteCommands,
+  MAX_RECENT_VIDEOS,
   MAX_VIDEO_HISTORY,
   registerVideoRemoteCommands,
   resolvePreviousCommand,
+  updateRecentVideoIds,
   updateVideoHistory,
 } from "../src/hooks/video/videoRemoteCommands.ts";
 
@@ -30,6 +32,37 @@ test("the history keeps only the latest videos", () => {
   assert.equal(updated.length, MAX_VIDEO_HISTORY);
   assert.equal(updated[0], 1);
   assert.equal(updated.at(-1), MAX_VIDEO_HISTORY);
+});
+
+test("next passes over the videos it left, however they were opened", () => {
+  assert.deepEqual(updateRecentVideoIds(["a"], "b", "c", "advance"), [
+    "a",
+    "b",
+  ]);
+  assert.deepEqual(updateRecentVideoIds(["a"], "b", "c", "open"), ["a", "b"]);
+  // Played again: moved to the end instead of listed twice.
+  assert.deepEqual(updateRecentVideoIds(["a", "b"], "a", "c", "advance"), [
+    "b",
+    "a",
+  ]);
+});
+
+test("after going back, next can return to the videos that followed", () => {
+  // a -> b -> c, then back twice.
+  let recent = updateRecentVideoIds([], "a", "b", "advance");
+  recent = updateRecentVideoIds(recent, "b", "c", "advance");
+  recent = updateRecentVideoIds(recent, "c", "b", "back");
+  assert.deepEqual(recent, ["a"]);
+  recent = updateRecentVideoIds(recent, "b", "a", "back");
+  assert.deepEqual(recent, []);
+});
+
+test("only the latest played videos are passed over", () => {
+  const full = Array.from({length: MAX_RECENT_VIDEOS}, (_, i) => `v${i}`);
+  const updated = updateRecentVideoIds(full, "left", "shown", "advance");
+  assert.equal(updated.length, MAX_RECENT_VIDEOS);
+  assert.equal(updated[0], "v1");
+  assert.equal(updated.at(-1), "left");
 });
 
 test("previous goes back early in a video when there is one", () => {

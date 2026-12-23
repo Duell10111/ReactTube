@@ -127,3 +127,16 @@ test("a playlist plays its next entry even if it was played", () => {
   );
   assert.equal(next.videoId, "p2");
 });
+
+test("after the last playlist entry autoplay does not return into it", () => {
+  const playlist = {
+    current_index: 2,
+    content: [feedVideo("p1"), feedVideo("p2"), feedVideo("p3")],
+  };
+  const next = resolveUpNext(
+    video({autoplay: endpoint("p1"), playlist}),
+    [feedVideo("p2"), feedVideo("x")],
+    new Set(["p1", "p2", "p3"]),
+  );
+  assert.equal(next.videoId, "x");
+});

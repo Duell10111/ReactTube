@@ -209,6 +209,16 @@ const PhoneOverlayPlayer = forwardRef<
     const [holding, setHolding] = useState(false);
     // Cancelled for the current end of the video; replaying brings it back.
     const [upNextDismissed, setUpNextDismissed] = useState(false);
+    const [inBackground, setInBackground] = useState(
+      AppState.currentState === "background",
+    );
+    useEffect(() => {
+      const listener = AppState.addEventListener("change", state =>
+        // "inactive" (Control Center, a notification) still shows the player.
+        setInBackground(state === "background"),
+      );
+      return () => listener.remove();
+    }, []);
     const [autoplayNotice, setAutoplayNotice] = useState<boolean>();
     const autoplayNoticeTimer =
       useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -585,12 +595,13 @@ const PhoneOverlayPlayer = forwardRef<
     // The mini player has no room for the countdown; like YouTube it moves
     // straight on to the next video. So does a player nobody sees, e.g. with
     // the screen locked, where nothing plays during the countdown and the
-    // app could be suspended before it ends.
+    // app could be suspended before it ends. Leaving the app while the
+    // countdown runs cuts it short for the same reason.
     useEffect(() => {
-      if (upNextShown && (minimized || AppState.currentState !== "active")) {
+      if (upNextShown && (minimized || inBackground)) {
         onPlayNext(upNext);
       }
-    }, [minimized, onPlayNext, upNext, upNextShown]);
+    }, [inBackground, minimized, onPlayNext, upNext, upNextShown]);
     // From the end screen's start to the end of the video. After the end the
     // cards stay, even those whose own window has already closed. The
     // autoplay countdown covers them while it runs.

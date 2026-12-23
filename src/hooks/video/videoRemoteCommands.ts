@@ -60,6 +60,28 @@ export function updateVideoHistory<T>(
   }
 }
 
+/** How many played videos next and autoplay avoid returning to. */
+export const MAX_RECENT_VIDEOS = 50;
+
+/**
+ * The videos next and autoplay pass over after a swap from `leftId` to
+ * `shownId`. Going back takes both off the list: "next" may then return to
+ * the video "previous" came from, also after several steps back.
+ */
+export function updateRecentVideoIds(
+  recent: readonly string[],
+  leftId: string,
+  shownId: string,
+  swap: VideoSwap,
+): string[] {
+  if (swap === "back") {
+    return recent.filter(id => id !== leftId && id !== shownId);
+  }
+  return [...recent.filter(id => id !== leftId), leftId].slice(
+    -MAX_RECENT_VIDEOS,
+  );
+}
+
 /** Past this point "previous" restarts the video, as in music players. */
 export const PREVIOUS_RESTART_THRESHOLD_SECONDS = 3;
 
