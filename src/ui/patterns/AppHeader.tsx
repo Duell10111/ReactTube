@@ -1,5 +1,5 @@
 import {useNavigation} from "@react-navigation/native";
-import React from "react";
+import React, {type ReactNode} from "react";
 import {StyleSheet, View} from "react-native";
 
 import {useTranslation} from "@/localization";
@@ -24,6 +24,12 @@ interface AppHeaderProps {
    * surface, like the music library.
    */
   leadingAction?: DestinationHeaderAction;
+  /**
+   * Screen-owned actions, from the screen's `headerLeft` and `headerRight`
+   * options: before the title and in front of the global actions.
+   */
+  leading?: ReactNode;
+  trailing?: ReactNode;
   showAccount?: boolean;
   onBack?: () => void;
   onSearch?: () => void;
@@ -43,6 +49,8 @@ export function AppHeader({
   showSearch = true,
   searchRoute = "Search",
   leadingAction,
+  leading,
+  trailing,
   showAccount = true,
   onBack,
   onSearch,
@@ -86,6 +94,7 @@ export function AppHeader({
             onPress={() => navigation.navigate(leadingAction.route)}
           />
         ) : null}
+        {leading}
         <View style={[styles.titleContainer, {marginStart: theme.spacing.sm}]}>
           <AppText
             numberOfLines={1}
@@ -93,6 +102,7 @@ export function AppHeader({
             {brand ? BRAND_NAME : title}
           </AppText>
         </View>
+        {trailing}
         {showSearch ? (
           <AppIconButton
             accessibilityLabel={t("navigation.search")}

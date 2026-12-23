@@ -5,6 +5,7 @@ import React from "react";
 import {StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
+import type {VideoDownloadTarget} from "@/components/downloader/VideoDownloadSheetContent";
 import type {ElementData} from "@/extraction/Types";
 import useVideoMenuActions from "@/hooks/general/useVideoMenuActions";
 import type {VideoMenuAction} from "@/hooks/general/videoMenuModel";
@@ -31,6 +32,12 @@ interface PhoneVideoMenuContentProps {
   onOpenChannel: (channelId: string) => void;
   onAddToPlaylist: (videoId: string) => void;
   onClose: () => void;
+  /**
+   * Opens the download sheet. Passed in rather than read from context: the
+   * sheet renders in the bottom sheet portal host, above the download sheet
+   * provider, so the context is not reachable here.
+   */
+  onDownload?: (target: VideoDownloadTarget) => void;
 }
 
 /**
@@ -42,6 +49,7 @@ export function PhoneVideoMenuContent({
   onOpenChannel,
   onAddToPlaylist,
   onClose,
+  onDownload,
 }: PhoneVideoMenuContentProps) {
   const {data, actions, showChannel, openChannel, actionTitle, runAction} =
     useVideoMenuActions(element);
@@ -108,6 +116,20 @@ export function PhoneVideoMenuContent({
           title={actionTitle(action)}
         />
       ))}
+      {onDownload && element.type === "video" ? (
+        <AppListItem
+          icon={"download"}
+          onPress={() => {
+            onClose();
+            onDownload({
+              videoId: data.id,
+              title: data.title,
+              thumbnailUrl: data.thumbnailImage?.url,
+            });
+          }}
+          title={t("video.action.download")}
+        />
+      ) : null}
     </BottomSheetView>
   );
 }

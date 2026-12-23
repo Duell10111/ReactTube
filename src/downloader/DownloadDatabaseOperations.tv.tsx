@@ -2,7 +2,7 @@
 // phone module needs a counterpart here, because a missing one only fails at
 // runtime as "undefined is not a function" (checked by `npm run
 // typecheck:platforms`). Reads return nothing, writes reject with a clear error.
-import type {Playlist, Video} from "./schema";
+import type {DownloadJob, Playlist, Video, VideoInsert} from "./schema";
 
 function unavailable(name: string): never {
   throw new Error(`${name} is not available on TV: there is no local database`);
@@ -114,4 +114,45 @@ export async function deleteVideoLocalFileReferences(
   _coverURLReplacement?: string,
 ) {
   unavailable("deleteVideoLocalFileReferences");
+}
+
+export async function saveVideoDownload(_values: VideoInsert): Promise<void> {
+  unavailable("saveVideoDownload");
+}
+
+export function useDownloadedVideoRows(): Video[] {
+  return [];
+}
+
+export async function getDownloadJobs(): Promise<DownloadJob[]> {
+  return [];
+}
+
+export async function getDownloadJob(
+  _videoId: string,
+): Promise<DownloadJob | undefined> {
+  return undefined;
+}
+
+export async function insertDownloadJob(_job: DownloadJob): Promise<void> {
+  unavailable("insertDownloadJob");
+}
+
+export async function updateDownloadJob(
+  _videoId: string,
+  _update: Partial<DownloadJob>,
+): Promise<void> {
+  unavailable("updateDownloadJob");
+}
+
+export async function deleteDownloadJob(_videoId: string): Promise<void> {
+  unavailable("deleteDownloadJob");
+}
+
+export function useDownloadJobs(): DownloadJob[] {
+  return [];
+}
+
+export function useVideoRow(_id: string | undefined): Video | undefined {
+  return undefined;
 }

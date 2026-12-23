@@ -108,10 +108,12 @@ function MusicVideoPlayback({
     preferAirPlaySources: airPlaySession.requested,
   });
 
+  // A download always plays in the native player; VLC cannot open it.
+  const vlcPlayer =
+    !!appSettings.vlcEnabled && playbackSource?.kind !== "offline";
   // Without a source the Apple TV can load, the video stays on the phone and
   // only the sound goes to the AirPlay device; no hint needed here.
-  const airPlayVideo =
-    airPlaySession.route.supported && !appSettings.vlcEnabled;
+  const airPlayVideo = airPlaySession.route.supported && !vlcPlayer;
   const airPlay = useExternalPlaybackGuard(airPlaySession, {
     videoId,
     source: playbackSource,
@@ -147,9 +149,7 @@ function MusicVideoPlayback({
   }
 
   // The same backend choice as the video screen: VLC when enabled.
-  const VideoComponent = appSettings.vlcEnabled
-    ? VideoPlayerVLC
-    : VideoPlayerNative;
+  const VideoComponent = vlcPlayer ? VideoPlayerVLC : VideoPlayerNative;
 
   return (
     <>

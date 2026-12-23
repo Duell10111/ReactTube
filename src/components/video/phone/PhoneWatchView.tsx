@@ -44,8 +44,8 @@ import {FULLSCREEN_FADE_MS, FULLSCREEN_RESIZE_MS} from "./phoneRotationModel";
 import VideoPlayerNative from "@/components/video/VideoPlayerNative";
 import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
 import {useAppData} from "@/context/AppDataContext";
-import {useDownloaderContext} from "@/context/DownloaderContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import {useVideoDownloadSheet} from "@/context/VideoDownloadSheetContext";
 import type {PhoneVideoTarget} from "@/context/VideoSessionContext";
 import type {VideoPresentation} from "@/context/videoSessionModel";
 import {
@@ -55,6 +55,7 @@ import {
 import {useMirroringHint} from "@/hooks/airplay/useMirroringHint";
 import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
+import {useVideoDownloadState} from "@/hooks/downloader/useVideoDownloadState";
 import useLiveChat from "@/hooks/liveChat/useLiveChat";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
@@ -85,7 +86,6 @@ import {
 } from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 import Logger from "@/utils/Logger";
-import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
@@ -281,10 +281,13 @@ export default function PhoneWatchView({
   const [paused, setPaused] = useState(false);
   const playerRef = useRef<PhoneOverlayPlayerRef>(null);
 
+  // VLC cannot open the offline manifest (a `data:` master or loopback
+  // playlists), so a download always plays in the native player.
+  const vlcPlayer =
+    !!appSettings.vlcEnabled && playbackSource?.kind !== "offline";
   // VLC renders itself and cannot hand off; only the native player does
   // AirPlay video. Its audio still follows the system route.
-  const airPlayVideo =
-    airPlaySession.route.supported && !appSettings.vlcEnabled;
+  const airPlayVideo = airPlaySession.route.supported && !vlcPlayer;
   const airPlay = useExternalPlaybackGuard(airPlaySession, {
     videoId: YTVideoInfo?.id,
     source: playbackSource,
@@ -392,7 +395,8 @@ export default function PhoneWatchView({
   );
 
   const {save} = usePlaylistManagerContext();
-  const {download} = useDownloaderContext();
+  const {open: openDownload} = useVideoDownloadSheet();
+  const videoDownload = useVideoDownloadState(YTVideoInfo?.id);
   const {subscribe, unsubscribe} = useChannelManager();
 
   useEffect(() => {
@@ -406,12 +410,24 @@ export default function PhoneWatchView({
             translate: t,
             liked: actionData?.liked,
             disliked: actionData?.disliked,
-            canDownload: Boolean(download),
+            canDownload: Boolean(openDownload),
+            download: {
+              status: videoDownload.status,
+              progress: videoDownload.progress,
+            },
             canOpenComments: true,
             canOpenLiveChat: true,
           })
         : undefined,
-    [YTVideoInfo, actionData?.disliked, actionData?.liked, download, t],
+    [
+      YTVideoInfo,
+      actionData?.disliked,
+      actionData?.liked,
+      openDownload,
+      videoDownload.status,
+      videoDownload.progress,
+      t,
+    ],
   );
 
   const onSubscribe = useCallback(
@@ -444,27 +460,12 @@ export default function PhoneWatchView({
       dislike: () =>
         (actionData?.disliked ? removeRating() : dislike()).catch(LOGGER.warn),
       save: () => save([YTVideoInfo.id]),
-      download: () => {
-        if (!download) {
-          return;
-        }
-        showMessage({type: "info", message: t("video.download.started")});
-        download(YTVideoInfo.id)
-          .then(() =>
-            showMessage({
-              type: "success",
-              message: t("video.download.complete"),
-            }),
-          )
-          .catch(reason => {
-            LOGGER.warn("Audio download failed: ", reason);
-            showMessage({
-              type: "warning",
-              message: t("video.download.failed"),
-              description: String(reason?.message ?? reason),
-            });
-          });
-      },
+      download: () =>
+        openDownload?.({
+          videoId: YTVideoInfo.id,
+          title: YTVideoInfo.title,
+          thumbnailUrl: YTVideoInfo.thumbnailImage?.url,
+        }),
       description: () => setPanel("description"),
       comments: () => setPanel("comments"),
       liveChat: () => setPanel("liveChat"),
@@ -480,7 +481,7 @@ export default function PhoneWatchView({
     actionData?.disliked,
     actionData?.liked,
     dislike,
-    download,
+    openDownload,
     like,
     model,
     removeRating,
@@ -860,9 +861,7 @@ export default function PhoneWatchView({
           // starts without the ended state of the previous one.
           key={YTVideoInfo.id}
           ref={playerRef}
-          VideoComponent={
-            appSettings.vlcEnabled ? VideoPlayerVLC : VideoPlayerNative
-          }
+          VideoComponent={vlcPlayer ? VideoPlayerVLC : VideoPlayerNative}
           VideoComponentProps={{
             url: videoUrl,
             audioUrl: playbackSource?.audioUri,

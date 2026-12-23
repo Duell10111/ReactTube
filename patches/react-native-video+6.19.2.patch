@@ -147,7 +147,7 @@ index e16ac96..01285bc 100644
              type = Util.inferContentType(!TextUtils.isEmpty(overrideExtension) ? "." + overrideExtension
                      : uri.getLastPathSegment());
 diff --git a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
-index 93a8a9f..595d7d0 100644
+index 93a8a9f..a7fbab5 100644
 --- a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
 +++ b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
 @@ -1,5 +1,6 @@
@@ -157,7 +157,7 @@ index 93a8a9f..595d7d0 100644
  
  class AudioSessionManager {
      static let shared = AudioSessionManager()
-@@ -7,6 +8,15 @@ class AudioSessionManager {
+@@ -7,6 +8,14 @@ class AudioSessionManager {
      private var videoViews = NSHashTable<RCTVideo>.weakObjects()
      private var isAudioSessionActive = false
      private var remoteControlEventsActive = false
@@ -167,13 +167,12 @@ index 93a8a9f..595d7d0 100644
 +    // next video would stay silent with the screen locked. In the foreground
 +    // the session is released at once, so other apps' audio resumes.
 +    private let deactivationGracePeriod: TimeInterval = 10
-+    // Tracked from notifications: deactivation may run off the main thread,
-+    // where UIApplication.applicationState must not be read.
++    // Tracked from notifications, so deciding needs no UIApplication call.
 +    private var isAppInBackground = false
      private var isAudioSessionManagementForcedDisabled = false
  
      private var isAudioSessionManagementDisabled: Bool {
-@@ -39,6 +49,20 @@ class AudioSessionManager {
+@@ -39,19 +48,90 @@ class AudioSessionManager {
              name: AVAudioSession.routeChangeNotification,
              object: nil
          )
@@ -194,7 +193,121 @@ index 93a8a9f..595d7d0 100644
      }
  
      deinit {
-@@ -167,7 +191,13 @@ class AudioSessionManager {
+         NotificationCenter.default.removeObserver(self)
+     }
+ 
++    // MARK: - Main queue confinement
++
++    // All state above is only touched on the main queue. Callers are not
++    // limited to it: setSrc runs on a global queue and its error paths in
++    // detached tasks, and they reach setRemoteControlEventsActive through
++    // NowPlayingInfoCenterManager.removePlayer. Unsynchronized, a deactivation
++    // from there could overwrite the pending work item or deactivate a
++    // session a new player had just activated. Calls from the main queue keep
++    // running synchronously, as before.
++    private func onMain(_ body: @escaping () -> Void) {
++        if Thread.isMainThread {
++            body()
++        } else {
++            DispatchQueue.main.async(execute: body)
++        }
++    }
++
+     // MARK: - Public API
+ 
+     func setIsAudioSessionManagementForcedDisabled(disabled: Bool) {
+-        isAudioSessionManagementForcedDisabled = disabled
++        onMain { self.isAudioSessionManagementForcedDisabled = disabled }
+     }
+ 
+     func registerView(view: RCTVideo) {
++        onMain { self.registerViewOnMain(view) }
++    }
++
++    func unregisterView(view: RCTVideo) {
++        if Thread.isMainThread {
++            unregisterViewOnMain(view)
++            return
++        }
++        // Weak: unregisterView also runs from RCTVideo.deinit. A view that is
++        // gone has already dropped out of the weak table.
++        DispatchQueue.main.async { [weak view] in
++            if let view {
++                self.unregisterViewOnMain(view)
++            } else {
++                self.updateAudioSessionConfiguration()
++                if self.videoViews.allObjects.isEmpty && !self.remoteControlEventsActive {
++                    self.deactivateAudioSession()
++                }
++            }
++        }
++    }
++
++    /// Handle remote control events from NowPlayingInfoCenterManager
++    func setRemoteControlEventsActive(_ active: Bool) {
++        onMain { self.setRemoteControlEventsActiveOnMain(active) }
++    }
++
++    /// Notification that a player's properties have changed
++    func playerPropertiesChanged(view: RCTVideo) {
++        onMain {
++            // Only update if this is a registered view
++            if self.videoViews.contains(view) {
++                self.updateAudioSessionConfiguration()
++            }
++        }
++    }
++
++    // MARK: - Main queue implementation
++
++    private func registerViewOnMain(_ view: RCTVideo) {
+         if videoViews.contains(view) {
+             return
+         }
+@@ -60,7 +140,7 @@ class AudioSessionManager {
+         updateAudioSessionConfiguration()
+     }
+ 
+-    func unregisterView(view: RCTVideo) {
++    private func unregisterViewOnMain(_ view: RCTVideo) {
+         if !videoViews.contains(view) {
+             return
+         }
+@@ -73,7 +153,7 @@ class AudioSessionManager {
+         }
+     }
+ 
+-    func updateAudioSessionConfiguration() {
++    private func updateAudioSessionConfiguration() {
+         // Activate audio session if needed
+         let isAnyPlayerPlaying = videoViews.allObjects.contains { view in
+             return !view.isMuted() && view._player != nil && view._player?.rate != 0
+@@ -86,8 +166,7 @@ class AudioSessionManager {
+         configureAudioSession()
+     }
+ 
+-    /// Handle remote control events from NowPlayingInfoCenterManager
+-    func setRemoteControlEventsActive(_ active: Bool) {
++    private func setRemoteControlEventsActiveOnMain(_ active: Bool) {
+         if isAudioSessionManagementDisabled {
+             // AUDIO SESSION MANAGEMENT DISABLED BY USER
+             return
+@@ -111,14 +190,6 @@ class AudioSessionManager {
+         }
+     }
+ 
+-    /// Notification that a player's properties have changed
+-    func playerPropertiesChanged(view: RCTVideo) {
+-        // Only update if this is a registered view
+-        if videoViews.contains(view) {
+-            updateAudioSessionConfiguration()
+-        }
+-    }
+-
+     // MARK: - Audio Session Configuration
+ 
+     private func configureForRemoteControlEvents() {
+@@ -167,7 +238,13 @@ class AudioSessionManager {
              return
          }
  
@@ -209,7 +322,7 @@ index 93a8a9f..595d7d0 100644
              options.insert(.mixWithOthers)
          } else if canAllowMixing {
              let shouldEnableMixing = videoViews.allObjects.contains { view in
-@@ -287,6 +317,9 @@ class AudioSessionManager {
+@@ -287,6 +364,9 @@ class AudioSessionManager {
      }
  
      private func activateAudioSession() {
@@ -219,7 +332,7 @@ index 93a8a9f..595d7d0 100644
          if isAudioSessionActive {
              return
          }
-@@ -300,6 +333,30 @@ class AudioSessionManager {
+@@ -300,6 +380,38 @@ class AudioSessionManager {
      }
  
      private func deactivateAudioSession() {
@@ -233,40 +346,75 @@ index 93a8a9f..595d7d0 100644
 +        }
 +
 +        let work = DispatchWorkItem { [weak self] in
-+            guard let self else { return }
-+            self.pendingDeactivation = nil
-+            let anyPlayerPlaying = self.videoViews.allObjects.contains { view in
-+                return view._player != nil && view._player?.rate != 0
-+            }
-+            if !anyPlayerPlaying && !self.remoteControlEventsActive {
-+                self.deactivateAudioSessionNow()
-+            }
++            self?.runPendingDeactivation()
 +        }
 +        pendingDeactivation = work
 +        DispatchQueue.main.asyncAfter(deadline: .now() + deactivationGracePeriod, execute: work)
++    }
++
++    /// Ends the grace period: releases the session unless a player or the lock
++    /// screen controls still need it. When they do, whoever stops needing it
++    /// later (the last player going away, the controls being turned off)
++    /// deactivates it then.
++    private func runPendingDeactivation() {
++        pendingDeactivation?.cancel()
++        pendingDeactivation = nil
++        let anyPlayerPlaying = videoViews.allObjects.contains { view in
++            return view._player != nil && view._player?.rate != 0
++        }
++        if !anyPlayerPlaying && !remoteControlEventsActive {
++            deactivateAudioSessionNow()
++        }
 +    }
 +
 +    private func deactivateAudioSessionNow() {
          if !isAudioSessionActive {
              return
          }
-@@ -316,6 +373,16 @@ class AudioSessionManager {
+@@ -316,8 +428,32 @@ class AudioSessionManager {
  
      // MARK: - Notification Handlers
  
 +    @objc
 +    private func handleAppDidEnterBackground(notification _: Notification) {
-+        isAppInBackground = true
++        onMain { self.isAppInBackground = true }
 +    }
 +
 +    @objc
 +    private func handleAppWillEnterForeground(notification _: Notification) {
-+        isAppInBackground = false
++        onMain {
++            self.isAppInBackground = false
++            // The grace period only bridges a video swap in the background. In
++            // the foreground the session can be activated again at any time, so
++            // a pending release happens now, letting other apps' audio resume
++            // instead of waiting out the rest of the period.
++            if self.pendingDeactivation != nil {
++                self.runPendingDeactivation()
++            }
++        }
 +    }
 +
      @objc
      private func handleAudioSessionInterruption(notification: Notification) {
++        // AVAudioSession posts these on a thread of its own.
++        onMain { self.handleAudioSessionInterruptionOnMain(notification) }
++    }
++
++    private func handleAudioSessionInterruptionOnMain(_ notification: Notification) {
          guard let userInfo = notification.userInfo,
+               let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
+               let type = AVAudioSession.InterruptionType(rawValue: typeValue)
+@@ -346,6 +482,10 @@ class AudioSessionManager {
+ 
+     @objc
+     private func handleAudioRouteChange(notification: Notification) {
++        onMain { self.handleAudioRouteChangeOnMain(notification) }
++    }
++
++    private func handleAudioRouteChangeOnMain(_ notification: Notification) {
+         guard let userInfo = notification.userInfo,
+               let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
+               let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue)
 diff --git a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift b/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift
 index 339932f..c54bcec 100644
 --- a/node_modules/react-native-video/ios/Video/Features/RCTPlayerObserver.swift
@@ -384,6 +532,91 @@ index 8788d83..6407ab0 100644
 +        }
      }
  #endif
+diff --git a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
+index 7927c37..327e8a3 100644
+--- a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
++++ b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
+@@ -22,6 +22,46 @@ class NowPlayingInfoCenterManager {
+ 
+     private let remoteCommandCenter = MPRemoteCommandCenter.shared()
+ 
++    // Reading an asset property before AVFoundation has loaded it blocks the
++    // calling thread until the load finishes. updateNowPlayingInfo runs on the
++    // main thread (setupPlayer), so a stream that is slow to start froze the
++    // whole app. Properties are only read once loaded; until then they are
++    // loaded asynchronously and the info is refreshed afterwards.
++    private let assetLoadLock = NSLock()
++    private var requestedAssets = NSHashTable<AVAsset>.weakObjects()
++
++    private func isLoaded(_ key: String, of asset: AVAsset) -> Bool {
++        return asset.statusOfValue(forKey: key, error: nil) == .loaded
++    }
++
++    private func loadAssetValuesIfNeeded(_ asset: AVAsset) {
++        let keys = ["commonMetadata", "duration"]
++        if keys.allSatisfy({ isLoaded($0, of: asset) }) {
++            return
++        }
++
++        // Once per asset: a key that failed to load stays failed.
++        assetLoadLock.lock()
++        let alreadyRequested = requestedAssets.contains(asset)
++        if !alreadyRequested {
++            requestedAssets.add(asset)
++        }
++        assetLoadLock.unlock()
++        if alreadyRequested {
++            return
++        }
++
++        asset.loadValuesAsynchronously(forKeys: keys) { [weak self, weak asset] in
++            DispatchQueue.main.async {
++                guard let self, let asset,
++                      self.currentPlayer?.currentItem?.asset === asset else {
++                    return
++                }
++                self.updateNowPlayingInfo()
++            }
++        }
++    }
++
+     var receivingRemoveControlEvents = false {
+         didSet {
+             if receivingRemoveControlEvents {
+@@ -206,6 +246,13 @@ class NowPlayingInfoCenterManager {
+             return
+         }
+ 
++        loadAssetValuesIfNeeded(currentItem.asset)
++        // Until the asset's duration is loaded, the item's duration tells a
++        // live stream apart once the item is ready.
++        let isLiveStream = isLoaded("duration", of: currentItem.asset)
++            ? CMTIME_IS_INDEFINITE(currentItem.asset.duration)
++            : currentItem.status == .readyToPlay && CMTIME_IS_INDEFINITE(currentItem.duration)
++
+         // commonMetadata is metadata from asset, externalMetadata is custom metadata set by user
+         // externalMetadata should override commonMetadata to allow override metadata from source
+         // When the metadata has the tag "iTunSMPB" or "iTunNORM" then the metadata is not converted correctly and comes [nil, nil, ...]
+@@ -223,7 +270,9 @@ class NowPlayingInfoCenterManager {
+                 return result
+             }
+ 
+-            let common = processMetadataItems(currentItem.asset.commonMetadata)
++            let common = processMetadataItems(
++                isLoaded("commonMetadata", of: currentItem.asset) ? currentItem.asset.commonMetadata : []
++            )
+             let external = processMetadataItems(currentItem.externalMetadata)
+ 
+             return Array(common.merging(external) { _, new in new }.values)
+@@ -246,7 +295,7 @@ class NowPlayingInfoCenterManager {
+             MPMediaItemPropertyPlaybackDuration: currentItem.duration.seconds,
+             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentItem.currentTime().seconds.rounded(),
+             MPNowPlayingInfoPropertyPlaybackRate: player.rate,
+-            MPNowPlayingInfoPropertyIsLiveStream: CMTIME_IS_INDEFINITE(currentItem.asset.duration),
++            MPNowPlayingInfoPropertyIsLiveStream: isLiveStream,
+         ]
+         let currentNowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+ 
 diff --git a/node_modules/react-native-video/ios/Video/RCTVideo.swift b/node_modules/react-native-video/ios/Video/RCTVideo.swift
 index 5f2f5f6..cf968b0 100644
 --- a/node_modules/react-native-video/ios/Video/RCTVideo.swift

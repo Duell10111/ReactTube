@@ -129,18 +129,20 @@ export default function VideoScreen({route, navigation}: Props) {
   if (!YTVideoInfo) {
     if (error) {
       return (
-        <ErrorState
-          error={error}
-          message={
-            isNetworkError(error)
-              ? undefined
-              : t(playbackFailureKey ?? "video.unavailable.message")
-          }
-          onRetry={() => refresh()}
-          title={
-            isNetworkError(error) ? undefined : t("video.unavailable.title")
-          }
-        />
+        <View style={styles.errorRoot}>
+          <ErrorState
+            error={error}
+            message={
+              isNetworkError(error)
+                ? undefined
+                : t(playbackFailureKey ?? "video.unavailable.message")
+            }
+            onRetry={() => refresh()}
+            title={
+              isNetworkError(error) ? undefined : t("video.unavailable.title")
+            }
+          />
+        </View>
       );
     }
 
@@ -151,16 +153,18 @@ export default function VideoScreen({route, navigation}: Props) {
 
   if (!videoUrl) {
     return (
-      <ErrorState
-        message={
-          playbackFailureKey
-            ? t(playbackFailureKey)
-            : (YTVideoInfo.originalData.playability_status?.reason ??
-              t("video.unavailable.message"))
-        }
-        onRetry={() => refresh()}
-        title={t("video.unavailable.title")}
-      />
+      <View style={styles.errorRoot}>
+        <ErrorState
+          message={
+            playbackFailureKey
+              ? t(playbackFailureKey)
+              : (YTVideoInfo.originalData.playability_status?.reason ??
+                t("video.unavailable.message"))
+          }
+          onRetry={() => refresh()}
+          title={t("video.unavailable.title")}
+        />
+      </View>
     );
   }
 
@@ -322,6 +326,12 @@ export default function VideoScreen({route, navigation}: Props) {
 }
 
 const styles = StyleSheet.create({
+  // Centered on the full screen, clear of the offline notice at the top that
+  // otherwise covered the state's title and message.
+  errorRoot: {
+    flex: 1,
+    justifyContent: "center",
+  },
   // Letterboxing for non-16:9 videos must be black, not the theme surface
   // that would otherwise show through around the contained video.
   playerRoot: {

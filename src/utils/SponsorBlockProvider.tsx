@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from "react";
 
 import {showMessage} from "./ShowFlashMessageHelper";
 
+import {useNetworkStatus} from "@/context/NetworkContext";
 import {useTranslation} from "@/localization";
 
 interface SkipSegment {
@@ -67,15 +68,19 @@ export function useSponsorBlock(
   const {t} = useTranslation();
   const [segments, setSegments] = useState<SkipSegment[]>([]);
   const currentSegment = useRef(0);
+  const {offline, connectionLost} = useNetworkStatus();
+  const networkDown = offline || connectionLost;
 
   // TODO: Add check of settings if enabled?
 
   useEffect(() => {
+    // Offline the request can only fail; it runs once the connection is back.
+    if (networkDown) return;
     // TODO: Check if videoID undefined
     console.log("Fetching SponsorBlock Segments");
     getSponsorBlockValues(videoID).then(setSegments).catch(console.warn);
     currentSegment.current = 0;
-  }, [videoID]);
+  }, [videoID, networkDown]);
 
   useEffect(() => {
     const segment = segments[currentSegment.current];

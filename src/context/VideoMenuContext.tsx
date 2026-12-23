@@ -18,6 +18,7 @@ import {Platform} from "react-native";
 
 import {PhoneVideoMenuContent} from "@/components/general/phone/PhoneVideoMenuContent";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import {useVideoDownloadSheet} from "@/context/VideoDownloadSheetContext";
 import type {ElementData} from "@/extraction/Types";
 import type {NativeStackProp} from "@/navigation/types";
 import {sheetAccessibilityProps} from "@/ui/patterns/sheetAccessibility";
@@ -54,6 +55,9 @@ function PhoneVideoMenuProvider({children}: VideoMenuProviderProps) {
   const sheetRef = useRef<BottomSheetModal>(null);
   const navigation = useNavigation<NativeStackProp>();
   const {save} = usePlaylistManagerContext();
+  // Read here, inside the download sheet provider: the menu body renders in
+  // the bottom sheet portal host, which sits above that provider.
+  const {open: openDownload} = useVideoDownloadSheet();
   const {theme} = useAppTheme();
   const [element, setElement] = useState<ElementData>();
 
@@ -105,6 +109,7 @@ function PhoneVideoMenuProvider({children}: VideoMenuProviderProps) {
               save([videoId]);
             }}
             onClose={close}
+            onDownload={openDownload}
             onOpenChannel={channelId => {
               close();
               navigation.navigate("ChannelScreen", {channelId});

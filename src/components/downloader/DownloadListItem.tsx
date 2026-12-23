@@ -7,6 +7,7 @@ import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {useWatchLibrary} from "@/context/WatchLibraryContext";
 import {deleteVideo} from "@/downloader/DBData";
 import {ElementData} from "@/extraction/Types";
+import useOpenVideo from "@/hooks/video/useOpenVideo";
 import {useTranslation} from "@/localization";
 import {NativeStackProp} from "@/navigation/types";
 import {MediaRow} from "@/ui/patterns";
@@ -15,18 +16,26 @@ import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 interface DownloadListItemProps {
   data: ElementData;
+  /** Video downloads open the video player, music the music player. */
+  kind?: "audio" | "video";
 }
 
-export function DownloadListItem({data}: DownloadListItemProps) {
+export function DownloadListItem({
+  data,
+  kind = "audio",
+}: DownloadListItemProps) {
   const {available: watchAvailable, transferVideos} = useWatchLibrary();
   const {setCurrentItem} = useMusikPlayerContext();
   const navigation = useNavigation<NativeStackProp>();
+  const openVideo = useOpenVideo();
   const [showMenu, setShowMenu] = useState(false);
   const {theme} = useAppTheme();
   const {t} = useTranslation();
 
   const open = () => {
-    if (data.type === "video") {
+    if (data.type === "video" && kind === "video") {
+      openVideo({videoId: data.id});
+    } else if (data.type === "video") {
       setCurrentItem(data);
       navigation.navigate("MusicPlayerScreen");
     } else if (data.type === "playlist") {
@@ -52,7 +61,7 @@ export function DownloadListItem({data}: DownloadListItemProps) {
               onPress={() => setShowMenu(true)}
             />
           }>
-          {watchAvailable ? (
+          {watchAvailable && kind === "audio" ? (
             <Menu.Item
               onPress={() => {
                 setShowMenu(false);

@@ -138,7 +138,8 @@ export function WatchLibraryProvider({children}: {children: React.ReactNode}) {
     () =>
       new Set(
         (phoneVideos ?? [])
-          .filter(video => video.fileUrl)
+          // Video downloads stay on the phone (VIDEO_DOWNLOADS_PLAN.md §9).
+          .filter(video => video.fileUrl && video.kind !== "video")
           .map(video => video.id),
       ),
     [phoneVideos],
@@ -236,7 +237,7 @@ export function WatchLibraryProvider({children}: {children: React.ReactNode}) {
     (command: WatchLibraryCommand) => {
       const [id] = getWatchLibraryCommandVideoIds(command);
       const video = phoneVideosRef.current?.find(item => item.id === id);
-      if (!video?.fileUrl) {
+      if (!video?.fileUrl || video.kind === "video") {
         setCache(current =>
           markWatchLibraryCommandFailed(
             current,
