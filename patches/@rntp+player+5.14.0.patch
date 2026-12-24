@@ -110,7 +110,7 @@ index 43b2934..6ed670f 100644
          extras = metadataExtras?.getBundle(MediaItemExtras.METADATA_KEY),
        )
 diff --git a/node_modules/@rntp/player/ios/models/MediaItem.swift b/node_modules/@rntp/player/ios/models/MediaItem.swift
-index c38942a..b928f46 100644
+index 951aeb3..424f2e9 100644
 --- a/node_modules/@rntp/player/ios/models/MediaItem.swift
 +++ b/node_modules/@rntp/player/ios/models/MediaItem.swift
 @@ -15,10 +15,11 @@ struct MediaItem {
@@ -155,19 +155,19 @@ index c38942a..b928f46 100644
        isLiveStream: self.isLiveStream,
        extras: self.extras
      )
-@@ -80,6 +84,7 @@ extension MediaItem {
-       dict["artworkUrl"] = artworkUrl.isLocal ? artworkUrl.value.path : artworkUrl.value.absoluteString
-     }
+@@ -78,6 +82,7 @@ extension MediaItem {
+     if let albumTitle = albumTitle { dict["albumTitle"] = albumTitle }
+     if let artworkUri = artworkUri { dict["artworkUrl"] = artworkUri }
      if let duration = duration { dict["duration"] = duration }
 +    if let endPosition = endPosition { dict["endPosition"] = endPosition }
      if let isLiveStream = isLiveStream { dict["isLive"] = isLiveStream }
      if let extras = extras { dict["extras"] = extras }
      return dict
 diff --git a/node_modules/@rntp/player/ios/player/AVPlayerEngine.swift b/node_modules/@rntp/player/ios/player/AVPlayerEngine.swift
-index edc06f0..5b1ba66 100644
+index 0450857..3bfc1f6 100644
 --- a/node_modules/@rntp/player/ios/player/AVPlayerEngine.swift
 +++ b/node_modules/@rntp/player/ios/player/AVPlayerEngine.swift
-@@ -72,6 +72,7 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+@@ -95,6 +95,7 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
    private var activeSource: SourceContext?
    private var liveRefresh: LiveRefresh?
    private var metadataOutputGeneration: Int?
@@ -175,7 +175,7 @@ index edc06f0..5b1ba66 100644
  
    // Internal deterministic seam used by PlayerCoreTests. Production instances
    // leave both closures nil and exercise AVFoundation directly.
-@@ -127,17 +128,17 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+@@ -200,17 +201,17 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
  
    var duration: Double {
      if let seconds = avPlayer.currentItem?.duration.seconds, !seconds.isNaN {
@@ -197,7 +197,7 @@ index edc06f0..5b1ba66 100644
    }
  
    var cachedPosition: Double {
-@@ -256,8 +257,11 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+@@ -376,8 +377,11 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
      avPlayer.pause()
    }
  
@@ -210,27 +210,27 @@ index edc06f0..5b1ba66 100644
      activeSource = SourceContext(url: url, headers: headers, isLive: isLive)
      loadSource(url: url, headers: headers, isLive: isLive)
    }
-@@ -318,6 +322,9 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
-   private func installItem(_ item: AVPlayerItem) {
-     loadGeneration &+= 1
+@@ -457,6 +461,9 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+     terminalFailureGeneration = nil
      removeItemObservers()
+     observeItem(item, generation: loadGeneration, proxyRootID: proxyRootID)
 +    if let endPosition = activeEndPosition {
 +      item.forwardPlaybackEndTime = CMTime(seconds: endPosition, preferredTimescale: 1000)
 +    }
      avPlayer.replaceCurrentItem(with: item)
-     observeItem(item, generation: loadGeneration)
-   }
-@@ -366,7 +373,8 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+     if let previousRootID {
+       proxyServer?.endRoot(previousRootID)
+@@ -508,7 +515,8 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
    }
  
    func seek(to seconds: TimeInterval, completion: @escaping (Bool) -> Void) {
 -    let time = CMTimeMakeWithSeconds(seconds, preferredTimescale: 1000)
 +    let position = activeEndPosition.map { min(seconds, $0) } ?? seconds
 +    let time = CMTimeMakeWithSeconds(position, preferredTimescale: 1000)
-     avPlayer.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { finished in
-       DispatchQueue.main.async { completion(finished) }
-     }
-@@ -410,6 +418,7 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+     endedGeneration = nil
+     itemFailureEvidence?.stalledItem = nil
+     scheduleNoProgressCheck()
+@@ -555,6 +563,7 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
  
    func reset() {
      activeSource = nil
@@ -238,7 +238,7 @@ index edc06f0..5b1ba66 100644
      cancelLiveRefresh()
      currentCacheKey = nil
      pendingDirectFallback = nil
-@@ -420,6 +429,11 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
+@@ -572,6 +581,11 @@ class AVPlayerEngine: NSObject, PlayerEngine, AVPlayerItemMetadataOutputPushDele
      avPlayer.replaceCurrentItem(with: nil)
    }
  
@@ -251,11 +251,11 @@ index edc06f0..5b1ba66 100644
  
    /// Single choke point for item-failure surfacing. If a proxied load is still
 diff --git a/node_modules/@rntp/player/ios/player/AudioItem.swift b/node_modules/@rntp/player/ios/player/AudioItem.swift
-index c95d040..e2fb32e 100644
+index 8fe7752..bcea4d6 100644
 --- a/node_modules/@rntp/player/ios/player/AudioItem.swift
 +++ b/node_modules/@rntp/player/ios/player/AudioItem.swift
-@@ -22,6 +22,8 @@ protocol AudioItem {
-   var albumTitle: String? { get }
+@@ -24,6 +24,8 @@ protocol AudioItem {
+   var artworkUri: String? { get }
    /// App-provided duration in seconds, if known ahead of playback.
    var duration: Double? { get }
 +  /// Native playback boundary in seconds. Playback ends normally at this time.
@@ -263,17 +263,18 @@ index c95d040..e2fb32e 100644
    #if canImport(UIKit)
    func getArtwork(_ handler: @escaping (UIImage?) -> Void)
    #endif
-@@ -29,4 +31,5 @@ protocol AudioItem {
- 
- extension AudioItem {
+@@ -35,5 +37,6 @@ extension AudioItem {
+   var mediaId: String { sourceUrl }
+   var artworkUri: String? { nil }
    var duration: Double? { nil }
 +  var endPosition: Double? { nil }
+   func applying(_ metadata: StreamMetadata) -> AudioItem? { nil }
  }
 diff --git a/node_modules/@rntp/player/ios/player/AudioPlayer.swift b/node_modules/@rntp/player/ios/player/AudioPlayer.swift
-index 30e5ef9..6045e6a 100644
+index 57a96d5..1d0bbf8 100644
 --- a/node_modules/@rntp/player/ios/player/AudioPlayer.swift
 +++ b/node_modules/@rntp/player/ios/player/AudioPlayer.swift
-@@ -216,7 +216,12 @@ class AudioPlayer {
+@@ -261,7 +261,12 @@ class AudioPlayer {
  
      guard let itemUrl = url else { return }
  
@@ -287,7 +288,7 @@ index 30e5ef9..6045e6a 100644
      state = .loading
    }
  
-@@ -456,7 +461,12 @@ class AudioPlayer {
+@@ -521,7 +526,12 @@ class AudioPlayer {
        artworkUri: nil,
        genre: nil
      )
@@ -300,12 +301,12 @@ index 30e5ef9..6045e6a 100644
 +    )
      state = .loading
      resetNowPlaying(for: item)
-     onCurrentItemChanged?(item, queue.currentIndex)
+     currentItemDidChange(reason: reason)
 diff --git a/node_modules/@rntp/player/ios/player/PlayerEngine.swift b/node_modules/@rntp/player/ios/player/PlayerEngine.swift
-index 3c9d172..698a187 100644
+index 91a68a0..c7cc0e8 100644
 --- a/node_modules/@rntp/player/ios/player/PlayerEngine.swift
 +++ b/node_modules/@rntp/player/ios/player/PlayerEngine.swift
-@@ -52,7 +52,7 @@ protocol PlayerEngine: AnyObject {
+@@ -54,7 +54,7 @@ protocol PlayerEngine: AnyObject {
  
    func play()
    func pause()
@@ -346,3 +347,29 @@ index 8d912ae..e13e409 100644
    /**
     * Whether this is a live stream.
     *
+diff --git a/node_modules/@rntp/player/src/remoteHandlers.ts b/node_modules/@rntp/player/src/remoteHandlers.ts
+index 8759797..333bb4d 100644
+--- a/node_modules/@rntp/player/src/remoteHandlers.ts
++++ b/node_modules/@rntp/player/src/remoteHandlers.ts
+@@ -1,5 +1,10 @@
+ import { TrackPlayer } from './trackPlayerModule';
+-import type { RemoteHandlers } from './interfaces/RemoteHandlers';
++import type {
++  RemoteHandler,
++  RemoteHandlers,
++  RemoteSeekCommand,
++  RemoteSkipCommand,
++} from './interfaces/RemoteHandlers';
+ 
+ export const REMOTE_COMMAND_EVENT = 'event.remote-command';
+ 
+@@ -99,7 +104,8 @@ export async function dispatchRemoteCommand(request: Request): Promise<void> {
+   }
+   let used = false;
+   try {
+-    await handler({
++    // Annotated so this source also type-checks in apps without "strict".
++    await (handler as RemoteHandler<RemoteSeekCommand & RemoteSkipCommand>)({
+       position: request.position!,
+       interval: request.interval!,
+       performDefault() {

@@ -1312,12 +1312,21 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
   }, [onEndReached]);
 
   // Lock screen, notification and headset buttons for next/previous run through
-  // JS (see setCommands in MusicInit): the native side only holds the current
-  // item, so only the playlist logic here knows which track follows.
+  // JS (see MusicInit): the native side only holds the current item, so only the
+  // playlist logic here knows which track follows.
   // The system has one set of next/previous commands: while a phone video is
   // open and music is not what is playing, they belong to the video. iOS
   // only: there the video has its own Now Playing card, while on Android the
   // only controls are the music notification, whose buttons stay with music.
+  // Registered once and read through refs: replacing a registration hands a press
+  // that is still on its way to the native default, which has no next track.
+  const nextRef = useRef(next);
+  const previousRef = useRef(previous);
+  useEffect(() => {
+    nextRef.current = next;
+    previousRef.current = previous;
+  }, [next, previous]);
+
   useEffect(() => {
     const videoCommands = () => {
       if (Platform.OS !== "ios") {
@@ -1329,9 +1338,8 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       return musicActive ? undefined : getVideoRemoteCommands();
     };
 
-    const nextSubscription = TrackPlayer.addEventListener(
-      Event.RemoteNext,
-      () => {
+    const registration = TrackPlayer.registerRemoteHandlers({
+      next: async () => {
         const video = videoCommands();
         if (video) {
           LOGGER.debug("Remote control requested the next video");
@@ -1339,13 +1347,9 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
           return;
         }
         LOGGER.debug("Remote control requested the next track");
-        return next().catch(LOGGER.warn);
+        await nextRef.current().catch(LOGGER.warn);
       },
-    );
-
-    const previousSubscription = TrackPlayer.addEventListener(
-      Event.RemotePrevious,
-      () => {
+      previous: async () => {
         const video = videoCommands();
         if (video) {
           LOGGER.debug("Remote control requested the previous video");
@@ -1353,15 +1357,12 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
           return;
         }
         LOGGER.debug("Remote control requested the previous track");
-        return previous().catch(LOGGER.warn);
+        await previousRef.current().catch(LOGGER.warn);
       },
-    );
+    });
 
-    return () => {
-      nextSubscription.remove();
-      previousSubscription.remove();
-    };
-  }, [next, previous]);
+    return () => registration.remove();
+  }, []);
 
   const addAsNextItem = useCallback(
     (videoData: VideoData) => {

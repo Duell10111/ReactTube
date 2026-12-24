@@ -1,5 +1,5 @@
 diff --git a/node_modules/react-native-video/android/gradle.properties b/node_modules/react-native-video/android/gradle.properties
-index d29fa1a..e54f9cc 100644
+index d29fa1a..6d7c012 100644
 --- a/node_modules/react-native-video/android/gradle.properties
 +++ b/node_modules/react-native-video/android/gradle.properties
 @@ -4,7 +4,7 @@ RNVideo_targetSdkVersion=35
@@ -7,15 +7,15 @@ index d29fa1a..e54f9cc 100644
  RNVideo_ndkversion=27.1.12297006
  RNVideo_buildToolsVersion=35.0.0
 -RNVideo_media3Version=1.8.0
-+RNVideo_media3Version=1.9.2
++RNVideo_media3Version=1.11.0
  RNVideo_useExoplayerIMA=false
  RNVideo_useExoplayerRtsp=false
  RNVideo_useExoplayerSmoothStreaming=true
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
-index e9cf5ab..d2099f9 100644
+index 6084579..73d502c 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/common/api/Source.kt
-@@ -273,7 +273,10 @@ class Source {
+@@ -272,7 +272,10 @@ class Source {
                      lowerCaseUri == "content" ||
                      lowerCaseUri == "file" ||
                      lowerCaseUri == "rtsp" ||
@@ -27,127 +27,8 @@ index e9cf5ab..d2099f9 100644
                  )
          }
      }
-diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index e16ac96..01285bc 100644
---- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-+++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-@@ -58,6 +58,7 @@ import androidx.media3.datasource.DataSpec;
- import androidx.media3.datasource.DefaultDataSource;
- import androidx.media3.datasource.HttpDataSource;
- import androidx.media3.exoplayer.DefaultLoadControl;
-+import androidx.media3.exoplayer.LoadControl;
- import androidx.media3.exoplayer.DefaultRenderersFactory;
- import androidx.media3.exoplayer.ExoPlayer;
- import androidx.media3.exoplayer.dash.DashMediaSource;
-@@ -167,6 +168,11 @@ public class ReactExoplayerView extends FrameLayout implements
-         AdErrorEvent.AdErrorListener {
- 
-     public static final double DEFAULT_MAX_HEAP_ALLOCATION_PERCENT = 1;
-+
-+    private static int bufferValue(int configured, int fallback) {
-+        return configured != BufferConfig.Companion.getBufferConfigPropUnsetInt() ? configured : fallback;
-+    }
-+
-     public static final double DEFAULT_MIN_BUFFER_MEMORY_RESERVE = 0;
- 
-     private static final String TAG = "ReactExoplayerView";
-@@ -565,24 +571,22 @@ public class ReactExoplayerView extends FrameLayout implements
-         private final int availableHeapInBytes;
-         private final Runtime runtime;
-         public RNVLoadControl(DefaultAllocator allocator, BufferConfig config) {
-+            // media3 1.9 removed the constructor without local-playback
-+            // thresholds. Local playback reuses the configured values so the
-+            // buffering behaves exactly as it did before.
-             super(allocator,
--                    config.getMinBufferMs() != BufferConfig.Companion.getBufferConfigPropUnsetInt()
--                            ? config.getMinBufferMs()
--                            : DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
--                    config.getMaxBufferMs() != BufferConfig.Companion.getBufferConfigPropUnsetInt()
--                            ? config.getMaxBufferMs()
--                            : DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
--                    config.getBufferForPlaybackMs() != BufferConfig.Companion.getBufferConfigPropUnsetInt()
--                            ? config.getBufferForPlaybackMs()
--                            : DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS ,
--                    config.getBufferForPlaybackAfterRebufferMs() != BufferConfig.Companion.getBufferConfigPropUnsetInt()
--                            ? config.getBufferForPlaybackAfterRebufferMs()
--                            : DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-+                    bufferValue(config.getMinBufferMs(), DefaultLoadControl.DEFAULT_MIN_BUFFER_MS),
-+                    bufferValue(config.getMinBufferMs(), DefaultLoadControl.DEFAULT_MIN_BUFFER_MS),
-+                    bufferValue(config.getMaxBufferMs(), DefaultLoadControl.DEFAULT_MAX_BUFFER_MS),
-+                    bufferValue(config.getMaxBufferMs(), DefaultLoadControl.DEFAULT_MAX_BUFFER_MS),
-+                    bufferValue(config.getBufferForPlaybackMs(), DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS),
-+                    bufferValue(config.getBufferForPlaybackMs(), DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS),
-+                    bufferValue(config.getBufferForPlaybackAfterRebufferMs(), DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS),
-+                    bufferValue(config.getBufferForPlaybackAfterRebufferMs(), DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS),
-                     -1,
-                     true,
--                    config.getBackBufferDurationMs() != BufferConfig.Companion.getBufferConfigPropUnsetInt()
--                            ? config.getBackBufferDurationMs()
--                            : DefaultLoadControl.DEFAULT_BACK_BUFFER_DURATION_MS,
-+                    true,
-+                    bufferValue(config.getBackBufferDurationMs(), DefaultLoadControl.DEFAULT_BACK_BUFFER_DURATION_MS),
-                     DefaultLoadControl.DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME);
-             runtime = Runtime.getRuntime();
-             ActivityManager activityManager = (ActivityManager) themedReactContext.getSystemService(ThemedReactContext.ACTIVITY_SERVICE);
-@@ -593,13 +597,13 @@ public class ReactExoplayerView extends FrameLayout implements
-         }
- 
-         @Override
--        public boolean shouldContinueLoading(long playbackPositionUs, long bufferedDurationUs, float playbackSpeed) {
-+        public boolean shouldContinueLoading(LoadControl.Parameters parameters) {
-             if (bufferingStrategy == BufferingStrategy.BufferingStrategyEnum.DisableBuffering) {
-                 return false;
-             } else if (bufferingStrategy == BufferingStrategy.BufferingStrategyEnum.DependingOnMemory) {
-                 // The goal of this algorithm is to pause video loading (increasing the buffer)
-                 // when available memory on device become low.
--                int loadedBytes = getAllocator().getTotalBytesAllocated();
-+                int loadedBytes = getAllocator(parameters.playerId).getTotalBytesAllocated();
-                 boolean isHeapReached = availableHeapInBytes > 0 && loadedBytes >= availableHeapInBytes;
-                 if (isHeapReached) {
-                     return false;
-@@ -610,7 +614,7 @@ public class ReactExoplayerView extends FrameLayout implements
-                         ? source.getBufferConfig().getMinBufferMemoryReservePercent()
-                         : ReactExoplayerView.DEFAULT_MIN_BUFFER_MEMORY_RESERVE;
-                 long reserveMemory = (long) minBufferMemoryReservePercent * runtime.maxMemory();
--                long bufferedMs = bufferedDurationUs / (long) 1000;
-+                long bufferedMs = parameters.bufferedDurationUs / (long) 1000;
-                 if (reserveMemory > freeMemory && bufferedMs > 2000) {
-                     // We don't have enough memory in reserve so we stop buffering to allow other components to use it instead
-                     return false;
-@@ -622,7 +626,7 @@ public class ReactExoplayerView extends FrameLayout implements
-                 }
-             }
-             // "default" case or normal case for "DependingOnMemory"
--            return super.shouldContinueLoading(playbackPositionUs, bufferedDurationUs, playbackSpeed);
-+            return super.shouldContinueLoading(parameters);
-         }
-     }
- 
-@@ -1001,6 +1005,12 @@ public class ReactExoplayerView extends FrameLayout implements
-         }
-     }
- 
-+    private static boolean isHlsDataUri(Uri uri) {
-+        String value = uri.toString();
-+        return value.regionMatches(true, 0, "data:application/vnd.apple.mpegurl", 0, 34)
-+                || value.regionMatches(true, 0, "data:application/x-mpegurl", 0, 26);
-+    }
-+
-     private MediaSource buildMediaSource(Uri uri, String overrideExtension, DrmSessionManager drmSessionManager, long cropStartMs, long cropEndMs) {
-         if (uri == null) {
-             throw new IllegalStateException("Invalid video uri");
-@@ -1008,6 +1018,9 @@ public class ReactExoplayerView extends FrameLayout implements
-         int type;
-         if ("rtsp".equals(overrideExtension)) {
-             type = CONTENT_TYPE_RTSP;
-+        } else if (isHlsDataUri(uri)) {
-+            // A data: URI has no file extension to infer the type from.
-+            type = CONTENT_TYPE_HLS;
-         } else {
-             type = Util.inferContentType(!TextUtils.isEmpty(overrideExtension) ? "." + overrideExtension
-                     : uri.getLastPathSegment());
 diff --git a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
-index 93a8a9f..a7fbab5 100644
+index b4f34ce..4f396f4 100644
 --- a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
 +++ b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
 @@ -1,5 +1,6 @@
@@ -157,8 +38,8 @@ index 93a8a9f..a7fbab5 100644
  
  class AudioSessionManager {
      static let shared = AudioSessionManager()
-@@ -7,6 +8,14 @@ class AudioSessionManager {
-     private var videoViews = NSHashTable<RCTVideo>.weakObjects()
+@@ -8,6 +9,14 @@ class AudioSessionManager {
+     private var pendingViews = NSHashTable<RCTVideo>.weakObjects()
      private var isAudioSessionActive = false
      private var remoteControlEventsActive = false
 +    private var pendingDeactivation: DispatchWorkItem?
@@ -172,7 +53,7 @@ index 93a8a9f..a7fbab5 100644
      private var isAudioSessionManagementForcedDisabled = false
  
      private var isAudioSessionManagementDisabled: Bool {
-@@ -39,19 +48,90 @@ class AudioSessionManager {
+@@ -38,19 +47,90 @@ class AudioSessionManager {
              name: AVAudioSession.routeChangeNotification,
              object: nil
          )
@@ -236,7 +117,7 @@ index 93a8a9f..a7fbab5 100644
 +                self.unregisterViewOnMain(view)
 +            } else {
 +                self.updateAudioSessionConfiguration()
-+                if self.videoViews.allObjects.isEmpty && !self.remoteControlEventsActive {
++                if self.managedViews.isEmpty && !self.remoteControlEventsActive {
 +                    self.deactivateAudioSession()
 +                }
 +            }
@@ -252,7 +133,7 @@ index 93a8a9f..a7fbab5 100644
 +    func playerPropertiesChanged(view: RCTVideo) {
 +        onMain {
 +            // Only update if this is a registered view
-+            if self.videoViews.contains(view) {
++            if self.videoViews.contains(view) && !view._disableAudioSessionManagement {
 +                self.updateAudioSessionConfiguration()
 +            }
 +        }
@@ -261,28 +142,28 @@ index 93a8a9f..a7fbab5 100644
 +    // MARK: - Main queue implementation
 +
 +    private func registerViewOnMain(_ view: RCTVideo) {
-         if videoViews.contains(view) {
+         if videoViews.contains(view) || pendingViews.contains(view) {
              return
          }
-@@ -60,7 +140,7 @@ class AudioSessionManager {
-         updateAudioSessionConfiguration()
+@@ -68,7 +148,7 @@ class AudioSessionManager {
+         }
      }
  
 -    func unregisterView(view: RCTVideo) {
 +    private func unregisterViewOnMain(_ view: RCTVideo) {
+         pendingViews.remove(view)
          if !videoViews.contains(view) {
              return
-         }
-@@ -73,7 +153,7 @@ class AudioSessionManager {
+@@ -86,7 +166,7 @@ class AudioSessionManager {
          }
      }
  
 -    func updateAudioSessionConfiguration() {
 +    private func updateAudioSessionConfiguration() {
          // Activate audio session if needed
-         let isAnyPlayerPlaying = videoViews.allObjects.contains { view in
+         let isAnyPlayerPlaying = managedViews.contains { view in
              return !view.isMuted() && view._player != nil && view._player?.rate != 0
-@@ -86,8 +166,7 @@ class AudioSessionManager {
+@@ -99,8 +179,7 @@ class AudioSessionManager {
          configureAudioSession()
      }
  
@@ -292,14 +173,14 @@ index 93a8a9f..a7fbab5 100644
          if isAudioSessionManagementDisabled {
              // AUDIO SESSION MANAGEMENT DISABLED BY USER
              return
-@@ -111,14 +190,6 @@ class AudioSessionManager {
+@@ -124,14 +203,6 @@ class AudioSessionManager {
          }
      }
  
 -    /// Notification that a player's properties have changed
 -    func playerPropertiesChanged(view: RCTVideo) {
 -        // Only update if this is a registered view
--        if videoViews.contains(view) {
+-        if videoViews.contains(view) && !view._disableAudioSessionManagement {
 -            updateAudioSessionConfiguration()
 -        }
 -    }
@@ -307,7 +188,7 @@ index 93a8a9f..a7fbab5 100644
      // MARK: - Audio Session Configuration
  
      private func configureForRemoteControlEvents() {
-@@ -167,7 +238,13 @@ class AudioSessionManager {
+@@ -181,7 +252,13 @@ class AudioSessionManager {
              return
          }
  
@@ -321,8 +202,8 @@ index 93a8a9f..a7fbab5 100644
 +        if !anyPlayerPlaying && !keptForNextPlayer {
              options.insert(.mixWithOthers)
          } else if canAllowMixing {
-             let shouldEnableMixing = videoViews.allObjects.contains { view in
-@@ -287,6 +364,9 @@ class AudioSessionManager {
+             let shouldEnableMixing = managedViews.contains { view in
+@@ -301,6 +378,9 @@ class AudioSessionManager {
      }
  
      private func activateAudioSession() {
@@ -332,7 +213,7 @@ index 93a8a9f..a7fbab5 100644
          if isAudioSessionActive {
              return
          }
-@@ -300,6 +380,38 @@ class AudioSessionManager {
+@@ -314,6 +394,38 @@ class AudioSessionManager {
      }
  
      private func deactivateAudioSession() {
@@ -359,7 +240,7 @@ index 93a8a9f..a7fbab5 100644
 +    private func runPendingDeactivation() {
 +        pendingDeactivation?.cancel()
 +        pendingDeactivation = nil
-+        let anyPlayerPlaying = videoViews.allObjects.contains { view in
++        let anyPlayerPlaying = managedViews.contains { view in
 +            return view._player != nil && view._player?.rate != 0
 +        }
 +        if !anyPlayerPlaying && !remoteControlEventsActive {
@@ -371,7 +252,7 @@ index 93a8a9f..a7fbab5 100644
          if !isAudioSessionActive {
              return
          }
-@@ -316,8 +428,32 @@ class AudioSessionManager {
+@@ -330,8 +442,32 @@ class AudioSessionManager {
  
      // MARK: - Notification Handlers
  
@@ -404,7 +285,7 @@ index 93a8a9f..a7fbab5 100644
          guard let userInfo = notification.userInfo,
                let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
                let type = AVAudioSession.InterruptionType(rawValue: typeValue)
-@@ -346,6 +482,10 @@ class AudioSessionManager {
+@@ -360,6 +496,10 @@ class AudioSessionManager {
  
      @objc
      private func handleAudioRouteChange(notification: Notification) {
@@ -533,7 +414,7 @@ index 8788d83..6407ab0 100644
      }
  #endif
 diff --git a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
-index 7927c37..327e8a3 100644
+index c9a8d1e..ca634e9 100644
 --- a/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
 +++ b/node_modules/react-native-video/ios/Video/NowPlayingInfoCenterManager.swift
 @@ -22,6 +22,46 @@ class NowPlayingInfoCenterManager {
@@ -583,7 +464,7 @@ index 7927c37..327e8a3 100644
      var receivingRemoveControlEvents = false {
          didSet {
              if receivingRemoveControlEvents {
-@@ -206,6 +246,13 @@ class NowPlayingInfoCenterManager {
+@@ -215,6 +255,13 @@ class NowPlayingInfoCenterManager {
              return
          }
  
@@ -597,7 +478,7 @@ index 7927c37..327e8a3 100644
          // commonMetadata is metadata from asset, externalMetadata is custom metadata set by user
          // externalMetadata should override commonMetadata to allow override metadata from source
          // When the metadata has the tag "iTunSMPB" or "iTunNORM" then the metadata is not converted correctly and comes [nil, nil, ...]
-@@ -223,7 +270,9 @@ class NowPlayingInfoCenterManager {
+@@ -232,7 +279,9 @@ class NowPlayingInfoCenterManager {
                  return result
              }
  
@@ -608,7 +489,7 @@ index 7927c37..327e8a3 100644
              let external = processMetadataItems(currentItem.externalMetadata)
  
              return Array(common.merging(external) { _, new in new }.values)
-@@ -246,7 +295,7 @@ class NowPlayingInfoCenterManager {
+@@ -255,7 +304,7 @@ class NowPlayingInfoCenterManager {
              MPMediaItemPropertyPlaybackDuration: currentItem.duration.seconds,
              MPNowPlayingInfoPropertyElapsedPlaybackTime: currentItem.currentTime().seconds.rounded(),
              MPNowPlayingInfoPropertyPlaybackRate: player.rate,
@@ -618,7 +499,7 @@ index 7927c37..327e8a3 100644
          let currentNowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
  
 diff --git a/node_modules/react-native-video/ios/Video/RCTVideo.swift b/node_modules/react-native-video/ios/Video/RCTVideo.swift
-index 5f2f5f6..cf968b0 100644
+index 2cab83d..291fd50 100644
 --- a/node_modules/react-native-video/ios/Video/RCTVideo.swift
 +++ b/node_modules/react-native-video/ios/Video/RCTVideo.swift
 @@ -63,6 +63,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
@@ -628,8 +509,8 @@ index 5f2f5f6..cf968b0 100644
 +    private var _lastPresentationSize = CGSize.zero
      private var _enterPictureInPictureOnLeave = false {
          didSet {
-             if isPictureInPictureActive() { return }
-@@ -558,6 +559,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+             if isPictureInPictureActive() {
+@@ -590,6 +591,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
  
          _player?.pause()
          _playerItem = playerItem
@@ -637,7 +518,7 @@ index 5f2f5f6..cf968b0 100644
          _playerObserver.playerItem = _playerItem
          setPreferredForwardBufferDuration(_preferredForwardBufferDuration)
          setPlaybackRange(playerItem, withCropStart: _source?.cropStart, withCropEnd: _source?.cropEnd)
-@@ -756,7 +758,20 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -793,7 +795,20 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
  
          #if os(tvOS)
              if let chapters = _chapters {
@@ -658,7 +539,7 @@ index 5f2f5f6..cf968b0 100644
              }
          #endif
  
-@@ -1193,6 +1208,31 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -1230,6 +1245,31 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
          }
  
          _playerObserver.playerViewController = _playerViewController
@@ -690,7 +571,7 @@ index 5f2f5f6..cf968b0 100644
      }
  
      func createPlayerViewController(player: AVPlayer) -> RCTVideoPlayerViewController {
-@@ -1237,6 +1277,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -1274,6 +1314,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
                      _pip?.setupPipController(_playerLayer)
                  }
              #endif
@@ -698,8 +579,8 @@ index 5f2f5f6..cf968b0 100644
          }
      }
  
-@@ -1804,8 +1845,28 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
-         guard let lastEvent = accessLog.events.last else { return }
+@@ -1852,8 +1893,28 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+               let lastEvent = accessLog.events.last else { return }
          if lastEvent.indicatedBitrate != _lastBitrate {
              _lastBitrate = lastEvent.indicatedBitrate
 -            onVideoBandwidthUpdate?(["bitrate": _lastBitrate, "target": reactTag as Any])
@@ -728,7 +609,7 @@ index 5f2f5f6..cf968b0 100644
      }
  
      func handleTracksChange(playerItem _: AVPlayerItem, change _: NSKeyValueObservedChange<[AVPlayerItemTrack]>) {
-@@ -2013,6 +2074,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
+@@ -2060,6 +2121,7 @@ class RCTVideo: UIView, RCTVideoPlayerViewControllerDelegate, RCTPlayerObserverH
              }
  
              _playerItem = playerItem
@@ -737,23 +618,23 @@ index 5f2f5f6..cf968b0 100644
  
              setPreferredForwardBufferDuration(_preferredForwardBufferDuration)
 diff --git a/node_modules/react-native-video/lib/Video.js b/node_modules/react-native-video/lib/Video.js
-index 2dbeed3..d47c8e6 100644
+index a815529..d68bea5 100644
 --- a/node_modules/react-native-video/lib/Video.js
 +++ b/node_modules/react-native-video/lib/Video.js
-@@ -107,7 +107,7 @@ const Video = (0, react_1.forwardRef)(({ source, style, resizeMode, poster, post
+@@ -109,7 +109,7 @@ const Video = (0, react_1.forwardRef)(({ source, style, resizeMode, poster, post
          }
          const isNetwork = !!(uri && uri.match(/^(rtp|rtsp|http|https):/));
          const isAsset = !!(uri &&
 -            uri.match(/^(assets-library|ipod-library|file|content|ms-appx|ms-appdata|asset):/));
 +            uri.match(/^(assets-library|ipod-library|file|content|ms-appx|ms-appdata|asset|data):/));
-         const selectedDrm = _source.drm || drm;
-         const _textTracks = _source.textTracks || textTracks;
+         const selectedDrm = _sourceObject?.drm || drm;
+         const _textTracks = _sourceObject?.textTracks || textTracks;
          const _drm = !selectedDrm
 diff --git a/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts b/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
-index 76a0224..594cf15 100644
+index 8014746..a4e1411 100644
 --- a/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
 +++ b/node_modules/react-native-video/lib/specs/VideoNativeComponent.d.ts
-@@ -304,6 +304,7 @@ export interface VideoNativeProps extends ViewProps {
+@@ -306,6 +306,7 @@ export interface VideoNativeProps extends ViewProps {
      playWhenInactive?: boolean;
      enterPictureInPictureOnLeave?: boolean;
      ignoreSilentSwitch?: WithDefault<string, 'inherit'>;
@@ -762,10 +643,10 @@ index 76a0224..594cf15 100644
      rate?: Float;
      fullscreen?: boolean;
 diff --git a/node_modules/react-native-video/lib/types/video.d.ts b/node_modules/react-native-video/lib/types/video.d.ts
-index 67a9d63..6e1c51e 100644
+index 6e61b89..816a52e 100644
 --- a/node_modules/react-native-video/lib/types/video.d.ts
 +++ b/node_modules/react-native-video/lib/types/video.d.ts
-@@ -268,6 +268,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+@@ -274,6 +274,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
      fullscreenOrientation?: EnumValues<FullscreenOrientationType>;
      hideShutterView?: boolean;
      ignoreSilentSwitch?: EnumValues<IgnoreSilentSwitchType>;
@@ -774,10 +655,10 @@ index 67a9d63..6e1c51e 100644
      minLoadRetryCount?: number;
      maxBitRate?: number;
 diff --git a/node_modules/react-native-video/src/Video.tsx b/node_modules/react-native-video/src/Video.tsx
-index 789d915..174783c 100644
+index 8813cab..5720670 100644
 --- a/node_modules/react-native-video/src/Video.tsx
 +++ b/node_modules/react-native-video/src/Video.tsx
-@@ -223,7 +223,7 @@ const Video = forwardRef<VideoRef, ReactVideoProps>(
+@@ -226,7 +226,7 @@ const Video = forwardRef<VideoRef, ReactVideoProps>(
          const isAsset = !!(
            uri &&
            uri.match(
@@ -787,10 +668,10 @@ index 789d915..174783c 100644
          );
  
 diff --git a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
-index 3dcbe01..73d967b 100644
+index 8af61eb..4f427b6 100644
 --- a/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
 +++ b/node_modules/react-native-video/src/specs/VideoNativeComponent.ts
-@@ -360,6 +360,7 @@ export interface VideoNativeProps extends ViewProps {
+@@ -362,6 +362,7 @@ export interface VideoNativeProps extends ViewProps {
    playWhenInactive?: boolean; // ios, false
    enterPictureInPictureOnLeave?: boolean; // default false
    ignoreSilentSwitch?: WithDefault<string, 'inherit'>; // ios, 'inherit'
@@ -799,10 +680,10 @@ index 3dcbe01..73d967b 100644
    rate?: Float;
    fullscreen?: boolean; // ios, false
 diff --git a/node_modules/react-native-video/src/types/video.ts b/node_modules/react-native-video/src/types/video.ts
-index 0482944..abf42fc 100644
+index 19beae6..3ccedce 100644
 --- a/node_modules/react-native-video/src/types/video.ts
 +++ b/node_modules/react-native-video/src/types/video.ts
-@@ -344,6 +344,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+@@ -352,6 +352,7 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
    fullscreenOrientation?: EnumValues<FullscreenOrientationType>; // iOS
    hideShutterView?: boolean; //	Android
    ignoreSilentSwitch?: EnumValues<IgnoreSilentSwitchType>; // iOS

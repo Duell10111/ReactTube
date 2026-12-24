@@ -25,14 +25,10 @@ export function setupMusicPlayer(): boolean {
         PlayerCommand.Next,
         PlayerCommand.Previous,
       ],
-      // Play/Pause und Seek bleiben nativ, damit sie ohne JS funktionieren.
-      // Next/Previous müssen dagegen nach JS, weil nativ nur der aktuelle Titel
-      // liegt und die Playlist samt Repeat, Shuffle und Automix in React lebt.
-      handling: "hybrid",
-      perCommandHandling: {
-        [PlayerCommand.Next]: "js",
-        [PlayerCommand.Previous]: "js",
-      },
+      // Play/pause and seek stay native, so they work without JS. Next/previous
+      // are answered by the handlers MusicPlayerContext registers: the native
+      // side only holds the current item, while the playlist with its repeat,
+      // shuffle and automix logic lives in React.
     });
     isMusicPlayerInitialized = true;
     return true;
