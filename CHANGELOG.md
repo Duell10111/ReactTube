@@ -17,6 +17,31 @@
 * create LICENSE ([329576f](https://github.com/Duell10111/ReactTube/commit/329576fd7f60aca592a588d4558488bf7fa58f97))
 * update release upload step to run on tag refs ([c1be27d](https://github.com/Duell10111/ReactTube/commit/c1be27d6129a51d9e2c5384e3894ba3dba7a65a3))
 
+## [0.7.0](https://github.com/Duell10111/ReactTube/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### ✨ Features
+
+* **airplay:** AirPlay for the music player and the phone overlay player ([#132](https://github.com/Duell10111/ReactTube/issues/132)) ([14b3b38](https://github.com/Duell10111/ReactTube/commit/14b3b3851618b4c926f2eda652832a41f56f2a3d))
+* **downloads:** download videos for offline playback ([#140](https://github.com/Duell10111/ReactTube/issues/140)) ([7087be3](https://github.com/Duell10111/ReactTube/commit/7087be352b01a92e85a15b65ff870a15a438a399))
+* **music:** import Spotify, Amazon Music and CSV playlists into YouTube Music ([#139](https://github.com/Duell10111/ReactTube/issues/139)) ([8b1e339](https://github.com/Duell10111/ReactTube/commit/8b1e339b6b3b924fc38217489c8f7b2d6fc8b01d))
+* **social:** expand comments and add live chat for streams ([#133](https://github.com/Duell10111/ReactTube/issues/133)) ([765e3e5](https://github.com/Duell10111/ReactTube/commit/765e3e528a92fe30946cb43af36548ca48e94154))
+
+
+### 🐛 Bugfixes
+
+* **music:** show signed-in account playlists in the music library ([#129](https://github.com/Duell10111/ReactTube/issues/129)) ([e0a7cb6](https://github.com/Duell10111/ReactTube/commit/e0a7cb67c9cb83961b314bba0e2d304655a694df))
+* **phone:** stop short swipes from opening media cards ([#149](https://github.com/Duell10111/ReactTube/issues/149)) ([77b1f5c](https://github.com/Duell10111/ReactTube/commit/77b1f5c325f5e96149ed4ac334e22021f6d0f3df))
+* **video:** background playback and lock screen controls for phone videos on iOS ([#141](https://github.com/Duell10111/ReactTube/issues/141)) ([8c10ebd](https://github.com/Duell10111/ReactTube/commit/8c10ebd959ec8a2a4db273a342fa6151458a31f5))
+* **video:** serialize audio session state on the main queue and release it on returning to the foreground ([#144](https://github.com/Duell10111/ReactTube/issues/144)) ([9a597a7](https://github.com/Duell10111/ReactTube/commit/9a597a72ca62158d8b9c0b84a0f6687468483e1a))
+* **video:** stop the Now Playing info from blocking the main thread while a stream loads ([#143](https://github.com/Duell10111/ReactTube/issues/143)) ([4680913](https://github.com/Duell10111/ReactTube/commit/468091348e8b1683529e88e417f740b539f62988))
+
+
+### 📄 Documentation
+
+* list the Apple TV requirements ([#147](https://github.com/Duell10111/ReactTube/issues/147)) ([9658c3b](https://github.com/Duell10111/ReactTube/commit/9658c3b84d83292d2ef600100fe452c633a2ed2d))
+* **plans:** add YouTube parity roadmap and feature plans ([#135](https://github.com/Duell10111/ReactTube/issues/135)) ([efcd0ed](https://github.com/Duell10111/ReactTube/commit/efcd0edb39630a5e657f356c706bc90a626a71ee))
+
 ## [0.6.0](https://github.com/Duell10111/ReactTube/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
