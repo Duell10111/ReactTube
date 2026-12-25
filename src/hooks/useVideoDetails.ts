@@ -130,7 +130,12 @@ async function prepareYoutubeHls(
   }
   if (!fixedQuality) return undefined;
   try {
-    const pinned = await pinRemoteHlsMaster(url, fixedQuality, signal);
+    const pinned = await pinRemoteHlsMaster(
+      url,
+      fixedQuality,
+      Platform.OS === "android" ? "base64" : "percent",
+      signal,
+    );
     if (pinned) {
       LOGGER.info(`YouTube HLS pinned to ${pinned.tier}p`);
     }

@@ -105,6 +105,65 @@ test("native control pauses are respected while buffering remains monitored", ()
   assert.deepEqual(failures, ["Playback stalled"]);
 });
 
+test("a late progress event after a native pause does not resume the watchdog", () => {
+  const {guard, clock, failures} = watchdog();
+  guard.progress(0);
+  guard.progress(1);
+  guard.rateChanged(0);
+  guard.progress(1.2);
+  guard.progress(1.2);
+  clock.advance(100_000);
+  assert.equal(failures.length, 0);
+
+  guard.rateChanged(1);
+  clock.advance(20_000);
+  assert.deepEqual(failures, ["Playback stalled"]);
+});
+
+test("continued progress after a native pause resumes the watchdog", () => {
+  const {guard, clock, failures} = watchdog();
+  guard.progress(0);
+  guard.progress(1);
+  guard.rateChanged(0);
+  guard.progress(1.2);
+  guard.progress(1.4);
+  clock.advance(20_000);
+  assert.deepEqual(failures, ["Playback stalled"]);
+});
+
+test("seeking during a native pause keeps the pause", () => {
+  const {guard, clock, failures} = watchdog();
+  guard.progress(0);
+  guard.progress(1);
+  guard.rateChanged(0);
+  clock.advance(5_000);
+  // The order media3 reports for a seek outside the buffer while paused.
+  guard.seek();
+  guard.rateChanged(0);
+  guard.buffer(true);
+  guard.rateChanged(0);
+  guard.buffer(false);
+  guard.progress(40);
+  clock.advance(100_000);
+  assert.equal(failures.length, 0);
+
+  guard.rateChanged(1);
+  clock.advance(20_000);
+  assert.deepEqual(failures, ["Playback stalled"]);
+});
+
+test("a rate of 0 that belongs to a rebuffer is not a pause", () => {
+  const {guard, clock, failures} = watchdog();
+  guard.rateChanged(1);
+  guard.progress(0);
+  guard.progress(1);
+  clock.advance(5_000);
+  guard.rateChanged(0);
+  guard.buffer(true);
+  clock.advance(60_000);
+  assert.deepEqual(failures, ["Playback stalled"]);
+});
+
 test("a native pause before the first progress is still a pause", () => {
   const {guard, clock, failures} = watchdog();
   guard.rateChanged(0);

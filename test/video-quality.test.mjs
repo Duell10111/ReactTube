@@ -13,6 +13,7 @@ import {
   parseVideoQuality,
   pickQualityTier,
   pinHlsMasterToQuality,
+  pinRemoteHlsMaster,
   selectedVideoQualityOption,
   streamQualityTier,
   videoQualityLabel,
@@ -201,5 +202,21 @@ test("hlsMasterDataUri keeps commas out of the base64 payload media3 splits", ()
   assert.equal(
     decodeURIComponent(percent.slice(percent.indexOf(",") + 1)),
     master,
+  );
+});
+
+test("pinRemoteHlsMaster returns the master in the requested encoding", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response(MASTER));
+  const url = "https://manifest.googlevideo.com/api/manifest/hls_variant/x";
+
+  const base64 = await pinRemoteHlsMaster(url, 480, "base64");
+  const prefix = "data:application/vnd.apple.mpegurl;base64,";
+  assert.ok(base64.uri.startsWith(prefix));
+
+  const percent = await pinRemoteHlsMaster(url, 480, "percent");
+  assert.equal(percent.tier, base64.tier);
+  assert.equal(
+    decodeURIComponent(percent.uri.slice(percent.uri.indexOf(",") + 1)),
+    Buffer.from(base64.uri.slice(prefix.length), "base64").toString("utf8"),
   );
 });
