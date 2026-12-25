@@ -260,6 +260,8 @@ function utf8Base64(text: string): string {
 /**
  * Loads YouTube's own HLS master and pins it to the wanted quality.
  *
+ * @param encoding - The form the platform's player accepts, see
+ *   `hlsMasterDataUri`.
  * @returns A `data:` URI with only the chosen tier, or `undefined` when the
  *   manifest cannot be loaded or offers nothing to pin — the caller then keeps
  *   the original URL and the player stays adaptive.
@@ -267,6 +269,7 @@ function utf8Base64(text: string): string {
 export async function pinRemoteHlsMaster(
   url: string,
   wanted: number,
+  encoding: DataUriEncoding,
   signal?: AbortSignal,
 ): Promise<{uri: string; tier: number} | undefined> {
   const response = await fetch(url, {signal});
@@ -276,7 +279,7 @@ export async function pinRemoteHlsMaster(
   const pinned = pinHlsMasterToQuality(text, wanted);
   if (pinned.tier === undefined || pinned.variants === 0) return undefined;
   return {
-    uri: hlsMasterDataUri(absolutizeHlsMaster(pinned.master, url)),
+    uri: hlsMasterDataUri(absolutizeHlsMaster(pinned.master, url), encoding),
     tier: pinned.tier,
   };
 }
