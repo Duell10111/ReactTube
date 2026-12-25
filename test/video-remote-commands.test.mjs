@@ -7,6 +7,7 @@ import {
   MAX_VIDEO_HISTORY,
   registerVideoRemoteCommands,
   resolvePreviousCommand,
+  updateForwardVideos,
   updateRecentVideoIds,
   updateVideoHistory,
 } from "../src/hooks/video/videoRemoteCommands.ts";
@@ -55,6 +56,26 @@ test("after going back, next can return to the videos that followed", () => {
   assert.deepEqual(recent, ["a"]);
   recent = updateRecentVideoIds(recent, "b", "a", "back");
   assert.deepEqual(recent, []);
+});
+
+test("next leads back through the videos previous came from", () => {
+  const [b, c] = [{videoId: "b"}, {videoId: "c"}];
+  // a -> b -> c, back twice, then next twice.
+  let forward = updateForwardVideos([], c, "b", "back");
+  forward = updateForwardVideos(forward, b, "a", "back");
+  assert.deepEqual(forward, [c, b]);
+  forward = updateForwardVideos(forward, {videoId: "a"}, "b", "advance");
+  assert.deepEqual(forward, [c]);
+  forward = updateForwardVideos(forward, b, "c", "advance");
+  assert.deepEqual(forward, []);
+});
+
+test("opening a video or moving on elsewhere drops the way forward", () => {
+  const forward = [{videoId: "c"}, {videoId: "b"}];
+  const left = {videoId: "a"};
+  assert.deepEqual(updateForwardVideos(forward, left, "x", "open"), []);
+  assert.deepEqual(updateForwardVideos(forward, left, "b", "open"), []);
+  assert.deepEqual(updateForwardVideos(forward, left, "x", "advance"), []);
 });
 
 test("only the latest played videos are passed over", () => {
