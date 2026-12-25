@@ -4,6 +4,7 @@ import {Pressable, StyleSheet, View} from "react-native";
 import {MediaCardThumbnail} from "./MediaCardThumbnail";
 import {createMediaCardViewModel, mediaCardAspectRatio} from "./mediaCardModel";
 import {useMediaCardPress} from "./useMediaCardPress";
+import {useScrollSafePress} from "./useScrollSafePress";
 
 import {useVideoMenu} from "@/context/VideoMenuContext";
 import type {ElementData} from "@/extraction/Types";
@@ -50,6 +51,7 @@ export const MediaListRow = React.memo(function MediaListRow({
   const {theme} = useAppTheme();
   const {t} = useTranslation();
   const onPress = useMediaCardPress(element);
+  const pressProps = useScrollSafePress(onPress);
   const {open: openVideoMenu} = useVideoMenu();
   const videoMenu =
     showVideoMenu &&
@@ -78,7 +80,7 @@ export const MediaListRow = React.memo(function MediaListRow({
       accessibilityLabel={model.accessibilityLabel}
       accessibilityRole={"button"}
       onLongPress={videoMenu}
-      onPress={onPress}
+      {...pressProps}
       style={({pressed}) => [
         styles.row,
         {

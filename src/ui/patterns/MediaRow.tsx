@@ -4,6 +4,7 @@ import {Platform, Pressable, StyleSheet, View} from "react-native";
 import {MediaCardThumbnail} from "./MediaCardThumbnail";
 import {createMediaCardViewModel} from "./mediaCardModel";
 import {useMediaCardPress} from "./useMediaCardPress";
+import {useScrollSafePress} from "./useScrollSafePress";
 
 import type {ElementData} from "@/extraction/Types";
 import {useTranslation} from "@/localization";
@@ -37,6 +38,7 @@ export function MediaRow({
   const {t} = useTranslation();
   const [focused, setFocused] = useState(false);
   const defaultPress = useMediaCardPress(element);
+  const pressProps = useScrollSafePress(onPress ?? defaultPress);
   const model = useMemo(
     () => createMediaCardViewModel(element, {translate: t}),
     [element, t],
@@ -55,7 +57,7 @@ export function MediaRow({
       accessibilityState={{selected}}
       onBlur={() => setFocused(false)}
       onFocus={() => setFocused(true)}
-      onPress={onPress ?? defaultPress}
+      {...pressProps}
       style={({pressed}) => [
         styles.row,
         {
