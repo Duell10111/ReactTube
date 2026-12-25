@@ -34,6 +34,7 @@ import {
 } from "@/utils/MediaServerLease";
 import {fitsVideoQuality} from "@/utils/VideoQuality";
 import {Sabr, YT} from "@/utils/Youtube";
+import {withGooglevideoFailover} from "@/utils/network/googlevideoFailover";
 import {pickSabrAudioFormats} from "@/utils/sabrAudioTracks";
 import {parseSabrSegmentPath} from "@/utils/sabrSegmentPath";
 
@@ -180,11 +181,15 @@ export async function startSabrPlayback(
   type SabrFetch = NonNullable<
     ConstructorParameters<typeof Sabr.SabrStream>[0]["fetch"]
   >;
-  const streamFetch: SabrFetch = (input, init) =>
-    fetch(input as Parameters<typeof fetch>[0], {
-      ...(init as RequestInit),
-      signal: transportAbort.signal,
-    }) as ReturnType<SabrFetch>;
+  // The failover moves the stream to the fallback node when the assigned
+  // edge node is unreachable, before the first request and after a failed one.
+  const streamFetch: SabrFetch = withGooglevideoFailover(
+    (input: Parameters<SabrFetch>[0], init: Parameters<SabrFetch>[1]) =>
+      fetch(input as Parameters<typeof fetch>[0], {
+        ...(init as RequestInit),
+        signal: transportAbort.signal,
+      }) as ReturnType<SabrFetch>,
+  );
   let subscription: {remove: () => void} | undefined;
   let lease: MediaServerLease | undefined;
   let registrationRoot: string | undefined;

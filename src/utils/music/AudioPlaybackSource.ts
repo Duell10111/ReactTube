@@ -1,9 +1,11 @@
 import type {AudioPlaybackSource} from "@/extraction/Types";
+import {buildReachableYoutubeHls} from "@/utils/GeneratedHls";
 import Logger from "@/utils/Logger";
 import {AUDIO_PLAYBACK_RESOLVER_PROFILE} from "@/utils/PlaybackClientProfiles";
 import {resolvePlaybackInfo} from "@/utils/PlaybackResolver";
 import {Innertube, Misc, YT, YTNodes} from "@/utils/Youtube";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 
 export {audioSourceToMediaItem} from "./MediaItemAdapter";
 
@@ -122,7 +124,10 @@ export async function resolveAudioStreamingSource(
 
   if (format) {
     try {
-      const url = await format.decipher(youtube.session.player);
+      const deciphered = await format.decipher(youtube.session.player);
+      const url = deciphered
+        ? await ensureReachableGooglevideoUrl(deciphered)
+        : deciphered;
 
       if (url) {
         LOGGER.info(
@@ -153,11 +158,18 @@ export async function resolveAudioStreamingSource(
   const hlsUrl = resolved.info.streaming_data?.hls_manifest_url;
   if (hlsUrl) {
     LOGGER.info(`Audio-Fallback über YouTube-HLS von ${resolved.client}`);
+    // RNTP hands non-HTTP sources straight to AVFoundation / media3, so the
+    // moved manifest (a `data:` master with `file://` playlists) plays there
+    // as it does in the video player.
+    const moved = await buildReachableYoutubeHls(
+      hlsUrl,
+      resolved.info.basic_info.id ?? "audio",
+    );
     return {
       info: resolved.info,
       source: {
         kind: "youtube-hls",
-        url: hlsUrl,
+        url: moved?.uri ?? hlsUrl,
         mimeType: "application/x-mpegURL",
         client: resolved.client,
         expires,

@@ -26,6 +26,7 @@ import {
 } from "@/utils/PlaybackResolver";
 import {choosePreferredAudioFormat} from "@/utils/music/AudioPlaybackSource";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 
 const downloadDir = new Directory(Paths.document, "downloads");
 
@@ -114,10 +115,12 @@ export default function useDownloadProcessor() {
         throw new Error("No downloadable MP4 audio format is available.");
       }
 
-      const url = await format.decipher(youtubeClient.session.player);
-      if (!url) {
+      const deciphered = await format.decipher(youtubeClient.session.player);
+      if (!deciphered) {
         throw new Error("The audio download URL could not be resolved.");
       }
+      // Also covers the single-request path used when the size is unknown.
+      const url = await ensureReachableGooglevideoUrl(deciphered);
 
       LOGGER.info(
         `Downloading ${downloadId} from ${resolved.client} · itag ${format.itag}`,

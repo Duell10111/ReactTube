@@ -43,6 +43,7 @@ import {
 } from "@/utils/AutomaticVideoSource";
 import {
   buildGeneratedHls,
+  buildReachableYoutubeHls,
   releaseGeneratedHls,
   type GeneratedHlsOptions,
 } from "@/utils/GeneratedHls";
@@ -87,6 +88,7 @@ import {
   canHandOffToAirPlay,
   preferAirPlaySteps,
 } from "@/utils/airplay/AirPlayPlayback";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 import {
   clientNeedsPoToken,
   getContentPoToken,
@@ -100,21 +102,32 @@ import {
 const LOGGER = Logger.extend("VIDEO");
 
 /**
- * Pins YouTube's own HLS manifest to a fixed quality.
+ * Prepares YouTube's own HLS manifest: moves it off an unreachable edge node
+ * and pins it to a fixed quality.
  *
- * The reduced master reaches the player as a `data:` URI, the path the
- * generated manifest already uses. On Android that needs the
- * `react-native-video` patch, which lets ExoPlayer accept `data:` sources and
- * read them as HLS.
+ * Both results reach the player as a `data:` URI, the path the generated
+ * manifest already uses. On Android that needs the `react-native-video`
+ * patch, which lets ExoPlayer accept `data:` sources and read them as HLS.
  *
- * @returns The pinned source, or `undefined` to keep the original URL.
+ * @returns The prepared source, or `undefined` to keep the original URL.
  */
-async function pinYoutubeHls(
+async function prepareYoutubeHls(
   url: string | undefined,
+  videoId: string,
   fixedQuality: number | undefined,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
-  if (!url || !fixedQuality) return undefined;
+  if (!url) return undefined;
+  // Probes the edge node once per network; only a dead node costs more.
+  const moved = await buildReachableYoutubeHls(url, videoId, {
+    fixedQuality,
+    signal,
+  });
+  if (moved) {
+    if (moved.tier) LOGGER.info(`YouTube HLS pinned to ${moved.tier}p`);
+    return moved.uri;
+  }
+  if (!fixedQuality) return undefined;
   try {
     const pinned = await pinRemoteHlsMaster(url, fixedQuality, signal);
     if (pinned) {
@@ -235,8 +248,13 @@ async function resolveVlcSource(
   const player = youtube.session.player;
   // Without a player `decipher` returns the plain URL, which is what the
   // uncapped clients deliver anyway.
-  const decipher = async (format: Misc.Format | undefined) =>
-    format ? (await format.decipher(player)) || undefined : undefined;
+  const decipher = async (format: Misc.Format | undefined) => {
+    const url = format
+      ? (await format.decipher(player)) || undefined
+      : undefined;
+    // VLC fetches the URLs itself, so they must already name a reachable node.
+    return url ? ensureReachableGooglevideoUrl(url) : undefined;
+  };
 
   try {
     const [videoUrl, audioUrl] = await Promise.all([
@@ -706,8 +724,9 @@ export default function useVideoDetails(
                 signal,
               }),
             youtubeHls: (streaming, signal) =>
-              pinYoutubeHls(
+              prepareYoutubeHls(
                 streaming.info.streaming_data?.hls_manifest_url,
+                streaming.info.basic_info.id ?? "video",
                 fixedQuality,
                 signal,
               ),
@@ -791,7 +810,11 @@ export default function useVideoDetails(
               fixedQuality,
               subtitles: nativeSubtitleOptions(streaming),
             }),
-            pinYoutubeHls(parsed.hls_manifest_url, fixedQuality),
+            prepareYoutubeHls(
+              parsed.hls_manifest_url,
+              streaming.info.basic_info.id ?? "video",
+              fixedQuality,
+            ),
           ]);
           parsed.generated_hls_url = generated;
           if (pinnedHls) parsed.hls_manifest_url = pinnedHls;
