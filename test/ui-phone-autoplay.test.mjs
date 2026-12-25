@@ -80,3 +80,63 @@ test("with nothing to play there is no up next", () => {
     undefined,
   );
 });
+
+test("next does not bounce back to a video that just played", () => {
+  // A's pick is B, and B's pick is A: from B the feed's next fresh video
+  // plays instead of returning to A.
+  const next = resolveUpNext(
+    video({autoplay: endpoint("a")}),
+    [feedVideo("a"), feedVideo("b"), feedVideo("c")],
+    new Set(["a", "b"]),
+  );
+  assert.equal(next.videoId, "c");
+  assert.equal(next.title, "Title c");
+});
+
+test("the feed stand-in also passes over played videos", () => {
+  const next = resolveUpNext(
+    video(),
+    [feedVideo("a"), feedVideo("b")],
+    new Set(["a"]),
+  );
+  assert.equal(next.videoId, "b");
+});
+
+test("with everything played the plain pick still plays", () => {
+  const next = resolveUpNext(
+    video({autoplay: endpoint("a")}),
+    [feedVideo("a")],
+    new Set(["a"]),
+  );
+  assert.equal(next.videoId, "a");
+  assert.equal(
+    resolveUpNext(video(), [feedVideo("a")], new Set(["a"])).videoId,
+    "a",
+  );
+});
+
+test("a playlist plays its next entry even if it was played", () => {
+  const playlist = {
+    current_index: 0,
+    content: [feedVideo("p1"), feedVideo("p2")],
+  };
+  const next = resolveUpNext(
+    video({autoplay: endpoint("p2"), playlist}),
+    [feedVideo("x")],
+    new Set(["p2"]),
+  );
+  assert.equal(next.videoId, "p2");
+});
+
+test("after the last playlist entry autoplay does not return into it", () => {
+  const playlist = {
+    current_index: 2,
+    content: [feedVideo("p1"), feedVideo("p2"), feedVideo("p3")],
+  };
+  const next = resolveUpNext(
+    video({autoplay: endpoint("p1"), playlist}),
+    [feedVideo("p2"), feedVideo("x")],
+    new Set(["p1", "p2", "p3"]),
+  );
+  assert.equal(next.videoId, "x");
+});

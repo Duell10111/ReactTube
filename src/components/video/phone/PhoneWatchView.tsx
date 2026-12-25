@@ -64,6 +64,8 @@ import usePlayerFullscreen from "@/hooks/video/usePlayerFullscreen";
 import {
   registerVideoRemoteCommands,
   resolvePreviousCommand,
+  updateForwardVideos,
+  updateRecentVideoIds,
   updateVideoHistory,
   type VideoSwap,
 } from "@/hooks/video/videoRemoteCommands";
@@ -180,8 +182,24 @@ export default function PhoneWatchView({
 
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
+  // Videos played in this session, so next and autoplay move on instead of
+  // returning to one of them.
+  const recentVideoIds = useRef<string[]>([]);
+  // The videos the remote "previous" command came back from.
+  const forwardVideos = useRef<UpNextVideo[]>([]);
+  // Both lists are read when a video has loaded, not on the swap itself: until
+  // then the player still shows the ended video, and a new up next would make
+  // autoplay skip the one that is loading.
   const upNext = useMemo(
-    () => (YTVideoInfo ? resolveUpNext(YTVideoInfo, watchNextFeed) : undefined),
+    () =>
+      YTVideoInfo
+        ? (forwardVideos.current.at(-1) ??
+          resolveUpNext(
+            YTVideoInfo,
+            watchNextFeed,
+            new Set([...recentVideoIds.current, YTVideoInfo.id]),
+          ))
+        : undefined,
     [YTVideoInfo, watchNextFeed],
   );
   // The same player setting as on TV: the own overlay draws YouTube's
@@ -523,6 +541,7 @@ export default function PhoneWatchView({
   // The next/autoplay chain the remote "previous" command can walk back.
   const videoHistory = useRef<PhoneVideoTarget[]>([]);
   const shownTarget = useRef(target);
+  const loadedInfo = useRef(YTVideoInfo);
   useEffect(() => {
     const left = shownTarget.current;
     shownTarget.current = target;
@@ -530,6 +549,26 @@ export default function PhoneWatchView({
       return;
     }
     lastPositionSeconds.current = 0;
+    recentVideoIds.current = updateRecentVideoIds(
+      recentVideoIds.current,
+      left.videoId,
+      target.videoId,
+      pendingSwap.current,
+    );
+    const leftInfo =
+      loadedInfo.current?.id === left.videoId ? loadedInfo.current : undefined;
+    forwardVideos.current = updateForwardVideos(
+      forwardVideos.current,
+      {
+        videoId: left.videoId,
+        navEndpoint: left.navEndpoint,
+        title: leftInfo?.title,
+        author: leftInfo?.author?.name,
+        thumbnailUrl: leftInfo?.thumbnailImage?.url,
+      },
+      target.videoId,
+      pendingSwap.current,
+    );
     videoHistory.current = updateVideoHistory(
       videoHistory.current,
       {...left, startSeconds: undefined},
@@ -537,6 +576,12 @@ export default function PhoneWatchView({
     );
     pendingSwap.current = "open";
   }, [target]);
+  // After the swap effect, which still needs the info of the video it left.
+  useEffect(() => {
+    if (YTVideoInfo) {
+      loadedInfo.current = YTVideoInfo;
+    }
+  }, [YTVideoInfo]);
 
   // Asked at the moment of the command: progress events can lag behind,
   // e.g. with the screen locked.
@@ -554,6 +599,16 @@ export default function PhoneWatchView({
     return lastPositionSeconds.current;
   }, []);
 
+  // The native controls have no countdown screen, so autoplay moves straight
+  // on, as the mini player does. It also keeps playback going with the screen
+  // locked, where a countdown could outlast the app's background time.
+  const onNativePlayerEnd = useCallback(() => {
+    trackWatchEnded();
+    if (autoplay && upNext) {
+      onPlayNext(upNext);
+    }
+  }, [autoplay, onPlayNext, trackWatchEnded, upNext]);
+
   // Back to the start without changing play/pause: a paused video stays
   // paused, as in music players.
   const restart = useCallback(() => {
@@ -570,8 +625,10 @@ export default function PhoneWatchView({
     () =>
       registerVideoRemoteCommands({
         next: () => {
-          if (upNext) {
-            onPlayNext(upNext);
+          // Right after "previous" the up next is still that of the video left.
+          const next = forwardVideos.current.at(-1) ?? upNext;
+          if (next) {
+            onPlayNext(next);
           }
         },
         previous: () => {
@@ -899,6 +956,7 @@ export default function PhoneWatchView({
           onPlaybackAdvanced={onPlaybackAdvanced}
           playbackAttemptKey={playbackAttemptKey}
           onProgress={onPlayerProgress}
+          onEnd={onNativePlayerEnd}
           metadata={{
             title: YTVideoInfo.title,
             artist: YTVideoInfo.author?.name,
