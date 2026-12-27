@@ -2,11 +2,7 @@ import {createMMKV} from "react-native-mmkv";
 // @ts-ignore Ignore no type definitions found
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
-import {
-  findFullFileSource,
-  isByteRangeCapped,
-  type FullFileResult,
-} from "@/utils/ByteRangeCap";
+import {findFullFileSource, type FullFileResult} from "@/utils/ByteRangeCap";
 import {
   clearInnertubeSessionCache,
   resetStoredVisitorData,
@@ -14,6 +10,7 @@ import {
 import Logger from "@/utils/Logger";
 import {PLAYBACK_CLIENTS_FULL_FILE} from "@/utils/PlaybackClientProfiles";
 import {Innertube, Misc, YT, YTNodes} from "@/utils/Youtube";
+import {isFileCapped} from "@/utils/network/googlevideoFailover";
 import {needsSignedInPlayback} from "@/utils/signedInPlayback";
 
 export {
@@ -227,7 +224,7 @@ export function resolveFullFileInfo(
         acceptFallback: null,
       }),
     async resolved => {
-      const capped = await isByteRangeCapped(
+      const capped = await isFileCapped(
         options.chooseFormat(resolved.info),
         youtube.session.player,
       );

@@ -11,7 +11,6 @@
  * (`npm run matrix` in the fork refreshes it).
  */
 import {PlaybackAccessError} from "@/utils/AutomaticPlayback";
-import {isByteRangeCapped} from "@/utils/ByteRangeCap";
 import Logger from "@/utils/Logger";
 import {
   PLAYBACK_CLIENTS_DEFAULT,
@@ -24,6 +23,7 @@ import {
 } from "@/utils/PlaybackResolver";
 import {parsePlayerResolution} from "@/utils/PlayerResolution";
 import {Innertube, YT, YTNodes} from "@/utils/Youtube";
+import {isFileCapped} from "@/utils/network/googlevideoFailover";
 import {poTokenForClient, poTokenMinter} from "@/utils/potoken/PoTokenProvider";
 import {
   isMembersOnlyFailure,
@@ -293,7 +293,7 @@ export async function shouldAvoidDirectFiles(
   streaming: StreamingSource,
 ): Promise<boolean> {
   if (streaming.authenticated || !streaming.hasHlsManifest) return false;
-  const capped = await isByteRangeCapped(
+  const capped = await isFileCapped(
     chooseProbeFormat(streaming.info),
     youtube.session.player,
   );

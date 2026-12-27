@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 
 import {Innertube, UniversalCache} from "../utils/Youtube";
+import {withGooglevideoFailover} from "../utils/network/googlevideoFailover";
 
 import {useAppData} from "@/context/AppDataContext";
 import {useNetworkStatus, useOnReconnect} from "@/context/NetworkContext";
@@ -18,7 +19,6 @@ import {
   withDeadline,
   withRequestTimeout,
 } from "@/utils/network/connectivity";
-import {withGooglevideoFailover} from "@/utils/network/googlevideoFailover";
 import {shareInFlight} from "@/utils/shareInFlight";
 
 const LOGGER = Logger.extend("INNERTUBE");

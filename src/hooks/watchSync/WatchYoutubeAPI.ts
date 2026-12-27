@@ -21,12 +21,12 @@ import {
   completeWatchVideoRequest,
   WATCH_METADATA_NOT_READY,
 } from "@/hooks/watchSync/watchVideoMetadata";
-import {isByteRangeCapped} from "@/utils/ByteRangeCap";
 import {resolveFullFileInfo} from "@/utils/PlaybackResolver";
 import {resolveStreamingSource} from "@/utils/PlaybackSource";
 import {YT} from "@/utils/Youtube";
 import {choosePreferredAudioFormat} from "@/utils/music/AudioPlaybackSource";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
+import {isFileCapped} from "@/utils/network/googlevideoFailover";
 
 const LOGGER = Logger.extend("WATCH_YT_API");
 
@@ -301,7 +301,7 @@ async function chooseCompleteAudioFormat(
   info: YT.VideoInfo,
 ) {
   const format = chooseAudioFormat(info);
-  if (!(await isByteRangeCapped(format, youtube.session.player))) {
+  if (!(await isFileCapped(format, youtube.session.player))) {
     return format;
   }
   const full = await resolveFullFileInfo(youtube, videoId, {

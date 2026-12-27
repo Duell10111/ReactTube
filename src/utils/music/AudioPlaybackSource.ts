@@ -1,12 +1,14 @@
 import type {AudioPlaybackSource} from "@/extraction/Types";
-import {isByteRangeCapped} from "@/utils/ByteRangeCap";
 import {buildReachableYoutubeHls} from "@/utils/GeneratedHls";
 import Logger from "@/utils/Logger";
 import {AUDIO_PLAYBACK_RESOLVER_PROFILE} from "@/utils/PlaybackClientProfiles";
 import {resolvePlaybackInfo} from "@/utils/PlaybackResolver";
 import {Innertube, Misc, YT, YTNodes} from "@/utils/Youtube";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
-import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
+import {
+  ensureReachableGooglevideoUrl,
+  isFileCapped,
+} from "@/utils/network/googlevideoFailover";
 
 export {audioSourceToMediaItem} from "./MediaItemAdapter";
 
@@ -136,7 +138,7 @@ export async function resolveAudioStreamingSource(
   const hlsUrl = resolved.info.streaming_data?.hls_manifest_url;
   // Without a manifest the beginning of the file is still better than nothing.
   const avoidFile =
-    !!hlsUrl && (await isByteRangeCapped(format, youtube.session.player));
+    !!hlsUrl && (await isFileCapped(format, youtube.session.player));
 
   if (format && !avoidFile) {
     try {

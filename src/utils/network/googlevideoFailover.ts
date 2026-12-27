@@ -3,6 +3,7 @@
  * nodes for the session fetch (segment indexes of the generated manifest),
  * the SABR transport and the direct stream URLs. See `googlevideoHosts.ts`.
  */
+import {isByteRangeCapped, type ProbeFormat} from "@/utils/ByteRangeCap";
 import Logger from "@/utils/Logger";
 import {GooglevideoHostHealth} from "@/utils/network/googlevideoHosts";
 
@@ -41,4 +42,17 @@ export function failoverGooglevideoUrl(
   error?: unknown,
 ): string | undefined {
   return googlevideoHostHealth.failover(url, error);
+}
+
+/**
+ * Whether YouTube only serves the beginning of the file, asked on a reachable
+ * node: an unreachable one gives no answer, so the cap would go unnoticed.
+ */
+export function isFileCapped<Player>(
+  format: ProbeFormat<Player> | undefined,
+  player: Player,
+): Promise<boolean> {
+  return isByteRangeCapped(format, player, {
+    resolveUrl: ensureReachableGooglevideoUrl,
+  });
 }
