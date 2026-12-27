@@ -21,9 +21,23 @@ export const PLAYBACK_CLIENTS_PREFER_HLS = [
   "MWEB",
 ] as InnerTubeClient[];
 
-/** Measured uncapped for byte-range requests of direct media files. */
+/**
+ * Serves direct media files for byte-range requests. Since December 2026 part
+ * of the sessions only get the first minute, see `ByteRangeCap.ts`.
+ */
 export const PLAYBACK_CLIENTS_FULL_BYTE_RANGE = [
   "VISIONOS",
+] as InnerTubeClient[];
+
+/**
+ * Clients for downloads, which need complete files, checked in this order.
+ * Measured 2026-12-27 in sessions where `VISIONOS` was capped: `TV_DOWNGRADED`
+ * served 5 of 5 ordinary videos completely, but refused 6 of 6 music videos
+ * with HTTP 403. It carries no YouTube HLS manifest.
+ */
+export const PLAYBACK_CLIENTS_FULL_FILE = [
+  "VISIONOS",
+  "TV_DOWNGRADED",
 ] as InnerTubeClient[];
 
 /**

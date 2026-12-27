@@ -54,7 +54,7 @@ import {
 import Logger from "@/utils/Logger";
 import {getPlaybackCapabilities} from "@/utils/PlaybackCapabilities";
 import {
-  resolveStreamingSource,
+  resolveDownloadSource,
   type StreamingSource,
 } from "@/utils/PlaybackSource";
 import {
@@ -302,14 +302,14 @@ export class VideoDownloadManager {
     }
     const youtube = this.deps.youtube;
     if (!youtube) throw new Error("YouTube is not ready yet.");
-    // The same path as the generated manifest: anonymous `VISIONOS` with
-    // uncapped byte ranges, the signed-in session only for videos that need
-    // it (members-only, private, age-restricted).
-    const streaming = await resolveStreamingSource(youtube, videoId, {
-      mode: "generated",
-      signedInYoutube: this.deps.signedInYoutube,
-    });
-    if (!streaming?.canGenerateHls) {
+    // An anonymous client that serves complete files, the signed-in session
+    // only for videos that need it (members-only, private, age-restricted).
+    const streaming = await resolveDownloadSource(
+      youtube,
+      videoId,
+      this.deps.signedInYoutube,
+    );
+    if (!streaming) {
       throw new VideoDownloadError(
         "notDownloadable",
         "No client delivers complete files for this video.",
@@ -403,7 +403,9 @@ export class VideoDownloadManager {
     }
     await updateDownloadJob(job.videoId, {bytesTotal: totalBytes});
 
-    const details = getElementDataFromVideoInfo(streaming.info);
+    const details = getElementDataFromVideoInfo(
+      streaming.details ?? streaming.info,
+    );
     if (!job.title) {
       await updateDownloadJob(job.videoId, {
         title: details.title,
@@ -627,7 +629,9 @@ export class VideoDownloadManager {
     streaming: StreamingSource,
     durationSeconds: number,
   ): Promise<OfflineManifest["subtitles"]> {
-    const list = getSubtitleTrackList(streaming.info.captions);
+    const list = getSubtitleTrackList(
+      (streaming.details ?? streaming.info).captions,
+    );
     if (!list || durationSeconds <= 0) return [];
     const tracks = chooseDownloadSubtitles(
       list.tracks.filter(track => !requiresPoToken(track)),

@@ -3,16 +3,23 @@ import {createMMKV} from "react-native-mmkv";
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
 import {
+  findFullFileSource,
+  isByteRangeCapped,
+  type FullFileResult,
+} from "@/utils/ByteRangeCap";
+import {
   clearInnertubeSessionCache,
   resetStoredVisitorData,
 } from "@/utils/InnertubeSession";
 import Logger from "@/utils/Logger";
-import {Innertube, YT, YTNodes} from "@/utils/Youtube";
+import {PLAYBACK_CLIENTS_FULL_FILE} from "@/utils/PlaybackClientProfiles";
+import {Innertube, Misc, YT, YTNodes} from "@/utils/Youtube";
 import {needsSignedInPlayback} from "@/utils/signedInPlayback";
 
 export {
   PLAYBACK_CLIENTS_DEFAULT,
   PLAYBACK_CLIENTS_FULL_BYTE_RANGE,
+  PLAYBACK_CLIENTS_FULL_FILE,
   PLAYBACK_CLIENTS_PREFER_HLS,
   PLAYBACK_CLIENTS_SABR,
   PLAYBACK_CLIENTS_SABR_WITH_PO_TOKEN,
@@ -194,4 +201,42 @@ export async function resolvePlaybackInfo(
     );
     return undefined;
   }
+}
+
+/**
+ * Resolves a video through a client that serves its files completely, checked
+ * with a small request against the format the caller wants to use.
+ */
+export function resolveFullFileInfo(
+  youtube: Innertube,
+  target: string | YTNodes.NavigationEndpoint,
+  options: {
+    profile: string;
+    accept: (info: YT.VideoInfo) => boolean;
+    chooseFormat: (info: YT.VideoInfo) => Misc.Format | undefined;
+  },
+): Promise<FullFileResult<PlaybackInfoResolution> | undefined> {
+  return findFullFileSource(
+    PLAYBACK_CLIENTS_FULL_FILE,
+    client =>
+      resolvePlaybackInfo(youtube, target, {
+        profile: options.profile,
+        skipAuth: true,
+        clients: [client],
+        accept: options.accept,
+        acceptFallback: null,
+      }),
+    async resolved => {
+      const capped = await isByteRangeCapped(
+        options.chooseFormat(resolved.info),
+        youtube.session.player,
+      );
+      if (capped) {
+        LOGGER.warn(
+          `${options.profile}: ${resolved.client} only serves part of the file (HTTP 403)`,
+        );
+      }
+      return capped;
+    },
+  );
 }

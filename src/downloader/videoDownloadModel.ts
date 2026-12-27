@@ -38,6 +38,7 @@ export interface DownloadFormatLike {
   is_secondary?: boolean;
   language?: string | null;
   audio_track?: {display_name?: string};
+  audio_channels?: number;
 }
 
 export type DownloadVideoCodec = "avc1" | "av01";
@@ -124,13 +125,20 @@ export function chooseDownloadAudio(
       format.has_audio &&
       !format.has_video &&
       format.mime_type.startsWith("audio/mp4") &&
+      // MP4 also carries Dolby and IAMF tracks, with a higher bitrate.
+      codecFamily(format) === "mp4a" &&
       hasByteIndex(format) &&
       !format.is_drc &&
       !format.is_vb,
   );
-  const byBitrate = (list: DownloadFormatLike[]) =>
-    [...list].sort((a, b) => b.bitrate - a.bitrate)[0];
-  return byBitrate(candidates.filter(isOriginalAudio)) ?? byBitrate(candidates);
+  // Stereo first: a surround track is three times the size.
+  const surround = (format: DownloadFormatLike) =>
+    Number((format.audio_channels ?? 2) > 2);
+  const best = (list: DownloadFormatLike[]) =>
+    [...list].sort(
+      (a, b) => surround(a) - surround(b) || b.bitrate - a.bitrate,
+    )[0];
+  return best(candidates.filter(isOriginalAudio)) ?? best(candidates);
 }
 
 export interface DownloadQualityOption {

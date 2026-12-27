@@ -11,12 +11,14 @@
  * (`npm run matrix` in the fork refreshes it).
  */
 import {PlaybackAccessError} from "@/utils/AutomaticPlayback";
+import {isByteRangeCapped} from "@/utils/ByteRangeCap";
 import Logger from "@/utils/Logger";
 import {
   PLAYBACK_CLIENTS_DEFAULT,
   PLAYBACK_CLIENTS_FULL_BYTE_RANGE,
   PLAYBACK_CLIENTS_PREFER_HLS,
   PLAYBACK_CLIENTS_SIGNED_IN,
+  resolveFullFileInfo,
   resolvePlaybackInfo,
   sabrPlaybackClients,
 } from "@/utils/PlaybackResolver";
@@ -55,8 +57,9 @@ export interface StreamingSource {
   /** Whether the source carries a YouTube HLS manifest. */
   hasHlsManifest: boolean;
   /**
-   * Whether the app's own manifest can be built from this source: an uncapped
-   * client **and** indexed mp4 formats.
+   * Whether the app's own manifest can be built from this source: a client for
+   * complete files **and** indexed mp4 formats. Whether this session really
+   * gets complete files is checked by {@link shouldAvoidDirectFiles}.
    */
   canGenerateHls: boolean;
   /**
@@ -70,6 +73,11 @@ export interface StreamingSource {
    * HLS, no SABR).
    */
   authenticated?: boolean;
+  /**
+   * Response with title, channel and captions, when `info` comes from a client
+   * that leaves them out (`TV_DOWNGRADED`).
+   */
+  details?: YT.VideoInfo;
 }
 
 /**
@@ -266,6 +274,80 @@ export async function resolveStreamingSource(
     canGenerateHls,
     canUseSabr,
   };
+}
+
+/** The smallest file of the response; the cap applies to all of them alike. */
+function chooseProbeFormat(info: YT.VideoInfo) {
+  return (info.streaming_data?.adaptive_formats ?? [])
+    .filter(f => !f.has_video && f.mime_type.includes("mp4"))
+    .sort((a, b) => (a.content_length ?? 0) - (b.content_length ?? 0))[0];
+}
+
+/**
+ * Whether the direct files of this source stop after about a minute and
+ * YouTube's own manifest should play instead. Without that manifest the
+ * beginning is still better than nothing, so no check is made.
+ */
+export async function shouldAvoidDirectFiles(
+  youtube: Innertube,
+  streaming: StreamingSource,
+): Promise<boolean> {
+  if (streaming.authenticated || !streaming.hasHlsManifest) return false;
+  const capped = await isByteRangeCapped(
+    chooseProbeFormat(streaming.info),
+    youtube.session.player,
+  );
+  if (capped) {
+    LOGGER.warn(
+      `${streaming.client} only serves part of the files (HTTP 403) — using YouTube HLS`,
+    );
+  }
+  return capped;
+}
+
+/**
+ * Resolves a source whose files can be saved completely, or `undefined` when no
+ * client serves them. Videos that need the signed-in session go through it.
+ */
+export async function resolveDownloadSource(
+  youtube: Innertube,
+  videoId: string,
+  signedInYoutube?: Innertube,
+): Promise<StreamingSource | undefined> {
+  const full = await resolveFullFileInfo(youtube, videoId, {
+    profile: "video-download",
+    accept: info =>
+      info.playability_status?.status === "OK" && hasIndexedMp4Formats(info),
+    chooseFormat: chooseProbeFormat,
+  });
+  if (full) {
+    if (!full.complete) return undefined;
+    const {info, client} = full.source;
+    const details = info.basic_info.title
+      ? undefined
+      : await resolvePlaybackInfo(youtube, videoId, {
+          profile: "download-details",
+          skipAuth: true,
+          clients: PLAYBACK_CLIENTS_PREFER_HLS,
+          accept: candidate => !!candidate.basic_info.title,
+          acceptFallback: null,
+        });
+    return {
+      info,
+      details: details?.info,
+      client,
+      satisfied: "primary",
+      hasHlsManifest: !!info.streaming_data?.hls_manifest_url,
+      canGenerateHls: true,
+      canUseSabr: false,
+    };
+  }
+
+  const streaming = await resolveStreamingSource(youtube, videoId, {
+    mode: "generated",
+    signedInYoutube,
+  });
+  return streaming?.canGenerateHls ? streaming : undefined;
 }
 
 /**

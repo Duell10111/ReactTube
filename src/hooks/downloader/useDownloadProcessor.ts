@@ -20,10 +20,7 @@ import {
   getElementDataFromYTPlaylist,
 } from "@/extraction/YTElements";
 import Logger from "@/utils/Logger";
-import {
-  PLAYBACK_CLIENTS_FULL_BYTE_RANGE,
-  resolvePlaybackInfo,
-} from "@/utils/PlaybackResolver";
+import {resolveFullFileInfo} from "@/utils/PlaybackResolver";
 import {choosePreferredAudioFormat} from "@/utils/music/AudioPlaybackSource";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
 
@@ -99,16 +96,19 @@ export default function useDownloadProcessor() {
     );
 
     async function resolveDownloadSource(downloadId: string) {
-      const resolved = await resolvePlaybackInfo(youtubeClient, downloadId, {
+      const result = await resolveFullFileInfo(youtubeClient, downloadId, {
         profile: "audio-download",
-        skipAuth: true,
-        clients: PLAYBACK_CLIENTS_FULL_BYTE_RANGE,
+        chooseFormat: choosePreferredAudioFormat,
         accept: candidate =>
           candidate.playability_status?.status === "OK" &&
           !!choosePreferredAudioFormat(candidate)?.mime_type.includes(
             "audio/mp4",
           ),
       });
+      if (result && !result.complete) {
+        throw new Error("YouTube only serves part of the audio file.");
+      }
+      const resolved = result?.source;
       const format = resolved && choosePreferredAudioFormat(resolved.info);
       if (!resolved || !format?.mime_type.includes("audio/mp4")) {
         throw new Error("No downloadable MP4 audio format is available.");
