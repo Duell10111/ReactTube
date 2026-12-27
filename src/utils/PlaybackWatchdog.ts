@@ -32,8 +32,6 @@ export class PlaybackWatchdog {
   private active = false;
   private nativePaused = false;
   private nativePausedAt = 0;
-  /** Whether the position moved once since the native pause. */
-  private movedWhilePaused = false;
   private buffering = false;
   private ended = false;
   private stopped = false;
@@ -127,14 +125,11 @@ export class PlaybackWatchdog {
       seconds > this.previousSeconds + 0.01
     ) {
       this.previousSeconds = seconds;
-      // Players report the final position just after the pause itself. Only
-      // continued movement means that playback resumed without a rate event.
-      if (this.nativePaused && !this.movedWhilePaused) {
-        this.movedWhilePaused = true;
-        return;
-      }
+      // Players report their final position just after a pause, and iOS reports
+      // a seek from the lock screen only as a new position. Neither resumes
+      // playback; that always comes with a positive rate.
+      if (this.nativePaused) return;
       this.advanced = true;
-      this.nativePaused = false;
       this.updateActive();
       this.arm();
       if (this.active) this.options.onAdvance?.();
@@ -145,7 +140,6 @@ export class PlaybackWatchdog {
   seek() {
     if (this.stopped) return;
     this.previousSeconds = undefined;
-    this.movedWhilePaused = false;
     this.ended = false;
     this.updateActive();
     this.arm();
@@ -177,7 +171,6 @@ export class PlaybackWatchdog {
       if (rate === 0 && !this.nativePaused)
         this.nativePausedAt = this.clock.now();
       this.nativePaused = rate === 0;
-      this.movedWhilePaused = false;
       this.updateActive();
     }
   }

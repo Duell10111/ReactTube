@@ -120,13 +120,23 @@ test("a late progress event after a native pause does not resume the watchdog", 
   assert.deepEqual(failures, ["Playback stalled"]);
 });
 
-test("continued progress after a native pause resumes the watchdog", () => {
+test("a system seek during a native pause keeps the pause", () => {
   const {guard, clock, failures} = watchdog();
+  guard.rateChanged(1);
   guard.progress(0);
-  guard.progress(1);
+  guard.progress(72.5);
   guard.rateChanged(0);
-  guard.progress(1.2);
-  guard.progress(1.4);
+  guard.progress(72.7);
+  clock.advance(5_000);
+  // iOS reports a lock screen seek without a seek event.
+  guard.buffer(true);
+  guard.buffer(false);
+  guard.progress(299.2);
+  clock.advance(100_000);
+  assert.equal(failures.length, 0);
+
+  guard.rateChanged(1);
+  guard.progress(299.5);
   clock.advance(20_000);
   assert.deepEqual(failures, ["Playback stalled"]);
 });
