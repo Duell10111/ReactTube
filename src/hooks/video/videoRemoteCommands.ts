@@ -60,6 +60,51 @@ export function updateVideoHistory<T>(
   }
 }
 
+/**
+ * The videos "previous" came back from, the one to return to last. "next" and
+ * autoplay play them before any new pick: YouTube often suggests something
+ * else when a video loads again, so its pick alone would not lead back. Like
+ * the history, the list ends when the user opens a video or next leads
+ * elsewhere.
+ */
+export function updateForwardVideos<T extends {videoId: string}>(
+  forward: readonly T[],
+  left: T,
+  shownId: string,
+  swap: VideoSwap,
+): T[] {
+  switch (swap) {
+    case "back":
+      return [...forward, left].slice(-MAX_VIDEO_HISTORY);
+    case "open":
+      return [];
+    case "advance":
+      return forward.at(-1)?.videoId === shownId ? forward.slice(0, -1) : [];
+  }
+}
+
+/** How many played videos next and autoplay avoid returning to. */
+export const MAX_RECENT_VIDEOS = 50;
+
+/**
+ * The videos next and autoplay pass over after a swap from `leftId` to
+ * `shownId`. Going back takes both off the list: "next" may then return to
+ * the video "previous" came from, also after several steps back.
+ */
+export function updateRecentVideoIds(
+  recent: readonly string[],
+  leftId: string,
+  shownId: string,
+  swap: VideoSwap,
+): string[] {
+  if (swap === "back") {
+    return recent.filter(id => id !== leftId && id !== shownId);
+  }
+  return [...recent.filter(id => id !== leftId), leftId].slice(
+    -MAX_RECENT_VIDEOS,
+  );
+}
+
 /** Past this point "previous" restarts the video, as in music players. */
 export const PREVIOUS_RESTART_THRESHOLD_SECONDS = 3;
 

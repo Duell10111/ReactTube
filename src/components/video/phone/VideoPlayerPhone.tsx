@@ -20,6 +20,8 @@ interface VideoPlayerPhoneProps {
   onPlaybackActive?: (active: boolean) => void;
   onPlaybackAdvanced?: () => void;
   onProgress?: (data: OnProgressData) => void;
+  /** The video played to its end. */
+  onEnd?: () => void;
   /** AirPlay video; the native controls bring their own AirPlay button. */
   allowsExternalPlayback?: boolean;
   onExternalPlaybackChange?: (data: OnExternalPlaybackChangeData) => void;
@@ -43,6 +45,7 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
       onPlaybackActive,
       onPlaybackAdvanced,
       onProgress,
+      onEnd,
       allowsExternalPlayback,
       onExternalPlaybackChange,
       metadata,
@@ -65,7 +68,7 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
           startPosition: (startPositionSeconds ?? 0) * 1000,
           metadata,
         }}
-        {...withPlaybackWatchdog(watchdog, {onProgress})}
+        {...withPlaybackWatchdog(watchdog, {onProgress, onEnd})}
         resizeMode={ResizeMode.CONTAIN}
         controls
         // Picture in picture on leaving; without it (or with the screen
