@@ -363,3 +363,16 @@ test("offlineSubtitleTrackList offers the stored files to the overlay", () => {
     undefined,
   );
 });
+
+test("downloads take stereo AAC over larger Dolby, IAMF and surround tracks", () => {
+  const picked = chooseDownloadAudio([
+    audio(773, {
+      mime_type: 'audio/mp4; codecs="iamf.001.001.Opus"',
+      bitrate: 391_768,
+    }),
+    audio(328, {mime_type: 'audio/mp4; codecs="ec-3"', bitrate: 385_163}),
+    audio(258, {bitrate: 389_708, audio_channels: 6}),
+    audio(140, {audio_channels: 2}),
+  ]);
+  assert.equal(picked.itag, 140);
+});

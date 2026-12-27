@@ -62,6 +62,14 @@ Download the files from the [latest release](https://github.com/Duell10111/React
 | Android TV      | `reacttube-android-tv.apk`   | Experimental; sideload with `adb install`; attached to releases after v0.5.0                      |
 | Apple Watch     | —                            | No prebuilt files yet; [build from source](#building-from-source)                                 |
 
+### Apple TV requirements
+
+- tvOS 16.4 or later, so an Apple TV HD (4th generation) or any Apple TV 4K.
+- Tested on the Apple TV 4K (3rd generation). The Apple TV HD and the 1st and 2nd generation Apple TV 4K
+  should work but are untested; the Apple TV HD may perform noticeably worse.
+- Older Apple TV models (1st to 3rd generation, Apple TV Software) can't install third-party apps and are not
+  supported.
+
 ## Features
 
 ✅ supported · ⚠️ experimental or limited · ⏳ partial

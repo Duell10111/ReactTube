@@ -21,8 +21,11 @@ import {
   completeWatchVideoRequest,
   WATCH_METADATA_NOT_READY,
 } from "@/hooks/watchSync/watchVideoMetadata";
+import {isByteRangeCapped} from "@/utils/ByteRangeCap";
+import {resolveFullFileInfo} from "@/utils/PlaybackResolver";
 import {resolveStreamingSource} from "@/utils/PlaybackSource";
 import {YT} from "@/utils/Youtube";
+import {choosePreferredAudioFormat} from "@/utils/music/AudioPlaybackSource";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
 
 const LOGGER = Logger.extend("WATCH_YT_API");
@@ -162,7 +165,11 @@ export async function handleWatchMessage(
         // The watch downloads a single file and needs a direct URL for it; for
         // playback it uses the manifest. Without an audio format streaming still
         // works, so this does not abort.
-        const format = chooseAudioFormat(streaming.info);
+        const format = await chooseCompleteAudioFormat(
+          youtube,
+          request.videoId,
+          streaming.info,
+        );
         const downloadURL = await format
           ?.decipher(youtube.session.player)
           .catch(e => {
@@ -287,6 +294,28 @@ export async function handleWatchMessage(
  * `chooseFormat` throws if nothing matches (SABR-only, for example). That must
  * not prevent playback, which streams through the manifest.
  */
+/** The download needs the whole file, so it may come from another client. */
+async function chooseCompleteAudioFormat(
+  youtube: NonNullable<InnerTube>,
+  videoId: string,
+  info: YT.VideoInfo,
+) {
+  const format = chooseAudioFormat(info);
+  if (!(await isByteRangeCapped(format, youtube.session.player))) {
+    return format;
+  }
+  const full = await resolveFullFileInfo(youtube, videoId, {
+    profile: "watch-download",
+    accept: candidate =>
+      candidate.playability_status?.status === "OK" &&
+      !!choosePreferredAudioFormat(candidate),
+    chooseFormat: choosePreferredAudioFormat,
+  });
+  return full?.complete
+    ? choosePreferredAudioFormat(full.source.info)
+    : undefined;
+}
+
 function chooseAudioFormat(info: YT.VideoInfo) {
   try {
     return info.chooseFormat({type: "audio", quality: "best"});

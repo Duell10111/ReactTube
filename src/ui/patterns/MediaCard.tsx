@@ -17,6 +17,7 @@ import {createMediaCardViewModel} from "./mediaCardModel";
 import {resolveMediaCardAuthorRoute} from "./mediaCardRouting";
 import {resolveThumbnailUrl} from "./thumbnailSource";
 import {useMediaCardPress} from "./useMediaCardPress";
+import {useScrollSafePress} from "./useScrollSafePress";
 
 import {useVideoMenu} from "@/context/VideoMenuContext";
 import type {ElementData} from "@/extraction/Types";
@@ -85,6 +86,7 @@ function MediaCardTouch({
   const {theme} = useAppTheme();
   const {t} = useTranslation();
   const defaultPress = useMediaCardPress(element);
+  const pressProps = useScrollSafePress(onPress ?? defaultPress);
   const model = useMemo(
     () =>
       createMediaCardViewModel(element, {translate: t, thumbnailAspectRatio}),
@@ -132,7 +134,7 @@ function MediaCardTouch({
       accessibilityRole={"button"}
       accessibilityState={selected ? {selected} : undefined}
       onLongPress={onLongPress ?? defaultMenu}
-      onPress={onPress ?? defaultPress}
+      {...pressProps}
       style={({pressed}) => [
         styles.container,
         {width, gap: theme.spacing.sm, borderRadius: theme.radii.card},

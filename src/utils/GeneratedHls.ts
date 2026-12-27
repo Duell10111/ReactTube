@@ -39,8 +39,9 @@
  * **Client requirement:** byte-range delivery is capped after about 0.37 MB
  * (HTTP 403) for most InnerTube clients. As measured, `VISIONOS` is served
  * completely, `IOS`, `TV_SIMPLY` and `ANDROID_VR` are not — see
- * `YouTube.js/docs/byte-range-cap.md`. The streaming data must therefore come
- * from an uncapped client; `PlaybackSource.ts` takes care of that.
+ * `YouTube.js/docs/byte-range-cap.md`. Since December 2026 some sessions are
+ * capped for `VISIONOS` too, so the caller checks the source first
+ * (`shouldAvoidDirectFiles` in `PlaybackSource.ts`).
  *
  * Subtitle tracks are added as WebVTT renditions (verified with AVFoundation
  * on the Mac: every rendition shows up in the legible group with its `NAME`).

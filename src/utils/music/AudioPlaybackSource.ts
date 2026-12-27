@@ -1,4 +1,5 @@
 import type {AudioPlaybackSource} from "@/extraction/Types";
+import {isByteRangeCapped} from "@/utils/ByteRangeCap";
 import {buildReachableYoutubeHls} from "@/utils/GeneratedHls";
 import Logger from "@/utils/Logger";
 import {AUDIO_PLAYBACK_RESOLVER_PROFILE} from "@/utils/PlaybackClientProfiles";
@@ -48,7 +49,14 @@ export function choosePreferredAudioFormat(
   );
 
   const normalVolume = (format: Misc.Format) => !format.is_drc && !format.is_vb;
-  const mp4 = (format: Misc.Format) => format.mime_type.includes("audio/mp4");
+  // AAC only: `TV_DOWNGRADED` also offers Dolby and IAMF tracks in MP4.
+  const mp4 = (format: Misc.Format) =>
+    format.mime_type.includes("audio/mp4") &&
+    !/codecs="(?!mp4a)/.test(format.mime_type);
+
+  // Stereo first: a surround track is three times the size.
+  const surround = (format: Misc.Format) =>
+    Number((format.audio_channels ?? 2) > 2);
 
   const preferenceTiers = [
     (format: Misc.Format) =>
@@ -64,7 +72,10 @@ export function choosePreferredAudioFormat(
   for (const accepts of preferenceTiers) {
     const candidates = audioFormats
       .filter(accepts)
-      .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+      .sort(
+        (a, b) =>
+          surround(a) - surround(b) || (b.bitrate ?? 0) - (a.bitrate ?? 0),
+      );
 
     if (candidates.length > 0) {
       return candidates[0];
@@ -80,8 +91,9 @@ function validExpiry(expires: Date | undefined): Date | undefined {
 
 /**
  * Resolves exactly one audio source RNTP can play. Local files win over network
- * sources; online, the VISIONOS client (which serves without throttling) is
- * tried first and YouTube HLS is only used when no audio file can be deciphered.
+ * sources; online, the audio file of the VISIONOS client is preferred. YouTube
+ * HLS is used when YouTube only serves the beginning of that file or when no
+ * audio file can be deciphered.
  */
 export async function resolveAudioStreamingSource(
   youtube: Innertube | undefined,
@@ -121,8 +133,12 @@ export async function resolveAudioStreamingSource(
 
   const expires = validExpiry(resolved.info.streaming_data?.expires);
   const format = choosePreferredAudioFormat(resolved.info);
+  const hlsUrl = resolved.info.streaming_data?.hls_manifest_url;
+  // Without a manifest the beginning of the file is still better than nothing.
+  const avoidFile =
+    !!hlsUrl && (await isByteRangeCapped(format, youtube.session.player));
 
-  if (format) {
+  if (format && !avoidFile) {
     try {
       const deciphered = await format.decipher(youtube.session.player);
       const url = deciphered
@@ -155,7 +171,6 @@ export async function resolveAudioStreamingSource(
     }
   }
 
-  const hlsUrl = resolved.info.streaming_data?.hls_manifest_url;
   if (hlsUrl) {
     LOGGER.info(`Audio-Fallback über YouTube-HLS von ${resolved.client}`);
     // RNTP hands non-HTTP sources straight to AVFoundation / media3, so the
