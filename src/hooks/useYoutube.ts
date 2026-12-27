@@ -18,6 +18,7 @@ import {
   withDeadline,
   withRequestTimeout,
 } from "@/utils/network/connectivity";
+import {shareInFlight} from "@/utils/shareInFlight";
 
 const LOGGER = Logger.extend("INNERTUBE");
 
@@ -29,38 +30,44 @@ const LOGGER = Logger.extend("INNERTUBE");
  * explicitly here instead of being left to the configuration request — and the
  * youtubei.js session cache is discarded when no own value exists, because it
  * would otherwise restore an old identity.
+ *
+ * The app creates two sessions at the same time. They share one request:
+ * otherwise each would fetch its own identity on the first launch, and only the
+ * one stored last would survive the next restart.
  */
-async function resolveVisitorData(): Promise<{
-  value?: string;
-  source: "stored" | "fetched" | "unavailable";
-}> {
-  const stored = getStoredVisitorData();
+const resolveVisitorData = shareInFlight(
+  async (): Promise<{
+    value?: string;
+    source: "stored" | "fetched" | "unavailable";
+  }> => {
+    const stored = getStoredVisitorData();
 
-  if (stored) {
-    return {value: stored, source: "stored"};
-  }
-
-  await clearInnertubeSessionCache();
-
-  try {
-    const fetched = await withDeadline(
-      fetchVisitorData(),
-      API_REQUEST_TIMEOUT_MS,
-      "visitor_id",
-    );
-
-    if (fetched) {
-      storeVisitorData(fetched);
-      return {value: fetched, source: "fetched"};
+    if (stored) {
+      return {value: stored, source: "stored"};
     }
-  } catch (error) {
-    LOGGER.warn("visitorData could not be fetched: ", error);
-  }
 
-  // Without an own value, youtubei.js obtains one during the configuration
-  // request.
-  return {source: "unavailable"};
-}
+    await clearInnertubeSessionCache();
+
+    try {
+      const fetched = await withDeadline(
+        fetchVisitorData(),
+        API_REQUEST_TIMEOUT_MS,
+        "visitor_id",
+      );
+
+      if (fetched) {
+        storeVisitorData(fetched);
+        return {value: fetched, source: "fetched"};
+      }
+    } catch (error) {
+      LOGGER.warn("visitorData could not be fetched: ", error);
+    }
+
+    // Without an own value, youtubei.js obtains one during the configuration
+    // request.
+    return {source: "unavailable"};
+  },
+);
 
 export type YoutubeSessionStatus = "loading" | "ready" | "failed";
 
