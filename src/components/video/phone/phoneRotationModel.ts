@@ -129,6 +129,16 @@ export function updateRotation(
 }
 
 /**
+ * The state to continue with after the app was away, e.g. with the screen
+ * locked. The settled orientation is kept, so a phone locked in landscape and
+ * unlocked upright counts as turned. A pending candidate is dropped: its time
+ * would include the time away and settle on the first sample.
+ */
+export function resumeRotation(state: RotationState): RotationState {
+  return {settled: state.settled};
+}
+
+/**
  * YouTube's rule: turning the phone to landscape opens full screen, turning
  * it back to portrait closes it. Only an actual turn counts, never the
  * orientation the phone already had: after the full screen button was used,

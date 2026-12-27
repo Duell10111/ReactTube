@@ -2,7 +2,12 @@ import {DeviceType, deviceType} from "expo-device";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {DeviceMotion} from "expo-sensors";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {BackHandler, Platform, useWindowDimensions} from "react-native";
+import {
+  AppState,
+  BackHandler,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
 
 import {
   FULLSCREEN_FADE_MS,
@@ -13,6 +18,7 @@ import {
   getRotationFullscreenAction,
   type GravityVector,
   initialRotationState,
+  resumeRotation,
   smoothGravity,
   updateRotation,
 } from "@/components/video/phone/phoneRotationModel";
@@ -116,75 +122,95 @@ export default function usePlayerFullscreen({
     if (!fullscreen || !isPhone) {
       return;
     }
-    // The lock in place before, usually the portrait lock of the home
-    // screen. It is put back on leaving, so the rest of the app keeps it.
-    const previousLock = ScreenOrientation.getOrientationLockAsync()
-      .then(restorableLock, () => ScreenOrientation.OrientationLock.PORTRAIT_UP)
-      .then(async lock => {
-        // The watch view fades the details around the player out first, so
-        // the still image iOS turns shows only the player on black.
-        await new Promise(resolve => setTimeout(resolve, FULLSCREEN_FADE_MS));
-        await ScreenOrientation.lockAsync(
-          ScreenOrientation.OrientationLock.LANDSCAPE,
-        );
-        return lock;
-      });
-    previousLock.catch(LOGGER.warn);
+    // The watch view fades the details around the player out first, so the
+    // still image iOS turns shows only the player on black.
+    const timer = setTimeout(() => {
+      ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.LANDSCAPE,
+      ).catch(LOGGER.warn);
+    }, FULLSCREEN_FADE_MS);
 
     return () => {
-      previousLock
-        .then(lock => ScreenOrientation.lockAsync(lock))
-        .catch(LOGGER.warn);
+      clearTimeout(timer);
+      // Always back to the portrait lock the phone screens hold (see
+      // `usePhoneOrientationLocker`), never to a lock read on entering: iOS
+      // drops the lock while the app is in the background, so reading it there
+      // returned "any orientation" and left the whole app free to turn.
+      ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.PORTRAIT_UP,
+      ).catch(LOGGER.warn);
     };
   }, [fullscreen]);
 
   // The phone stays locked to portrait outside full screen (the home screen
   // holds that lock), so the interface never turns and reports no rotation.
-  // Gravity still shows how the phone is held.
+  // Gravity still shows how the phone is held. Only while the app is in front:
+  // background audio keeps JS running with the screen locked, and a phone
+  // turning in a pocket must not open or close full screen.
   useEffect(() => {
     if (!followRotation || !active || !isPhone) {
       return;
     }
-    let listening = true;
+    let mounted = true;
+    let available = false;
     let subscription: {remove: () => void} | undefined;
     let rotation = initialRotationState;
     let gravity: GravityVector | undefined;
 
-    DeviceMotion.isAvailableAsync()
-      .then(available => {
-        if (!available || !listening) {
+    const start = () => {
+      if (!available || subscription) {
+        return;
+      }
+      gravity = undefined;
+      rotation = resumeRotation(rotation);
+      DeviceMotion.setUpdateInterval(MOTION_INTERVAL_MS);
+      subscription = DeviceMotion.addListener(measurement => {
+        const sample = measurement.accelerationIncludingGravity;
+        // A sample sent before the sensor stopped can still arrive after.
+        if (!sample || !subscription) {
           return;
         }
-        DeviceMotion.setUpdateInterval(MOTION_INTERVAL_MS);
-        subscription = DeviceMotion.addListener(measurement => {
-          const sample = measurement.accelerationIncludingGravity;
-          if (!sample) {
-            return;
-          }
-          gravity = smoothGravity(gravity, sample);
-          const result = updateRotation(
-            rotation,
-            classifyDeviceOrientation(gravity.x, gravity.y, gravity.z),
-            Date.now(),
-          );
-          rotation = result.state;
-          if (!result.changed) {
-            return;
-          }
-          const action = getRotationFullscreenAction(
-            result.changed,
-            fullscreenRef.current,
-          );
-          if (action) {
-            setFullscreen(action === "enter");
-          }
-        });
+        gravity = smoothGravity(gravity, sample);
+        const result = updateRotation(
+          rotation,
+          classifyDeviceOrientation(gravity.x, gravity.y, gravity.z),
+          Date.now(),
+        );
+        rotation = result.state;
+        if (!result.changed) {
+          return;
+        }
+        const action = getRotationFullscreenAction(
+          result.changed,
+          fullscreenRef.current,
+        );
+        if (action) {
+          setFullscreen(action === "enter");
+        }
+      });
+    };
+    const stop = () => {
+      subscription?.remove();
+      subscription = undefined;
+    };
+
+    DeviceMotion.isAvailableAsync()
+      .then(result => {
+        available = result && mounted;
+        if (AppState.currentState === "active") {
+          start();
+        }
       })
       .catch(LOGGER.warn);
+    const appStateListener = AppState.addEventListener("change", state =>
+      state === "active" ? start() : stop(),
+    );
 
     return () => {
-      listening = false;
-      subscription?.remove();
+      mounted = false;
+      available = false;
+      appStateListener.remove();
+      stop();
     };
   }, [active, followRotation]);
 
@@ -199,17 +225,4 @@ export default function usePlayerFullscreen({
     setFullscreen,
     toggleFullscreen,
   };
-}
-
-/** `OTHER` and `UNKNOWN` cannot be passed back to `lockAsync`. */
-function restorableLock(
-  lock: ScreenOrientation.OrientationLock,
-): ScreenOrientation.OrientationLock {
-  if (
-    lock === ScreenOrientation.OrientationLock.OTHER ||
-    lock === ScreenOrientation.OrientationLock.UNKNOWN
-  ) {
-    return ScreenOrientation.OrientationLock.PORTRAIT_UP;
-  }
-  return lock;
 }
