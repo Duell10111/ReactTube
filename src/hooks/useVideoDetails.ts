@@ -65,6 +65,7 @@ import {
   playbackModeFromSettings,
   resolveStreamingSource,
   resolveWatchHistoryInfo,
+  shouldAvoidDirectFiles,
   type PlaybackMode,
   type StreamingSource,
 } from "@/utils/PlaybackSource";
@@ -185,6 +186,7 @@ async function startSabrIfPossible(
  */
 async function generateIfPossible(
   streaming: StreamingSource,
+  youtube: Innertube,
   mode: PlaybackMode,
   options: GeneratedHlsOptions,
 ) {
@@ -199,6 +201,7 @@ async function generateIfPossible(
   ) {
     return undefined;
   }
+  if (await shouldAvoidDirectFiles(youtube, streaming)) return undefined;
 
   return buildGeneratedHls(
     streaming.info,
@@ -211,16 +214,18 @@ async function generateIfPossible(
  * Picks the direct stream URLs for the VLC player.
  *
  * Needs a client whose byte ranges are not capped — VLC reads the formats
- * progressively, and a capped client breaks off after about 0.37 MB. That is
- * the same condition as for the generated manifest, so `canGenerateHls`
- * answers it.
+ * progressively, and a capped client breaks off early. That is the same
+ * condition as for the generated manifest.
  */
 async function resolveVlcSource(
   streaming: StreamingSource,
   youtube: Innertube,
   fixedQuality?: number,
 ): Promise<{videoUrl: string; audioUrl?: string} | undefined> {
-  if (!streaming.canGenerateHls) {
+  if (
+    !streaming.canGenerateHls ||
+    (await shouldAvoidDirectFiles(youtube, streaming))
+  ) {
     return undefined;
   }
 
@@ -684,6 +689,8 @@ export default function useVideoDetails(
                 throwOnAccessDenied: true,
               }),
             generate: async (streaming, av1Allowed, signal) => {
+              if (await shouldAvoidDirectFiles(youtube, streaming))
+                return undefined;
               const uri = await buildGeneratedHls(
                 streaming.info,
                 streaming.info.basic_info.id ?? "video",
@@ -786,7 +793,7 @@ export default function useVideoDetails(
           );
         } else {
           const [generated, pinnedHls] = await Promise.all([
-            generateIfPossible(streaming, playbackMode, {
+            generateIfPossible(streaming, youtube, playbackMode, {
               allowAv1,
               fixedQuality,
               subtitles: nativeSubtitleOptions(streaming),
