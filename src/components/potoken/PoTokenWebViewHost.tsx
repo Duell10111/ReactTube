@@ -7,7 +7,7 @@
  * react-native-webview and uses `PoTokenWebViewHost.ios.tv.tsx` instead.
  */
 import React, {useEffect, useMemo, useRef, useState} from "react";
-import {StyleSheet, View} from "react-native";
+import {Platform, StyleSheet, TVFocusGuideView, View} from "react-native";
 import {WebView, type WebViewMessageEvent} from "react-native-webview";
 
 import Logger from "@/utils/Logger";
@@ -20,6 +20,11 @@ import {
 } from "@/utils/potoken/botguardSession";
 
 const LOGGER = Logger.extend("POTOKEN");
+
+// The WebView ignores `focusable`. On Android TV it took the D-pad focus and
+// never gave it back, so the container blocks focus for everything inside it.
+const Container = Platform.isTV ? TVFocusGuideView : View;
+const containerFocusProps = Platform.isTV ? {focusable: false} : undefined;
 
 interface PendingCall {
   resolve: (value: any) => void;
@@ -113,7 +118,10 @@ export default function PoTokenWebViewHost() {
   };
 
   return (
-    <View pointerEvents={"none"} style={styles.hidden}>
+    <Container
+      {...containerFocusProps}
+      pointerEvents={"none"}
+      style={styles.hidden}>
       <WebView
         key={generation}
         ref={webViewRef}
@@ -128,7 +136,7 @@ export default function PoTokenWebViewHost() {
         onContentProcessDidTerminate={onProcessGone}
         onRenderProcessGone={onProcessGone}
       />
-    </View>
+    </Container>
   );
 }
 

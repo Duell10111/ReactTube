@@ -8,6 +8,12 @@ export const PLAYBACK_PROGRESS_TIMEOUT_MS = 20_000;
  */
 export const PLAYBACK_REBUFFER_TIMEOUT_MS = 60_000;
 
+/**
+ * A rebuffer reports a rate of 0 right before its buffering event. An older
+ * rate of 0 is a pause the user made, which a seek must not end.
+ */
+const REBUFFER_RATE_WINDOW_MS = 500;
+
 interface PlaybackWatchdogOptions {
   onFailure?: (reason: string) => void;
   onActive?: (active: boolean) => void;
@@ -25,6 +31,7 @@ export class PlaybackWatchdog {
   private requestedActive = false;
   private active = false;
   private nativePaused = false;
+  private nativePausedAt = 0;
   private buffering = false;
   private ended = false;
   private stopped = false;
@@ -117,8 +124,12 @@ export class PlaybackWatchdog {
       this.previousSeconds !== undefined &&
       seconds > this.previousSeconds + 0.01
     ) {
+      this.previousSeconds = seconds;
+      // Players report their final position just after a pause, and iOS reports
+      // a seek from the lock screen only as a new position. Neither resumes
+      // playback; that always comes with a positive rate.
+      if (this.nativePaused) return;
       this.advanced = true;
-      this.nativePaused = false;
       this.updateActive();
       this.arm();
       if (this.active) this.options.onAdvance?.();
@@ -137,7 +148,11 @@ export class PlaybackWatchdog {
   buffer(buffering: boolean) {
     if (buffering === this.buffering) return;
     this.buffering = buffering;
-    if (buffering) this.nativePaused = false;
+    if (
+      buffering &&
+      this.clock.now() - this.nativePausedAt < REBUFFER_RATE_WINDOW_MS
+    )
+      this.nativePaused = false;
     this.updateActive();
     // Only a rebuffer changes the budget; the initial load keeps its deadline.
     // Entering a rebuffer extends the running budget; leaving it means the
@@ -153,6 +168,8 @@ export class PlaybackWatchdog {
   rateChanged(rate: number) {
     if (rate > 0) this.playing = true;
     if (rate > 0 || ((this.advanced || this.playing) && !this.buffering)) {
+      if (rate === 0 && !this.nativePaused)
+        this.nativePausedAt = this.clock.now();
       this.nativePaused = rate === 0;
       this.updateActive();
     }
