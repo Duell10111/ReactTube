@@ -1,5 +1,6 @@
 import Logger from "@/utils/Logger";
 import {Innertube, Misc, YT} from "@/utils/Youtube";
+import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 
 const LOGGER = Logger.extend("VIDEO");
 
@@ -26,7 +27,10 @@ export async function decipherProgressiveUrl(
 ): Promise<string | undefined> {
   if (!format || !player) return undefined;
   try {
-    const url = await format.decipher(player);
+    const deciphered = await format.decipher(player);
+    const url = deciphered
+      ? await ensureReachableGooglevideoUrl(deciphered)
+      : deciphered;
     LOGGER.info(
       `Decipher ok: itag=${format.itag} ${format.quality_label ?? ""} · ` +
         `host=${url.split("/")[2]}`,

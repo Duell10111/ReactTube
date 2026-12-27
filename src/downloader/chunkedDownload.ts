@@ -6,6 +6,10 @@ import {
   rangeHeader,
   rangeLength,
 } from "@/downloader/downloadModel";
+import {
+  ensureReachableGooglevideoUrl,
+  failoverGooglevideoUrl,
+} from "@/utils/network/googlevideoFailover";
 
 /** The server answered with an unexpected HTTP status. */
 export class DownloadHttpError extends Error {
@@ -67,6 +71,10 @@ export interface ChunkedDownloadOptions {
  * to roughly playback speed, while 10 MB ranges arrive at line speed (see
  * `DOWNLOAD_CHUNK_BYTES`).
  *
+ * The URL is moved to the fallback node when its edge node is unreachable
+ * (see `googlevideoHosts.ts`): before the first chunk after a probe, and once
+ * per chunk after a connection error, keeping the bytes already written.
+ *
  * @returns The result of the last chunk, so callers can check the status and
  *   content type as for a single download.
  */
@@ -85,6 +93,7 @@ export async function downloadFileInChunks({
     startOffset = 0;
   }
 
+  let currentUrl = await ensureReachableGooglevideoUrl(url);
   let finishedBytes = startOffset;
   let lastResult: FileSystem.FileSystemDownloadResult | undefined;
   const handle = target.open(FileMode.Append);
@@ -101,21 +110,33 @@ export async function downloadFileInChunks({
       if (part.exists) part.delete();
 
       const expectedBytes = rangeLength(range);
-      const task = FileSystem.createDownloadResumable(
-        url,
-        part.uri,
-        {headers: {Range: rangeHeader(range)}},
-        data => onProgress?.(finishedBytes + data.totalBytesWritten),
-      );
-      control?.setTask(task);
       let result: FileSystem.FileSystemDownloadResult | undefined;
-      try {
-        result = await task.downloadAsync();
-      } catch (error) {
-        if (control?.isStopped) throw new DownloadStoppedError();
-        throw error;
-      } finally {
-        control?.setTask(undefined);
+      let switchedNode = false;
+      for (;;) {
+        const task = FileSystem.createDownloadResumable(
+          currentUrl,
+          part.uri,
+          {headers: {Range: rangeHeader(range)}},
+          data => onProgress?.(finishedBytes + data.totalBytesWritten),
+        );
+        control?.setTask(task);
+        try {
+          result = await task.downloadAsync();
+          break;
+        } catch (error) {
+          if (control?.isStopped) throw new DownloadStoppedError();
+          // A rejected download is a connection failure; HTTP errors resolve
+          // with their status and are handled below.
+          const fallback = switchedNode
+            ? undefined
+            : failoverGooglevideoUrl(currentUrl, error);
+          if (!fallback) throw error;
+          switchedNode = true;
+          currentUrl = fallback;
+          if (part.exists) part.delete();
+        } finally {
+          control?.setTask(undefined);
+        }
       }
       if (!result || control?.isStopped) throw new DownloadStoppedError();
 

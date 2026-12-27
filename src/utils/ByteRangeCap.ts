@@ -47,6 +47,15 @@ async function isForbidden(
 
 const results = new WeakMap<object, Promise<boolean>>();
 
+export interface ByteRangeCapOptions {
+  fetchRange?: Fetch;
+  /**
+   * Picks the URL to ask, before the time limit of the check starts. The app
+   * passes the googlevideo failover here (see `isFileCapped`).
+   */
+  resolveUrl?: (url: string) => Promise<string>;
+}
+
 /**
  * Whether the server refuses the first or the last bytes of the file. Only a
  * clear HTTP 403 counts; when in doubt the source is used as before.
@@ -57,7 +66,7 @@ const results = new WeakMap<object, Promise<boolean>>();
 export function isByteRangeCapped<Player>(
   format: ProbeFormat<Player> | undefined,
   player: Player,
-  fetchRange: Fetch = fetch,
+  {fetchRange = fetch, resolveUrl}: ByteRangeCapOptions = {},
 ): Promise<boolean> {
   const length = Number(format?.content_length);
   if (!format || !(length > 0)) return Promise.resolve(false);
@@ -69,6 +78,7 @@ export function isByteRangeCapped<Player>(
     let url: string | undefined;
     try {
       url = await format.decipher(player);
+      if (url && resolveUrl) url = await resolveUrl(url);
     } catch {
       // Reported where the URL is actually needed.
     }
