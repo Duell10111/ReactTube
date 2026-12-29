@@ -9,6 +9,7 @@ import useMusicDownload from "@/hooks/downloader/useMusicDownload";
 import {useTranslation} from "@/localization";
 import type {RootNavProp} from "@/navigation/RootStackNavigator";
 import {useAppTheme} from "@/ui/theme";
+import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 interface MusicTrackMenuProps {
   data: VideoData;
@@ -62,7 +63,17 @@ export function MusicTrackMenu({
       <Menu.Item
         onPress={() => {
           setVisible(false);
-          addAsNextItem(data);
+          if (addAsNextItem(data)) {
+            showMessage({
+              type: "info",
+              message: t("music.queue.playNextAdded"),
+            });
+          } else {
+            showMessage({
+              type: "warning",
+              message: t("music.queue.unavailable"),
+            });
+          }
         }}
         title={t("music.playNext")}
         leadingIcon={"playlist-play"}

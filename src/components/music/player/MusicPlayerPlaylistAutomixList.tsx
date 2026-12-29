@@ -3,6 +3,7 @@ import {FlatList, ListRenderItem, StyleSheet, View} from "react-native";
 import {Switch} from "react-native-paper";
 
 import {MusicPlayerPlaylistListItem} from "@/components/music/player/MusicPlayerPlaylistListItem";
+import {MusicQueueItemMenu} from "@/components/music/player/MusicQueueItemMenu";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {YTPlaylistPanelItem} from "@/extraction/Types";
 import {useTranslation} from "@/localization";
@@ -10,21 +11,28 @@ import {AppText, Divider} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 
 export function MusicPlayerPlaylistAutomixList() {
-  const {automix, setAutomix, automixPlaylist, setCurrentItem} =
+  const {automix, setAutomix, automixPlaylist, setCurrentItem, addAsNextItem} =
     useMusikPlayerContext();
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
   const renderItem = useCallback<ListRenderItem<YTPlaylistPanelItem>>(
-    ({item, index}) => (
+    ({item}) => (
       <MusicPlayerPlaylistListItem
+        accessibilityActions={[{name: "playNext", label: t("music.playNext")}]}
         data={item}
+        onAccessibilityAction={event => {
+          if (event.nativeEvent.actionName === "playNext") {
+            addAsNextItem(item);
+          }
+        }}
         onPress={() => {
           setCurrentItem(item, false, true);
         }}
+        trailing={<MusicQueueItemMenu onPlayNext={() => addAsNextItem(item)} />}
       />
     ),
-    [],
+    [addAsNextItem, setCurrentItem, t],
   );
 
   return (

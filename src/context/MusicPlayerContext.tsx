@@ -59,6 +59,9 @@ import {NetworkRecovery} from "@/utils/music/NetworkRecovery";
 import {
   getNextPlaylistItem,
   getPreviousPlaylistItem,
+  insertAfterCurrent,
+  moveQueueItem as moveQueueEntry,
+  removeQueueItem as removeQueueEntry,
   RepeatOption,
   shouldRepeatCurrent,
   shufflePlaylistAfterCurrent,
@@ -146,7 +149,12 @@ interface MusicPlayerContextType {
   seek: (seconds: number) => void;
   fetchMorePlaylistData: () => void;
   fetchMoreAutomixPlaylistData: () => void;
-  addAsNextItem: (item: VideoData) => void;
+  /** Plays the item after the current track; false without a queue. */
+  addAsNextItem: (item: VideoData) => boolean;
+  /** Moves a queue entry, by its indices in `playlist.items`. */
+  moveQueueItem: (fromIndex: number, toIndex: number) => void;
+  /** Removes an entry from the queue; the playing track cannot be removed. */
+  removeQueueItem: (id: string) => void;
   // Video mode
   /** The song/video choice; it applies while the track has a video. */
   videoMode: boolean;
@@ -602,6 +610,13 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
             ...videoData,
             selected: false,
           };
+          // Unshuffling restores the backup, which must not lose the track.
+          if (shuffleBackup.current) {
+            shuffleBackup.current = [
+              ...shuffleBackup.current.filter(i => i.id !== playlistItem.id),
+              playlistItem,
+            ];
+          }
           setPlaylist(prevState => {
             // Fallback for typechecks
             if (!prevState) {
@@ -1365,32 +1380,83 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
 
   const addAsNextItem = useCallback(
     (videoData: VideoData) => {
+      if (!playlist) {
+        return false;
+      }
       const playlistItem: YTPlaylistPanelItem = {
         ...videoData,
         selected: false,
       };
+      // The latest selection, even while its state update is still pending.
+      const currentId = selectedTrack.current?.id ?? currentVideoData?.id;
 
-      setPlaylist(prevState => {
-        // Fallback for typechecks
-        if (!prevState) {
-          return undefined;
-        }
-        // Delete previous variants of this item if already present in the playlist to probit duplicate entries
-        const playlistItems = prevState.items.filter(
-          v => v.id !== playlistItem.id,
+      // Unshuffling restores the backup, which must keep the queued track.
+      if (shuffleBackup.current) {
+        shuffleBackup.current = insertAfterCurrent(
+          shuffleBackup.current,
+          playlistItem,
+          currentId,
         );
-
-        const currentIndex = playlistItems.findIndex(
-          item => item.id === currentVideoData?.id,
-        );
-
-        return {
-          ...prevState,
-          items: playlistItems.toSpliced(currentIndex + 1, 0, playlistItem),
-        };
-      });
+      }
+      setPlaylist(prevState =>
+        prevState
+          ? {
+              ...prevState,
+              items: insertAfterCurrent(
+                prevState.items,
+                playlistItem,
+                currentId,
+              ),
+            }
+          : prevState,
+      );
+      // A track taken from the automix suggestions now plays from the queue.
+      setAutomixPlaylist(prevState =>
+        prevState
+          ? {
+              ...prevState,
+              items: prevState.items.filter(i => i.id !== playlistItem.id),
+            }
+          : prevState,
+      );
+      return true;
     },
-    [setPlaylist, currentVideoData],
+    [currentVideoData?.id, playlist],
+  );
+
+  const moveQueueItem = useCallback((fromIndex: number, toIndex: number) => {
+    // The shuffle backup keeps its order: a manual order of the shuffled
+    // queue is given up when shuffle is turned off again.
+    setPlaylist(prevState =>
+      prevState
+        ? {
+            ...prevState,
+            items: moveQueueEntry(prevState.items, fromIndex, toIndex),
+          }
+        : prevState,
+    );
+  }, []);
+
+  const removeQueueItem = useCallback(
+    (id: string) => {
+      const currentId = selectedTrack.current?.id ?? currentVideoData?.id;
+      if (shuffleBackup.current) {
+        shuffleBackup.current = removeQueueEntry(
+          shuffleBackup.current,
+          id,
+          currentId,
+        );
+      }
+      setPlaylist(prevState =>
+        prevState
+          ? {
+              ...prevState,
+              items: removeQueueEntry(prevState.items, id, currentId),
+            }
+          : prevState,
+      );
+    },
+    [currentVideoData?.id],
   );
 
   return (
@@ -1428,6 +1494,8 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         setAutomix,
         automixPlaylist,
         addAsNextItem,
+        moveQueueItem,
+        removeQueueItem,
         // Video mode
         videoMode,
         setVideoMode,

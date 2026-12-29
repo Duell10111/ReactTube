@@ -314,6 +314,12 @@ export const de = {
     "Das Video konnte nicht geladen werden. Stattdessen läuft der Song.",
   "music.author": "Interpret",
   "music.queue": "Als Nächstes",
+  "music.queue.remove": "Aus Warteschlange entfernen",
+  "music.queue.moveUp": "Nach oben verschieben",
+  "music.queue.moveDown": "Nach unten verschieben",
+  "music.queue.playNextAdded": "Wird als Nächstes abgespielt",
+  "music.queue.unavailable":
+    "Starte zuerst die Wiedergabe, um Titel zur Warteschlange hinzuzufügen.",
   "music.lyrics": "Songtext",
   "music.lyrics.loading": "Songtext wird geladen",
   "music.lyrics.error": "Der Songtext konnte nicht geladen werden.",
