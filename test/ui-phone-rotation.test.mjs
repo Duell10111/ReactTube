@@ -8,6 +8,7 @@ import {
   getTabletPresentedFullscreen,
   getRotationFullscreenAction,
   initialRotationState,
+  resumeRotation,
   smoothGravity,
   updateRotation,
 } from "../src/components/video/phone/phoneRotationModel.ts";
@@ -197,4 +198,26 @@ test("a tablet enters full screen after the fade and leaves at once", () => {
   assert.equal(getTabletPresentedFullscreen(true, true), true);
   assert.equal(getTabletPresentedFullscreen(false, false), false);
   assert.equal(getTabletPresentedFullscreen(false, true), false);
+});
+
+test("a phone turned while the app was away counts as turned", () => {
+  const resumed = resumeRotation({settled: "landscape"});
+  const pending = updateRotation(resumed, "portrait", 60_000);
+  assert.equal(pending.changed, undefined);
+  const settled = updateRotation(
+    pending.state,
+    "portrait",
+    60_000 + ROTATION_SETTLE_MS,
+  );
+  assert.deepEqual(settled.changed, {from: "landscape", to: "portrait"});
+  assert.equal(getRotationFullscreenAction(settled.changed, true), "exit");
+});
+
+test("a turn begun before the app went away has to settle again", () => {
+  const resumed = resumeRotation({
+    settled: "portrait",
+    candidate: "landscape",
+    candidateSince: 0,
+  });
+  assert.equal(updateRotation(resumed, "landscape", 60_000).changed, undefined);
 });
