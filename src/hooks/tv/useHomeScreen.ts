@@ -5,6 +5,7 @@ import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {parseArrayHorizontalData} from "@/extraction/ArrayExtraction";
 import {HorizontalData} from "@/extraction/ShelfExtraction";
+import useDismissedElements from "@/hooks/general/useDismissedElements";
 import Logger from "@/utils/Logger";
 import {YTTV} from "@/utils/Youtube";
 
@@ -14,6 +15,7 @@ export default function useHomeScreen() {
   const youtube = useYoutubeTVContext();
   const homePage = useRef<YTTV.HomeFeed>(undefined);
   const [content, setContent] = useState<HorizontalData[]>([]);
+  useDismissedElements(setContent);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>();

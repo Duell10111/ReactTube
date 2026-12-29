@@ -623,6 +623,8 @@ export const en = {
   "menu.addToWatchLater": "Save to Watch later",
   "menu.watchLaterAdded": "Saved to Watch later",
   "menu.watchLaterError": "Could not save to Watch later",
+  "menu.feedbackSent": "Feedback sent",
+  "menu.feedbackError": "Could not send the feedback",
   "search.empty.title": "Search YouTube",
   "search.empty.message":
     "Enter a search term to see videos, channels, and playlists.",
