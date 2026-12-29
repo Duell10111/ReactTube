@@ -2,14 +2,13 @@ import {useNavigation} from "@react-navigation/native";
 import React, {useState} from "react";
 import {IconButton, Menu} from "react-native-paper";
 
-import {useDownloaderContext} from "@/context/DownloaderContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
 import type {VideoData} from "@/extraction/Types";
+import useMusicDownload from "@/hooks/downloader/useMusicDownload";
 import {useTranslation} from "@/localization";
 import type {RootNavProp} from "@/navigation/RootStackNavigator";
 import {useAppTheme} from "@/ui/theme";
-import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 interface MusicTrackMenuProps {
   data: VideoData;
@@ -30,7 +29,7 @@ export function MusicTrackMenu({
   const {push} = useNavigation<RootNavProp>();
   const {addAsNextItem} = useMusikPlayerContext();
   const {save} = usePlaylistManagerContext();
-  const {download} = useDownloaderContext();
+  const downloadMusic = useMusicDownload();
   const [visible, setVisible] = useState(false);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -79,21 +78,7 @@ export function MusicTrackMenu({
       <Menu.Item
         onPress={() => {
           setVisible(false);
-          showMessage({type: "info", message: t("music.downloadStarted")});
-          download(data.id)
-            .then(() =>
-              showMessage({
-                type: "success",
-                message: t("music.downloadComplete"),
-              }),
-            )
-            .catch(error =>
-              showMessage({
-                type: "warning",
-                message: t("music.downloadFailed"),
-                description: String(error?.message ?? error),
-              }),
-            );
+          downloadMusic(data.id);
         }}
         title={t("video.action.download")}
         leadingIcon={"download"}

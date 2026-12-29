@@ -318,6 +318,13 @@ export const en = {
   "music.downloadStarted": "Download started",
   "music.downloadComplete": "Download complete",
   "music.downloadFailed": "Download failed",
+  "music.downloadError.alreadyRunning":
+    "This song is already being downloaded.",
+  "music.downloadError.incompleteSource":
+    "YouTube is not providing the whole song right now. Please try again later.",
+  "music.downloadError.network": "Check your connection and try again.",
+  "music.downloadError.failed":
+    "The song could not be downloaded. Please try again later.",
   "music.addToPlaylist": "Add to playlist",
   "music.playNext": "Play next",
   "music.previous": "Previous track",

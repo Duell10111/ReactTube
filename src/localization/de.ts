@@ -325,6 +325,14 @@ export const de = {
   "music.downloadStarted": "Download gestartet",
   "music.downloadComplete": "Download abgeschlossen",
   "music.downloadFailed": "Download fehlgeschlagen",
+  "music.downloadError.alreadyRunning":
+    "Dieser Titel wird bereits heruntergeladen.",
+  "music.downloadError.incompleteSource":
+    "YouTube stellt den Titel gerade nicht vollständig bereit. Bitte versuche es später erneut.",
+  "music.downloadError.network":
+    "Prüfe deine Verbindung und versuche es erneut.",
+  "music.downloadError.failed":
+    "Der Titel konnte nicht heruntergeladen werden. Bitte versuche es später erneut.",
   "music.addToPlaylist": "Zu Playlist hinzufügen",
   "music.playNext": "Als Nächstes abspielen",
   "music.previous": "Vorheriger Titel",
