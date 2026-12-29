@@ -17,6 +17,37 @@
 * create LICENSE ([329576f](https://github.com/Duell10111/ReactTube/commit/329576fd7f60aca592a588d4558488bf7fa58f97))
 * update release upload step to run on tag refs ([c1be27d](https://github.com/Duell10111/ReactTube/commit/c1be27d6129a51d9e2c5384e3894ba3dba7a65a3))
 
+## [0.7.0](https://github.com/Duell10111/ReactTube/compare/v0.6.0...v0.7.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **airplay:** AirPlay for the music player and the phone overlay player ([#132](https://github.com/Duell10111/ReactTube/issues/132)) ([14b3b38](https://github.com/Duell10111/ReactTube/commit/14b3b3851618b4c926f2eda652832a41f56f2a3d))
+* **downloads:** download videos for offline playback ([#140](https://github.com/Duell10111/ReactTube/issues/140)) ([7087be3](https://github.com/Duell10111/ReactTube/commit/7087be352b01a92e85a15b65ff870a15a438a399))
+* **music:** import Spotify, Amazon Music and CSV playlists into YouTube Music ([#139](https://github.com/Duell10111/ReactTube/issues/139)) ([8b1e339](https://github.com/Duell10111/ReactTube/commit/8b1e339b6b3b924fc38217489c8f7b2d6fc8b01d))
+* **social:** expand comments and add live chat for streams ([#133](https://github.com/Duell10111/ReactTube/issues/133)) ([765e3e5](https://github.com/Duell10111/ReactTube/commit/765e3e528a92fe30946cb43af36548ca48e94154))
+
+
+### 🐛 Bugfixes
+
+* **music:** explain why a music download failed and keep the message readable ([#159](https://github.com/Duell10111/ReactTube/issues/159)) ([4c8fb08](https://github.com/Duell10111/ReactTube/commit/4c8fb08bcc16800154c319f0ce9517606250449b))
+* **music:** show signed-in account playlists in the music library ([#129](https://github.com/Duell10111/ReactTube/issues/129)) ([e0a7cb6](https://github.com/Duell10111/ReactTube/commit/e0a7cb67c9cb83961b314bba0e2d304655a694df))
+* **phone:** keep the player layout intact after unlocking the phone ([#158](https://github.com/Duell10111/ReactTube/issues/158)) ([1cbce21](https://github.com/Duell10111/ReactTube/commit/1cbce21d99842de90b13eafa6b7254a537f8fe56))
+* **phone:** stop short swipes from opening media cards ([#149](https://github.com/Duell10111/ReactTube/issues/149)) ([77b1f5c](https://github.com/Duell10111/ReactTube/commit/77b1f5c325f5e96149ed4ac334e22021f6d0f3df))
+* **playback:** check whether YouTube serves the whole file ([#154](https://github.com/Duell10111/ReactTube/issues/154)) ([ba779ef](https://github.com/Duell10111/ReactTube/commit/ba779ef945b4b39ebb6666b1afb3621bb466e2a6))
+* **playback:** fall back to the alternate googlevideo node when the assigned one is unreachable ([#145](https://github.com/Duell10111/ReactTube/issues/145)) ([4eeac88](https://github.com/Duell10111/ReactTube/commit/4eeac886b39aae4d56cd691b81b9539a6f8cfdb7))
+* **tv:** keep paused videos, fixed quality and D-pad focus working on Android TV ([#153](https://github.com/Duell10111/ReactTube/issues/153)) ([9795a9a](https://github.com/Duell10111/ReactTube/commit/9795a9ae85d1aaa805a32fe3098c7b4e441c5ab1))
+* **video:** background playback and lock screen controls for phone videos on iOS ([#141](https://github.com/Duell10111/ReactTube/issues/141)) ([8c10ebd](https://github.com/Duell10111/ReactTube/commit/8c10ebd959ec8a2a4db273a342fa6151458a31f5))
+* **video:** keep autoplay going on the phone and stop next from bouncing between two videos ([#142](https://github.com/Duell10111/ReactTube/issues/142)) ([265e92b](https://github.com/Duell10111/ReactTube/commit/265e92bb12fb784515cba5ee6096fc7d36cd3662))
+* **video:** serialize audio session state on the main queue and release it on returning to the foreground ([#144](https://github.com/Duell10111/ReactTube/issues/144)) ([9a597a7](https://github.com/Duell10111/ReactTube/commit/9a597a72ca62158d8b9c0b84a0f6687468483e1a))
+* **video:** stop the Now Playing info from blocking the main thread while a stream loads ([#143](https://github.com/Duell10111/ReactTube/issues/143)) ([4680913](https://github.com/Duell10111/ReactTube/commit/468091348e8b1683529e88e417f740b539f62988))
+
+
+### 📄 Documentation
+
+* list the Apple TV requirements ([#147](https://github.com/Duell10111/ReactTube/issues/147)) ([9658c3b](https://github.com/Duell10111/ReactTube/commit/9658c3b84d83292d2ef600100fe452c633a2ed2d))
+* **plans:** add YouTube parity roadmap and feature plans ([#135](https://github.com/Duell10111/ReactTube/issues/135)) ([efcd0ed](https://github.com/Duell10111/ReactTube/commit/efcd0edb39630a5e657f356c706bc90a626a71ee))
+
 ## [0.6.0](https://github.com/Duell10111/ReactTube/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
