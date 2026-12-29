@@ -1,5 +1,6 @@
 import {CompositeScreenProps} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
+import * as Linking from "expo-linking";
 import React, {useCallback} from "react";
 import {Platform, ScrollView, StyleSheet} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -141,6 +142,19 @@ export default function SettingsScreen({navigation}: Props) {
                 : "settings.value.false",
             )}
             onPress={() => navigate("SiriSettings")}
+          />
+        ) : null}
+        {/* Android never opens YouTube links in another app on its own: the
+         * user has to allow the addresses on the app's system settings page. */}
+        {Platform.OS === "android" && !Platform.isTV ? (
+          <SettingsItem
+            icon={"link"}
+            iconBackground={theme.colors.brand}
+            label={t("settings.openLinks")}
+            value={t("settings.openLinks.value")}
+            onPress={() => {
+              Linking.openSettings().catch(console.warn);
+            }}
           />
         ) : null}
         {signedIn ? (

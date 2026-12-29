@@ -111,6 +111,12 @@ export const de = {
     "Teilt Siri mit, welche Songs du hörst, damit Siri ReactTube zuverlässiger erkennt und Songs vorschlagen kann. Bleibt auf deinem Gerät.",
   "settings.siri.denied":
     "Siri ist für ReactTube ausgeschaltet. Du kannst es in den iOS-Einstellungen erlauben.",
+  "settings.openLinks": "YouTube-Links in ReactTube öffnen",
+  "settings.openLinks.value": "Android-Einstellungen",
+  "deepLink.unsupported": "Dieser Link lässt sich nicht in ReactTube öffnen",
+  "deepLink.unsupported.hint":
+    "Unterstützt werden Videos, Shorts, Playlists, Kanäle und Suchen auf YouTube.",
+  "deepLink.failed": "Der Link konnte nicht geöffnet werden",
   "you.account": "Konto",
   "you.signedIn": "Du bist angemeldet",
   "you.signedOut.title": "Nicht angemeldet",
