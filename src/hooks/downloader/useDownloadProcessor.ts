@@ -18,6 +18,7 @@ import {
   MusicDownloadError,
   musicDownloadErrorCode,
 } from "@/downloader/downloadModel";
+import {downloadHlsAudio} from "@/downloader/hlsAudioDownload";
 import {YTTrackInfo, YTVideoInfo} from "@/extraction/Types";
 import {
   getElementDataFromTrackInfo,
@@ -116,14 +117,27 @@ export default function useDownloadProcessor() {
             "audio/mp4",
           ),
       });
-      if (result && !result.complete) {
-        throw new MusicDownloadError(
-          "incompleteSource",
-          "YouTube only serves part of the audio file.",
-        );
-      }
       const resolved = result?.source;
       const format = resolved && choosePreferredAudioFormat(resolved.info);
+      if (result && !result.complete) {
+        // YouTube's own HLS manifest is served completely in these sessions.
+        const hlsUrl = result.source.info.streaming_data?.hls_manifest_url;
+        if (!hlsUrl) {
+          throw new MusicDownloadError(
+            "incompleteSource",
+            "YouTube only serves part of the audio file.",
+          );
+        }
+        LOGGER.info(
+          `Downloading ${downloadId} from the HLS manifest of ${result.source.client}`,
+        );
+        return {
+          kind: "hls" as const,
+          url: hlsUrl,
+          durationMs: format?.approx_duration_ms,
+          loudnessDb: getLoudnessDb(result.source.info, format),
+        };
+      }
       if (!resolved || !format?.mime_type.includes("audio/mp4")) {
         throw new Error("No downloadable MP4 audio format is available.");
       }
@@ -138,7 +152,13 @@ export default function useDownloadProcessor() {
       LOGGER.info(
         `Downloading ${downloadId} from ${resolved.client} · itag ${format.itag}`,
       );
-      return {url, format, loudnessDb: getLoudnessDb(resolved.info, format)};
+      return {
+        kind: "file" as const,
+        url,
+        totalBytes: Number(format.content_length),
+        durationMs: format.approx_duration_ms,
+        loudnessDb: getLoudnessDb(resolved.info, format),
+      };
     }
 
     async function downloadResolvedAudio(
@@ -170,27 +190,35 @@ export default function useDownloadProcessor() {
       );
       downloadRefs.current[downloadId] = value;
 
-      // Fetch the audio in Range chunks when its size is known: a single
-      // request for the whole file is throttled to a crawl by googlevideo.
-      const totalBytes = Number(source.format.content_length);
-      const audioDownload =
-        totalBytes > 0
-          ? downloadFileInChunks({
-              url: source.url,
-              target: new File(videoDir, value.fileURL[0]),
-              totalBytes,
-              onProgress: bytesDone =>
-                setDownloadProgress(
-                  downloadRefs.current,
-                  downloadId,
-                  0,
-                  chunkedProgress(bytesDone, 0, totalBytes),
-                  true,
-                ),
-            })
-          : value.download[0].downloadAsync();
+      const target = new File(videoDir, value.fileURL[0]);
+      const onProgress = (progress: number) =>
+        setDownloadProgress(
+          downloadRefs.current,
+          downloadId,
+          0,
+          progress,
+          true,
+        );
+      const totalBytes = source.kind === "file" ? source.totalBytes : 0;
+      const startAudioDownload = () => {
+        if (source.kind === "hls") {
+          return downloadHlsAudio({masterUrl: source.url, target, onProgress});
+        }
+        // Fetch the audio in Range chunks when its size is known: a single
+        // request for the whole file is throttled to a crawl by googlevideo.
+        if (totalBytes > 0) {
+          return downloadFileInChunks({
+            url: source.url,
+            target,
+            totalBytes,
+            onProgress: bytesDone =>
+              onProgress(chunkedProgress(bytesDone, 0, totalBytes)),
+          });
+        }
+        return value.download[0].downloadAsync();
+      };
       const [audioResult, coverResult] = await Promise.allSettled([
-        audioDownload,
+        startAudioDownload(),
         ...value.download.slice(1).map(item => item.downloadAsync()),
       ]);
 
@@ -201,7 +229,7 @@ export default function useDownloadProcessor() {
         audioResult.value,
         value.fileURL[0],
         "audio",
-        source.format.content_length,
+        totalBytes,
       );
 
       let storedCoverUrl = trackInfo.thumbnailImage.url;
@@ -230,7 +258,7 @@ export default function useDownloadProcessor() {
         Number.isFinite(trackInfo.durationSeconds) &&
         trackInfo.durationSeconds > 0
           ? Math.round(trackInfo.durationSeconds * 1000)
-          : source.format.approx_duration_ms;
+          : source.durationMs;
       await insertVideo(
         downloadId,
         trackInfo.title,
