@@ -21,7 +21,9 @@ sends it there.
 - **Share:** choose ReactTube in the share sheet of any app, including YouTube.
   If it is missing, add it under **More**.
 - **Safari:** turn on **Settings > Apps > Safari > Extensions > ReactTube** and
-  allow it for the YouTube addresses. YouTube pages that load in Safari then offer
+  set the YouTube addresses listed there to **Allow**. They start as **Ask**, and
+  nothing happens until you change that; `m.youtube.com` matters most on an
+  iPhone. YouTube pages that load in Safari then offer
   to open in ReactTube. This covers tapped links when the YouTube app is not
   installed and links opened with **Open in Safari**.
 
