@@ -386,6 +386,9 @@ export function MusicPlayerPlaylistList() {
         renderItem={renderItem}
         onEndReached={fetchMorePlaylistData}
         onScroll={onScroll}
+        // Android would detach the dragged row once autoscroll moves it out of
+        // view, which cancels the drag.
+        removeClippedSubviews={false}
         scrollEnabled={!dragged}
         scrollEventThrottle={16}
         ListFooterComponent={MusicPlayerPlaylistAutomixList}
