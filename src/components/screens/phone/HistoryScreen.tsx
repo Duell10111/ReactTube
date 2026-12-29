@@ -306,6 +306,7 @@ export function HistoryScreen() {
             <HistoryListHeader
               filter={filter}
               horizontalPadding={horizontalPadding}
+              onCleared={refresh}
               onFilterChange={setFilter}
               onQueryChange={setQuery}
               onTitleLayout={handleTitleLayout}

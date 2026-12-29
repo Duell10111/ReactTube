@@ -402,6 +402,19 @@ export const en = {
   "history.empty.message":
     "Videos you watch appear here once history is enabled.",
   "history.title": "History",
+  "history.pause": "Pause history",
+  "history.resume": "Resume history",
+  "history.paused": "Watch history paused",
+  "history.resumed": "Watch history resumed",
+  "history.pausedHint":
+    "Your watch history is paused. Videos you watch are not added.",
+  "history.clear.action": "Clear history",
+  "history.clear.title": "Clear all watch history?",
+  "history.clear.message":
+    "This removes the entire watch history of your YouTube account on all devices. You can't undo this.",
+  "history.clear.confirm": "Clear all",
+  "history.cleared": "Watch history cleared",
+  "history.actionError": "Could not change the watch history",
   "history.search.placeholder": "Search watch history",
   "history.search.clear": "Clear search",
   "history.filter.label": "Filter history",
