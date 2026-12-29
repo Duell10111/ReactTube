@@ -13,6 +13,33 @@
  */
 export const DOWNLOAD_CHUNK_BYTES = 10 * 1024 * 1024;
 
+/** A reason worth telling the user; the message stays a diagnostic detail. */
+export type MusicDownloadErrorCode =
+  | "alreadyRunning"
+  /** YouTube only serves the beginning of the file in this session. */
+  | "incompleteSource"
+  | "network"
+  | "failed";
+
+export class MusicDownloadError extends Error {
+  readonly code: MusicDownloadErrorCode;
+
+  constructor(code: MusicDownloadErrorCode, message: string) {
+    super(message);
+    this.name = "MusicDownloadError";
+    this.code = code;
+  }
+}
+
+/** The reason of a failed music download, for the message shown to the user. */
+export function musicDownloadErrorCode(
+  error: unknown,
+  isNetworkError: (error: unknown) => boolean,
+): MusicDownloadErrorCode {
+  if (error instanceof MusicDownloadError) return error.code;
+  return isNetworkError(error) ? "network" : "failed";
+}
+
 export interface ByteRange {
   /** First byte, inclusive. */
   start: number;

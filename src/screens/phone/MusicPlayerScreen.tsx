@@ -18,16 +18,15 @@ import {
   fitCover,
   getCoverAspectRatio,
 } from "@/components/music/player/musicPlayerCoverModel";
-import {useDownloaderContext} from "@/context/DownloaderContext";
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
+import useMusicDownload from "@/hooks/downloader/useMusicDownload";
 import useMusicVideoSource from "@/hooks/music/useMusicVideoSource";
 import usePhoneOrientationLocker from "@/hooks/ui/usePhoneOrientationLocker";
 import {useTranslation} from "@/localization";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
 import {AppText, Chip, ErrorState} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
-import {showMessage} from "@/utils/ShowFlashMessageHelper";
 
 type Tab = "Playlist" | "Lyrics" | "Related";
 
@@ -40,7 +39,7 @@ export function MusicPlayerScreen({navigation}: Props) {
   const {currentItem, playbackError, retryPlayback, videoMode, setVideoMode} =
     useMusikPlayerContext();
   const videoSource = useMusicVideoSource(currentItem);
-  const {download} = useDownloaderContext();
+  const downloadMusic = useMusicDownload();
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
@@ -187,24 +186,7 @@ export function MusicPlayerScreen({navigation}: Props) {
             title={t("video.action.download")}
             onPress={() => {
               if (currentItem) {
-                showMessage({
-                  type: "info",
-                  message: t("music.downloadStarted"),
-                });
-                download(currentItem.id)
-                  .then(() =>
-                    showMessage({
-                      type: "success",
-                      message: t("music.downloadComplete"),
-                    }),
-                  )
-                  .catch(error => {
-                    showMessage({
-                      type: "warning",
-                      message: t("music.downloadFailed"),
-                      description: String(error?.message ?? error),
-                    });
-                  });
+                downloadMusic(currentItem.id);
               }
             }}
           />

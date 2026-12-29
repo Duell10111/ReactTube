@@ -12,7 +12,12 @@ import {
   insertVideo,
 } from "@/downloader/DownloadDatabaseOperations";
 import {downloadFileInChunks} from "@/downloader/chunkedDownload";
-import {chunkedProgress, hasMp4FileTypeBox} from "@/downloader/downloadModel";
+import {
+  chunkedProgress,
+  hasMp4FileTypeBox,
+  MusicDownloadError,
+  musicDownloadErrorCode,
+} from "@/downloader/downloadModel";
 import {YTTrackInfo, YTVideoInfo} from "@/extraction/Types";
 import {
   getElementDataFromTrackInfo,
@@ -23,6 +28,7 @@ import Logger from "@/utils/Logger";
 import {resolveFullFileInfo} from "@/utils/PlaybackResolver";
 import {choosePreferredAudioFormat} from "@/utils/music/AudioPlaybackSource";
 import {getLoudnessDb} from "@/utils/music/LoudnessNormalization";
+import {isNetworkError} from "@/utils/network/connectivity";
 import {ensureReachableGooglevideoUrl} from "@/utils/network/googlevideoFailover";
 
 const downloadDir = new Directory(Paths.document, "downloads");
@@ -62,7 +68,10 @@ export default function useDownloadProcessor() {
     }
 
     if (downloadRefs.current[id]) {
-      throw new Error("This song is already being downloaded.");
+      throw new MusicDownloadError(
+        "alreadyRunning",
+        "This song is already being downloaded.",
+      );
     }
 
     if (!youtube) {
@@ -92,7 +101,8 @@ export default function useDownloadProcessor() {
       }
     }
 
-    throw new Error(
+    throw new MusicDownloadError(
+      musicDownloadErrorCode(lastError, isNetworkError),
       `Download failed after two attempts: ${errorMessage(lastError)}`,
     );
 
@@ -107,7 +117,10 @@ export default function useDownloadProcessor() {
           ),
       });
       if (result && !result.complete) {
-        throw new Error("YouTube only serves part of the audio file.");
+        throw new MusicDownloadError(
+          "incompleteSource",
+          "YouTube only serves part of the audio file.",
+        );
       }
       const resolved = result?.source;
       const format = resolved && choosePreferredAudioFormat(resolved.info);

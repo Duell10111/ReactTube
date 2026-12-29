@@ -3,12 +3,15 @@ import test from "node:test";
 
 import {
   DOWNLOAD_CHUNK_BYTES,
+  MusicDownloadError,
   chunkedProgress,
   hasMp4FileTypeBox,
+  musicDownloadErrorCode,
   planByteRanges,
   rangeHeader,
   rangeLength,
 } from "../src/downloader/downloadModel.ts";
+import {isNetworkError} from "../src/utils/network/connectivity.ts";
 
 test("splits a file into consecutive inclusive ranges", () => {
   assert.deepEqual(planByteRanges(25, 10), [
@@ -65,4 +68,18 @@ test("rejects other headers and too short reads", () => {
   const html = new TextEncoder().encode("<!DOCTYPE html>");
   assert.equal(hasMp4FileTypeBox(html), false);
   assert.equal(hasMp4FileTypeBox(Uint8Array.from([0, 0, 0, 24])), false);
+});
+
+test("tells the user why a music download failed", () => {
+  const code = error => musicDownloadErrorCode(error, isNetworkError);
+  const capped = new MusicDownloadError("incompleteSource", "partial file");
+  assert.equal(code(capped), "incompleteSource");
+  // The error after the last attempt keeps the reason of that attempt.
+  assert.equal(
+    code(new MusicDownloadError(code(capped), "two attempts")),
+    "incompleteSource",
+  );
+  assert.equal(code(new TypeError("Network request failed")), "network");
+  assert.equal(code(new Error("Server returned HTTP 403.")), "failed");
+  assert.equal(code(undefined), "failed");
 });
