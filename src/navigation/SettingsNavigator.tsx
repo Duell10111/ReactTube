@@ -10,12 +10,14 @@ import SettingsScreen from "../screens/SettingsScreen";
 import ChannelSelectorScreen from "@/components/settings/screens/ChannelSelector";
 import DownloadSettingsScreen from "@/components/settings/screens/DownloadSettings";
 import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/LoudnessNormalizationSelector";
+import NewVideoNotificationSettingsScreen from "@/components/settings/screens/NewVideoNotificationSettings";
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
 import TrackingSelector from "@/components/settings/screens/TrackingSelector";
 import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSelector";
 import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
+import {newVideoNotificationsSupported} from "@/notifications/newVideoNotifications";
 import {AppIconButton} from "@/ui/components";
 
 export type SettingsStackParamList = {
@@ -31,6 +33,7 @@ export type SettingsStackParamList = {
   ChannelSelector: undefined;
   SiriSettings: undefined;
   DownloadSettings: undefined;
+  NewVideoNotificationSettings: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -104,6 +107,13 @@ export default function SettingsNavigator() {
           name={"DownloadSettings"}
           component={DownloadSettingsScreen}
           options={{title: t("settings.downloads")}}
+        />
+      ) : null}
+      {newVideoNotificationsSupported ? (
+        <Stack.Screen
+          name={"NewVideoNotificationSettings"}
+          component={NewVideoNotificationSettingsScreen}
+          options={{title: t("settings.newVideos")}}
         />
       ) : null}
       {siriSupported ? (

@@ -95,6 +95,7 @@ Download the files from the [latest release](https://github.com/Duell10111/React
 | Basic UI (including channel and playlist views)  | ✅                                                          |
 | YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in |
 | History and subscriptions                        | ✅                                                          |
+| Notifications about new videos                   | ⚠️ Phones and tablets; the system decides when it checks    |
 | Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                          |
 | Local database storage without login             | ✅                                                          |
 
