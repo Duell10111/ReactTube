@@ -1,3 +1,88 @@
+diff --git a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
+index 2c3bcd1..b63c1c6 100644
+--- a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
++++ b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/TrackPlayerPlaybackService.kt
+@@ -368,6 +368,48 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+   @OptIn(UnstableApi::class)
+   internal fun createForwardingPlayer(player: Player, config: PlayerConfig): Player {
+     return object : ForwardingPlayer(player) {
++      private val commandCorrections = mutableMapOf<Player.Listener, Player.Listener>()
++
++      // The app may keep its queue in JS and load only the current item. The
++      // wrapped player then offers no next item, so commands answered in JS are
++      // advertised regardless of the native queue.
++      private fun withJsCommands(commands: Player.Commands): Player.Commands {
++        val builder = commands.buildUpon()
++        if (isAnsweredInJs(PlayerCommand.NEXT)) {
++          builder.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
++        }
++        if (isAnsweredInJs(PlayerCommand.PREVIOUS)) {
++          builder.addAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
++        }
++        return builder.build()
++      }
++
++      override fun getAvailableCommands(): Player.Commands =
++        withJsCommands(super.getAvailableCommands())
++
++      override fun isCommandAvailable(command: Int): Boolean =
++        availableCommands.contains(command)
++
++      // ForwardingPlayer reports the wrapped player's commands to listeners.
++      // The second listener runs right after the first and corrects them.
++      override fun addListener(listener: Player.Listener) {
++        super.addListener(listener)
++        if (commandCorrections.containsKey(listener)) return
++        val correction = object : Player.Listener {
++          override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
++            val corrected = withJsCommands(availableCommands)
++            if (corrected != availableCommands) listener.onAvailableCommandsChanged(corrected)
++          }
++        }
++        commandCorrections[listener] = correction
++        super.addListener(correction)
++      }
++
++      override fun removeListener(listener: Player.Listener) {
++        super.removeListener(listener)
++        commandCorrections.remove(listener)?.let { super.removeListener(it) }
++      }
++
+       override fun play() {
+         if (shouldHandleNatively(PlayerCommand.PLAY_PAUSE)) {
+           handlePlay(player)
+@@ -403,6 +445,21 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+         emitRemoteEventIfNeeded(RemoteNextEvent(), PlayerCommand.NEXT)
+       }
+ 
++      // System controls and media keys call seekToNext/seekToPrevious.
++      override fun seekToNext() {
++        if (shouldHandleNatively(PlayerCommand.NEXT)) {
++          super.seekToNext()
++        }
++        emitRemoteEventIfNeeded(RemoteNextEvent(), PlayerCommand.NEXT)
++      }
++
++      override fun seekToPrevious() {
++        if (shouldHandleNatively(PlayerCommand.PREVIOUS)) {
++          super.seekToPrevious()
++        }
++        emitRemoteEventIfNeeded(RemotePreviousEvent(), PlayerCommand.PREVIOUS)
++      }
++
+       override fun seekToPreviousMediaItem() {
+         if (shouldHandleNatively(PlayerCommand.PREVIOUS)) {
+           super.seekToPreviousMediaItem()
+@@ -841,6 +898,9 @@ class TrackPlayerPlaybackService: MediaLibraryService(), MediaLibraryService.Med
+     player.seekToDefaultPosition()
+   }
+ 
++  private fun isAnsweredInJs(command: PlayerCommand): Boolean =
++    playerConfig?.availableCommands?.contains(command) == true && !shouldHandleNatively(command)
++
+   private fun shouldHandleNatively(command: PlayerCommand): Boolean {
+     val config = playerConfig ?: return true
+ 
 diff --git a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/models/TrackPlayerCastMediaItemConverter.kt b/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/models/TrackPlayerCastMediaItemConverter.kt
 index 2518f2c..02a86ad 100644
 --- a/node_modules/@rntp/player/android/src/main/java/com/doublesymmetry/trackplayer/models/TrackPlayerCastMediaItemConverter.kt
