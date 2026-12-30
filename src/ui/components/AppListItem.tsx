@@ -1,6 +1,13 @@
 import {MaterialIcons} from "@expo/vector-icons";
 import React, {useState} from "react";
-import {Pressable, StyleSheet, View, type ViewStyle} from "react-native";
+import {
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+  Pressable,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
 
 import {AppText} from "./AppText";
 
@@ -21,6 +28,9 @@ interface AppListItemProps {
   style?: ViewStyle;
   /** Asks for the initial TV focus when the row mounts. */
   hasTVPreferredFocus?: boolean;
+  /** Screen reader actions for what the row offers through gestures. */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
 
 /** Shared row for settings, libraries, transfers, and modal action lists. */
@@ -38,6 +48,8 @@ export function AppListItem({
   trailing,
   style,
   hasTVPreferredFocus,
+  accessibilityActions,
+  onAccessibilityAction,
 }: AppListItemProps) {
   const {theme} = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -47,6 +59,7 @@ export function AppListItem({
 
   return (
     <Pressable
+      accessibilityActions={accessibilityActions}
       accessibilityLabel={[title, subtitle, trailingText]
         .filter(Boolean)
         .join(", ")}
@@ -54,6 +67,7 @@ export function AppListItem({
       accessibilityState={{disabled, selected}}
       disabled={disabled || !onPress}
       hasTVPreferredFocus={hasTVPreferredFocus}
+      onAccessibilityAction={onAccessibilityAction}
       onBlur={() => setFocused(false)}
       onFocus={() => setFocused(true)}
       onLongPress={onLongPress}
