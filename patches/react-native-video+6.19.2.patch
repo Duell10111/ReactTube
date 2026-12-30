@@ -27,8 +27,36 @@ index e9cf5ab..d2099f9 100644
                  )
          }
      }
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
+index 5e36ef2..752c078 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
+@@ -45,7 +45,8 @@ object PictureInPictureUtil {
+             view.setIsInPictureInPicture(info.isInPictureInPictureMode)
+             if (!info.isInPictureInPictureMode && activity.lifecycle.currentState == Lifecycle.State.CREATED) {
+                 // when user click close button of PIP
+-                if (!view.playInBackground) view.setPausedModifier(true)
++                // Also with playInBackground: closing the window ends playback.
++                view.setPausedModifier(true)
+             }
+         }
+ 
+@@ -109,6 +110,13 @@ object PictureInPictureUtil {
+         updatePictureInPictureActions(context, pipParamsBuilder.build())
+     }
+ 
++    @JvmStatic
++    fun applyAspectRatio(context: ThemedReactContext, pipParamsBuilder: PictureInPictureParams.Builder?, player: ExoPlayer?) {
++        if (pipParamsBuilder == null || player == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++        pipParamsBuilder.setAspectRatio(calcPictureInPictureAspectRatio(player))
++        updatePictureInPictureActions(context, pipParamsBuilder.build())
++    }
++
+     @JvmStatic
+     fun applySourceRectHint(context: ThemedReactContext, pipParamsBuilder: PictureInPictureParams.Builder?, playerView: ExoPlayerView) {
+         if (pipParamsBuilder == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index e16ac96..01285bc 100644
+index e16ac96..d8df7f1 100644
 --- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 @@ -58,6 +58,7 @@ import androidx.media3.datasource.DataSpec;
@@ -146,6 +174,105 @@ index e16ac96..01285bc 100644
          } else {
              type = Util.inferContentType(!TextUtils.isEmpty(overrideExtension) ? "." + overrideExtension
                      : uri.getLastPathSegment());
+@@ -1413,6 +1426,11 @@ public class ReactExoplayerView extends FrameLayout implements
+ 
+     @Override
+     public void onEvents(@NonNull Player player, Player.Events events) {
++        if (events.contains(Player.EVENT_VIDEO_SIZE_CHANGED) && player.getVideoSize().height > 0) {
++            // Android 12+ enters picture in picture on its own, with the last
++            // parameters it was given.
++            PictureInPictureUtil.applyAspectRatio(themedReactContext, pictureInPictureParamsBuilder, this.player);
++        }
+         if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) || events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
+             int playbackState = player.getPlaybackState();
+             boolean playWhenReady = player.getPlayWhenReady();
+@@ -2477,38 +2495,9 @@ public class ReactExoplayerView extends FrameLayout implements
+             return;
+         }
+ 
+-        Activity currentActivity = themedReactContext.getCurrentActivity();
+-        if (currentActivity == null) return;
+-
+-        View decorView = currentActivity.getWindow().getDecorView();
+-        ViewGroup rootView = decorView.findViewById(android.R.id.content);
+-
+-        LayoutParams layoutParams = new LayoutParams(
+-                LayoutParams.MATCH_PARENT,
+-                LayoutParams.MATCH_PARENT);
+-
+-        if (isInPictureInPicture) {
+-            ViewGroup parent = (ViewGroup)exoPlayerView.getParent();
+-            if (parent != null) {
+-                parent.removeView(exoPlayerView);
+-            }
+-            for (int i = 0; i < rootView.getChildCount(); i++) {
+-                if (rootView.getChildAt(i) != exoPlayerView) {
+-                    rootViewChildrenOriginalVisibility.add(rootView.getChildAt(i).getVisibility());
+-                    rootView.getChildAt(i).setVisibility(View.GONE);
+-                }
+-            }
+-            rootView.addView(exoPlayerView, layoutParams);
+-        } else {
+-            rootView.removeView(exoPlayerView);
+-            if (!rootViewChildrenOriginalVisibility.isEmpty()) {
+-                for (int i = 0; i < rootView.getChildCount(); i++) {
+-                    rootView.getChildAt(i).setVisibility(rootViewChildrenOriginalVisibility.get(i));
+-                }
+-                addView(exoPlayerView, 0, layoutParams);
+-                reLayoutControls();
+-            }
+-        }
++        // The app lays the player out for the small window itself. Moving the
++        // view into the activity's content would hide the React Native views,
++        // and with them the player of the next video.
+     }
+ 
+     public void enterPictureInPictureMode() {
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+index b9e0656..a4e34d7 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+@@ -68,8 +68,9 @@ class ReactExoplayerViewManager(private val config: ReactExoplayerConfig) : View
+     }
+ 
+     override fun onDropViewInstance(view: ReactExoplayerView) {
++        // No exit from picture in picture: autoplay replaces the view while the
++        // small window is open.
+         view.cleanUpResources()
+-        view.exitPictureInPictureMode()
+         ReactNativeVideoManager.getInstance().unregisterView(this)
+     }
+ 
+diff --git a/node_modules/react-native-video/android/src/main/java/com/brentvatne/receiver/PictureInPictureReceiver.kt b/node_modules/react-native-video/android/src/main/java/com/brentvatne/receiver/PictureInPictureReceiver.kt
+index bc34ccb..f0d0af1 100644
+--- a/node_modules/react-native-video/android/src/main/java/com/brentvatne/receiver/PictureInPictureReceiver.kt
++++ b/node_modules/react-native-video/android/src/main/java/com/brentvatne/receiver/PictureInPictureReceiver.kt
+@@ -15,6 +15,7 @@ class PictureInPictureReceiver(private val view: ReactExoplayerView, private val
+     companion object {
+         const val ACTION_MEDIA_CONTROL = "rnv_media_control"
+         const val EXTRA_CONTROL_TYPE = "rnv_control_type"
++        const val EVENT_PICTURE_IN_PICTURE_PAUSED = "RNVPictureInPicturePaused"
+ 
+         // The request code for play action PendingIntent.
+         const val REQUEST_PLAY = 1
+@@ -32,10 +33,14 @@ class PictureInPictureReceiver(private val view: ReactExoplayerView, private val
+     override fun onReceive(context: Context?, intent: Intent?) {
+         intent ?: return
+         if (intent.action == ACTION_MEDIA_CONTROL) {
+-            when (intent.getIntExtra(EXTRA_CONTROL_TYPE, 0)) {
+-                CONTROL_TYPE_PLAY -> view.setPausedModifier(false)
+-                CONTROL_TYPE_PAUSE -> view.setPausedModifier(true)
++            val paused = when (intent.getIntExtra(EXTRA_CONTROL_TYPE, 0)) {
++                CONTROL_TYPE_PLAY -> false
++                CONTROL_TYPE_PAUSE -> true
++                else -> return
+             }
++            view.setPausedModifier(paused)
++            // Keeps the paused prop of the app in step with the button.
++            this.context.reactApplicationContext.emitDeviceEvent(EVENT_PICTURE_IN_PICTURE_PAUSED, paused)
+         }
+     }
+ 
 diff --git a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift b/node_modules/react-native-video/ios/Video/AudioSessionManager.swift
 index 93a8a9f..a7fbab5 100644
 --- a/node_modules/react-native-video/ios/Video/AudioSessionManager.swift

@@ -56,6 +56,7 @@ import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/Vi
 import {useAppData} from "@/context/AppDataContext";
 import type {YTChapter, YTEndscreen} from "@/extraction/Types";
 import type {YTStoryboard} from "@/extraction/storyboard";
+import {usePictureInPicturePause} from "@/hooks/video/usePictureInPicture";
 import {useTranslation} from "@/localization";
 import {useSponsorBlock} from "@/utils/SponsorBlockProvider";
 import {
@@ -393,6 +394,14 @@ const PhoneOverlayPlayer = forwardRef<
       setPaused(value => !value);
     }, [ended, seek, touch]);
     togglePlayRef.current = togglePlay;
+
+    usePictureInPicturePause(nextPaused => {
+      if (!nextPaused && ended) {
+        togglePlay();
+        return;
+      }
+      setPaused(nextPaused);
+    });
 
     const runSeekChain = useCallback(
       (direction: SeekDirection, totalSeconds: number, started: boolean) => {

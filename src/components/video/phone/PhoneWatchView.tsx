@@ -117,6 +117,8 @@ export interface PhoneWatchViewProps {
   /** Size of the floating mini player the video shrinks into. */
   miniSize: Size;
   onExpand: () => void;
+  /** The app is Android's picture-in-picture window; only the video fits. */
+  pictureInPicture: boolean;
 }
 
 /**
@@ -141,6 +143,7 @@ export default function PhoneWatchView({
   miniGesture,
   miniSize,
   onExpand,
+  pictureInPicture,
 }: PhoneWatchViewProps) {
   const {theme, reduceMotion} = useAppTheme();
   const {t} = useTranslation();
@@ -210,12 +213,15 @@ export default function PhoneWatchView({
     requestedFullscreen,
     toggleFullscreen,
   } = usePlayerFullscreen({
-    followRotation: overlayEnabled,
+    // Turning the phone means nothing to the small window.
+    followRotation: overlayEnabled && !pictureInPicture,
     active: expanded,
   });
   const insets = useSafeAreaInsets();
   // The native controls bring their own full screen.
   const fullscreen = overlayEnabled && fullscreenState;
+  // Only the player is on screen, without the details around it.
+  const playerOnly = fullscreen || pictureInPicture;
 
   // Entering full screen fades the details around the player out before the
   // phone turns, and they come back only once it has turned back; in between
@@ -260,7 +266,7 @@ export default function PhoneWatchView({
   const [playerBottom, setPlayerBottom] = useState(0);
   const onPlayerLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      if (resizeActiveRef.current) {
+      if (resizeActiveRef.current || pictureInPicture) {
         return;
       }
       const frame = event.nativeEvent.layout;
@@ -268,7 +274,7 @@ export default function PhoneWatchView({
       resizeHeight.value = frame.height;
       setPlayerBottom(frame.y + frame.height);
     },
-    [resizeHeight, resizeWidth],
+    [pictureInPicture, resizeHeight, resizeWidth],
   );
 
   const [landscape, setLandscape] = useState(false);
@@ -357,12 +363,13 @@ export default function PhoneWatchView({
   });
   const playFraction = useSharedValue(0);
 
-  // The sheets belong to the expanded screen; the mini player has no room.
+  // The sheets belong to the expanded screen; the mini player and picture in
+  // picture have no room.
   useEffect(() => {
-    if (!expanded) {
+    if (!expanded || pictureInPicture) {
       setPanel(undefined);
     }
-  }, [expanded]);
+  }, [expanded, pictureInPicture]);
 
   const commentVideoId = YTVideoInfo?.id ?? target.videoId;
   const comments = useVideoComments(commentVideoId, panel === "comments");
@@ -654,7 +661,7 @@ export default function PhoneWatchView({
   );
 
   const playerAspectRatio = detailLayout.playerAspectRatio;
-  const split = detailLayout.mode === "split" && !fullscreen;
+  const split = detailLayout.mode === "split" && !playerOnly;
   const expandedPlayerWidth = split
     ? width * detailLayout.playerColumnRatio
     : width;
@@ -689,6 +696,9 @@ export default function PhoneWatchView({
   // back to `{}` left the player at its last animated size — after leaving
   // full screen on a tablet it reached into the column beside it.
   const playerFrameStyle = useAnimatedStyle(() => {
+    if (pictureInPicture) {
+      return {width: "100%", height: "100%"};
+    }
     if (resizeActive) {
       return {width: resizeWidth.value, height: resizeHeight.value};
     }
@@ -709,20 +719,25 @@ export default function PhoneWatchView({
     });
   }, [fullscreen, fullscreenProgress, reduceMotion]);
   const containerStyle = useAnimatedStyle(() => ({
-    paddingTop: interpolate(
-      progress.value,
-      [0, 1],
-      [insets.top * (1 - fullscreenProgress.value), 0],
-      Extrapolation.CLAMP,
-    ),
+    paddingTop: pictureInPicture
+      ? 0
+      : interpolate(
+          progress.value,
+          [0, 1],
+          [insets.top * (1 - fullscreenProgress.value), 0],
+          Extrapolation.CLAMP,
+        ),
   }));
   const detailFadeStyle = useAnimatedStyle(() => ({
-    opacity:
-      interpolate(progress.value, [0, 0.5], [1, 0], Extrapolation.CLAMP) *
-      (1 - detailsHidden.value),
+    opacity: pictureInPicture
+      ? 0
+      : interpolate(progress.value, [0, 0.5], [1, 0], Extrapolation.CLAMP) *
+        (1 - detailsHidden.value),
   }));
   const miniLayerStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0.6, 1], [0, 1], Extrapolation.CLAMP),
+    opacity: pictureInPicture
+      ? 0
+      : interpolate(progress.value, [0.6, 1], [0, 1], Extrapolation.CLAMP),
   }));
   const progressFillStyle = useAnimatedStyle(() => ({
     width: `${playFraction.value * 100}%`,
@@ -880,9 +895,10 @@ export default function PhoneWatchView({
         styles.playerFrame,
         resizeActive
           ? undefined
-          : fullscreen
+          : playerOnly
             ? styles.playerFullscreen
             : {aspectRatio: playerAspectRatio},
+        pictureInPicture && styles.pictureInPicture,
         playerFrameStyle,
       ]}>
       {videoUrl && overlayEnabled ? (
@@ -910,8 +926,10 @@ export default function PhoneWatchView({
             playInBackground: true,
             // Lock screen and Control Center controls for background playback.
             showNotificationControls: Platform.OS === "ios",
+            // Android opens the window on every leave while this is set, so
+            // it follows playback there; iOS checks that itself.
             enterPictureInPictureOnLeave:
-              Platform.OS === "ios" && !airPlaySession.externalActive,
+              Platform.OS === "ios" ? !airPlaySession.externalActive : !paused,
             ignoreSilentSwitch: "ignore",
             ...externalPlaybackProps,
           }}
@@ -932,7 +950,8 @@ export default function PhoneWatchView({
           autoplay={autoplay}
           onToggleAutoplay={() => updateSettings({autoplayEnabled: !autoplay})}
           onPlayNext={onPlayNext}
-          minimized={!expanded}
+          // Like the mini player: no controls, and autoplay moves straight on.
+          minimized={!expanded || pictureInPicture}
           onPausedChange={setPaused}
           onDragDown={minimizable ? onDragDown : undefined}
           onDragDownEnd={minimizable ? onDragDownEnd : undefined}
@@ -957,6 +976,7 @@ export default function PhoneWatchView({
           playbackAttemptKey={playbackAttemptKey}
           onProgress={onPlayerProgress}
           onEnd={onNativePlayerEnd}
+          pictureInPicture={pictureInPicture}
           metadata={{
             title: YTVideoInfo.title,
             artist: YTVideoInfo.author?.name,
@@ -1001,14 +1021,14 @@ export default function PhoneWatchView({
     <Animated.View
       style={[
         styles.container,
-        {backgroundColor: fullscreen ? "black" : theme.colors.background},
+        {backgroundColor: playerOnly ? "black" : theme.colors.background},
         containerStyle,
       ]}>
       <StatusBar hidden={fullscreen} animated />
       {/* Android only; the bar comes back with a swipe from the edge. */}
       <NavigationBar hidden={fullscreen} />
       {/* The native controls bring no way back of their own. */}
-      {!minimizable && !fullscreen ? (
+      {!minimizable && !playerOnly ? (
         <View style={[styles.nativeBar, {paddingStart: theme.spacing.sm}]}>
           <AppIconButton
             accessibilityLabel={t("common.close")}
@@ -1032,7 +1052,8 @@ export default function PhoneWatchView({
             styles.playerColumn,
             split && styles.playerColumnSplit,
             split && {width: `${detailLayout.playerColumnRatio * 100}%`},
-            fullscreen && styles.playerColumnFullscreen,
+            playerOnly && styles.playerColumnFullscreen,
+            pictureInPicture && styles.pictureInPicture,
           ]}>
           {player}
           {split ? (
@@ -1049,7 +1070,7 @@ export default function PhoneWatchView({
           style={[
             styles.feedColumn,
             detailFadeStyle,
-            fullscreen && styles.hidden,
+            playerOnly && styles.hidden,
           ]}>
           {feed}
         </Animated.View>
@@ -1178,6 +1199,11 @@ const styles = StyleSheet.create({
   },
   playerFullscreen: {
     flex: 1,
+  },
+  // Absolute: with flex the column kept its height from before the window
+  // shrank, and the video was cut off.
+  pictureInPicture: {
+    ...StyleSheet.absoluteFill,
   },
   hidden: {
     display: "none",
