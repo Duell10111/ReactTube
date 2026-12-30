@@ -306,6 +306,12 @@ export const en = {
   "music.video.unavailable":
     "The video could not be loaded. The song plays instead.",
   "music.author": "Artist",
+  "sleepTimer.title": "Sleep timer",
+  "sleepTimer.off": "Off",
+  "sleepTimer.minutes": "{minutes} min",
+  "sleepTimer.remaining": "{time} left",
+  "sleepTimer.endOfSong": "End of song",
+  "sleepTimer.endOfVideo": "End of video",
   "music.queue": "Up next",
   "music.lyrics": "Lyrics",
   "music.lyrics.loading": "Loading lyrics",

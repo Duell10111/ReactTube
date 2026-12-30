@@ -56,6 +56,7 @@ import {useAppData} from "@/context/AppDataContext";
 import type {YTChapter, YTEndscreen} from "@/extraction/Types";
 import type {YTStoryboard} from "@/extraction/storyboard";
 import {useTranslation} from "@/localization";
+import {sleepTimer} from "@/utils/SleepTimer";
 import {useSponsorBlock} from "@/utils/SponsorBlockProvider";
 import {
   isSameLanguage,
@@ -282,7 +283,12 @@ const PhoneOverlayPlayer = forwardRef<
     useImperativeHandle(
       ref,
       () => ({
-        pause: () => setPaused(true),
+        pause: () => {
+          videoRef.current?.pause?.();
+          setPaused(true);
+          // Also stops a running autoplay countdown.
+          setUpNextDismissed(true);
+        },
         seek,
         getCurrentPositionSeconds: async () =>
           (await videoRef.current?.getCurrentPositionSeconds()) ??
@@ -532,7 +538,8 @@ const PhoneOverlayPlayer = forwardRef<
 
     const onVideoEnd = () => {
       setEnded(true);
-      setUpNextDismissed(false);
+      // The sleep timer ends here: no countdown and no next video.
+      setUpNextDismissed(sleepTimer.consumeEnd());
       setPaused(true);
       setShowControls(true);
       setCurrentTime(duration);

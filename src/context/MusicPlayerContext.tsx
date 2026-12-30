@@ -42,6 +42,7 @@ import {
 import {getVideoRemoteCommands} from "@/hooks/video/videoRemoteCommands";
 import {useTranslation} from "@/localization";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
+import {sleepTimer} from "@/utils/SleepTimer";
 import {
   audioSourceToMediaItem,
   resolveAudioStreamingSource,
@@ -158,6 +159,9 @@ const LOGGER = Logger.extend("MUSIC_CTX");
 
 /** How long playback may keep buffering after a reconnect before reloading. */
 const STALLED_AFTER_RECONNECT_MS = 8_000;
+
+/** How long the music fades out before the sleep timer stops it. */
+const SLEEP_TIMER_FADE_SECONDS = 10;
 
 // @ts-ignore
 const MusicPlayerCtx = createContext<MusicPlayerContextType>({});
@@ -1028,6 +1032,14 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
         }
 
         endedGeneration.current = generation;
+        if (sleepTimer.consumeEnd()) {
+          // Back at the start of the song, so play works right away. Paused
+          // first: seeking an ended player that still wants to play restarts it.
+          playbackIntent.current = false;
+          TrackPlayer.pause();
+          TrackPlayer.seekTo(0);
+          return;
+        }
         onEndReached().catch(LOGGER.warn);
       },
     );
@@ -1171,6 +1183,43 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
     TrackPlayer.pause();
   };
 
+  const pauseRef = useRef(pause);
+  pauseRef.current = pause;
+
+  // The native player counts the time as well: it fades the music out, and it
+  // keeps counting in the background, where Android stops JavaScript timers.
+  useEffect(() => {
+    const sync = () => {
+      const state = sleepTimer.getState();
+      if (state?.type === "time") {
+        TrackPlayer.sleepAfterTime(
+          Math.max(1, (state.endsAt - Date.now()) / 1000),
+          {fadeOutSeconds: SLEEP_TIMER_FADE_SECONDS},
+        );
+      } else {
+        TrackPlayer.cancelSleepTimer();
+      }
+    };
+    const unsubscribe = sleepTimer.subscribe(() => {
+      // Without a set up player there is no music to stop.
+      try {
+        sync();
+      } catch (error) {
+        LOGGER.warn("Could not update the native sleep timer: ", error);
+      }
+    });
+    const removeFired = sleepTimer.onFired(() => pauseRef.current());
+    const nativeSubscription = TrackPlayer.addEventListener(
+      Event.SleepTimerTriggered,
+      () => sleepTimer.fire(),
+    );
+    return () => {
+      unsubscribe();
+      removeFired();
+      nativeSubscription.remove();
+    };
+  }, []);
+
   const seek = (seconds: number) => {
     if (playbackOwner.current === "video") {
       videoController.current?.seek(seconds);
@@ -1270,9 +1319,16 @@ export function MusicPlayerContext({children}: MusicPlayerProviderProps) {
       return;
     }
     endedGeneration.current = generation;
+    if (sleepTimer.consumeEnd()) {
+      playbackIntent.current = false;
+      setVideoPaused(true);
+      setPlaybackStatus("paused");
+      videoController.current?.seek(0);
+      return;
+    }
     setPlaybackStatus("ended");
     onEndReached().catch(LOGGER.warn);
-  }, [onEndReached]);
+  }, [onEndReached, setVideoPaused]);
 
   const onVideoUnavailable = useCallback((reason: unknown) => {
     LOGGER.warn("Music video unavailable, falling back to the song: ", reason);

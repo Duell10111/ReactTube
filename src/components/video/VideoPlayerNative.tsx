@@ -87,6 +87,9 @@ const VideoPlayerNative = forwardRef<
 
   useImperativeHandle(ref, () => {
     return {
+      pause: () => {
+        videoRef.current?.pause?.();
+      },
       seek: seconds => {
         watchdog.seek();
         videoRef.current?.seek?.(seconds);
