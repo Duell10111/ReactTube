@@ -3,11 +3,14 @@ import test from "node:test";
 
 import {
   activeSponsorBlockCategories,
+  cycleSponsorBlockCategory,
+  findSegmentOffer,
   findSegmentSkip,
+  isOfferVisible,
+  isUndoVisible,
   parseSkipSegments,
   SPONSOR_BLOCK_CATEGORIES,
   sponsorBlockUrl,
-  toggleSponsorBlockCategory,
 } from "../src/utils/sponsorBlockModel.ts";
 
 const NONE = new Set();
@@ -42,20 +45,27 @@ test("unknown stored modes fall back to the default", () => {
   );
 });
 
-test("toggling a category keeps the other choices", () => {
-  const modes = toggleSponsorBlockCategory(
-    {sponsorBlockCategories: {intro: "auto"}},
-    "sponsor",
-  );
-  assert.deepEqual(modes, {intro: "auto", sponsor: "off"});
+test("a press moves a category through off, automatic and ask", () => {
+  let modes = {intro: "ask"};
+  const seen = [];
+  for (let press = 0; press < 3; press++) {
+    modes = cycleSponsorBlockCategory(
+      {sponsorBlockCategories: modes},
+      "sponsor",
+    );
+    seen.push(modes.sponsor);
+  }
+  assert.deepEqual(seen, ["ask", "off", "auto"]);
+  // The other choices stay.
+  assert.equal(modes.intro, "ask");
+});
+
+test("a category to ask about counts as active", () => {
   assert.deepEqual(
-    activeSponsorBlockCategories({sponsorBlockCategories: modes}),
+    activeSponsorBlockCategories({
+      sponsorBlockCategories: {sponsor: "off", intro: "ask"},
+    }),
     ["intro"],
-  );
-  assert.equal(
-    toggleSponsorBlockCategory({sponsorBlockCategories: modes}, "sponsor")
-      .sponsor,
-    "auto",
   );
 });
 
@@ -135,4 +145,31 @@ test("a skip to the end leaves the player to finish on its own", () => {
   assert.equal(findSegmentSkip(segments, 91, 100, NONE)?.target, 99.5);
   assert.equal(findSegmentSkip(segments, 99.7, 100, NONE), undefined);
   assert.equal(findSegmentSkip(segments, 100, 100, NONE), undefined);
+});
+
+test("an offer covers overlapping segments but not a last moment", () => {
+  const segments = parseSkipSegments([
+    entry("intro", 10, 20, "intro"),
+    entry("ad", 18, 30),
+  ]);
+  const offer = findSegmentOffer(segments, 12, 100, NONE);
+  assert.equal(offer.target, 30);
+  assert.equal(offer.category, "intro");
+  assert.equal(findSegmentOffer(segments, 5, 100, NONE), undefined);
+  assert.equal(findSegmentOffer(segments, 29.5, 100, NONE), undefined);
+});
+
+test("the skip button leaves ten seconds into the segment", () => {
+  assert.equal(isOfferVisible(40, 40), true);
+  assert.equal(isOfferVisible(40, 49), true);
+  assert.equal(isOfferVisible(40, 50), false);
+});
+
+test("a skip can be undone shortly after it landed", () => {
+  // The old position is still reported right after the seek.
+  assert.equal(isUndoVisible(60, 30), false);
+  // Players land slightly before the target.
+  assert.equal(isUndoVisible(60, 59.8), true);
+  assert.equal(isUndoVisible(60, 64), true);
+  assert.equal(isUndoVisible(60, 65), false);
 });

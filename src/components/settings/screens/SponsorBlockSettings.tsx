@@ -10,13 +10,20 @@ import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 import {
+  cycleSponsorBlockCategory,
   isSponsorBlockEnabled,
   SPONSOR_BLOCK_CATEGORIES,
   sponsorBlockMode,
-  toggleSponsorBlockCategory,
+  type SponsorBlockMode,
 } from "@/utils/sponsorBlockModel";
 
-/** Turns SponsorBlock on or off and picks the segment types it skips. */
+const modeIcons = {
+  off: "square",
+  auto: "check-square",
+  ask: "help-circle",
+} as const satisfies Record<SponsorBlockMode, string>;
+
+/** Turns SponsorBlock on or off and picks what happens to each segment type. */
 export default function SponsorBlockSettingsScreen() {
   const {appSettings, updateSettings} = useAppData();
   const {t} = useTranslation();
@@ -52,22 +59,27 @@ export default function SponsorBlockSettingsScreen() {
         : null}
       {enabled ? (
         <SettingsSection sectionTitle={t("settings.sponsorBlock.categories")}>
-          {SPONSOR_BLOCK_CATEGORIES.map(category => (
-            <SettingsToggleItem
-              key={category}
-              label={t(`sponsorBlock.category.${category}`)}
-              subtitle={t(`sponsorBlock.category.${category}.description`)}
-              selected={sponsorBlockMode(appSettings, category) === "auto"}
-              onPress={() =>
-                updateSettings({
-                  sponsorBlockCategories: toggleSponsorBlockCategory(
-                    appSettings,
-                    category,
-                  ),
-                })
-              }
-            />
-          ))}
+          {SPONSOR_BLOCK_CATEGORIES.map(category => {
+            const mode = sponsorBlockMode(appSettings, category);
+            return (
+              <SettingsToggleItem
+                key={category}
+                label={t(`sponsorBlock.category.${category}`)}
+                subtitle={t(`sponsorBlock.category.${category}.description`)}
+                selected={mode !== "off"}
+                value={t(`sponsorBlock.mode.${mode}`)}
+                iconName={modeIcons[mode]}
+                onPress={() =>
+                  updateSettings({
+                    sponsorBlockCategories: cycleSponsorBlockCategory(
+                      appSettings,
+                      category,
+                    ),
+                  })
+                }
+              />
+            );
+          })}
         </SettingsSection>
       ) : null}
       {hint(t("settings.sponsorBlock.hint"))}

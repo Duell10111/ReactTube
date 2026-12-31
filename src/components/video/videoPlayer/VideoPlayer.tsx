@@ -19,6 +19,7 @@ import {
 import BottomControls from "./BottomControls";
 import EndCardContainer from "./EndCardContainer";
 import {PlaybackTimeContext} from "./PlaybackTimeContext";
+import SponsorBlockHint from "./SponsorBlockHint";
 import SubtitleOverlay from "./SubtitleOverlay";
 import {useAnimations} from "./hooks/useAnimations";
 import {useControlTimeout} from "./hooks/useControlTimeout";
@@ -30,7 +31,10 @@ import {isEndscreenShown} from "@/components/video/endcard/endscreenModel";
 import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {useTVRemoteEvent} from "@/ui/tv";
 import {formatResolutionLabel, PlaybackSize} from "@/utils/PlaybackSize";
-import {useSponsorBlock} from "@/utils/SponsorBlockProvider";
+import {
+  useSponsorBlock,
+  type SponsorBlockPrompt,
+} from "@/utils/SponsorBlockProvider";
 import {SubtitleTrackList} from "@/utils/Subtitles";
 
 export const PausePlayerEvent = "PlayerPauseVideo";
@@ -125,6 +129,9 @@ interface VideoPlayerProps<T> {
   // Used by Sponsor block only
   videoID: string;
 }
+
+/** Select events this soon after running a prompt belong to the same press. */
+const PROMPT_PRESS_GUARD_MS = 500;
 
 const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
   (
@@ -325,6 +332,9 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
     }, []);
 
     const longButtonPressed = useRef<string>(undefined);
+    // Filled further down, where the seek functions it needs exist.
+    const shownPromptRef = useRef<SponsorBlockPrompt>(undefined);
+    const promptRunAt = useRef(0);
 
     // Settings, details and the playlist picker are transparent modals above
     // this screen. The player kept reacting to the remote behind them, so
@@ -347,6 +357,19 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
     }, [endscreenBrowsing, remoteActive, stopBrowsingEndscreen]);
 
     useTVRemoteEvent(event => {
+      // Handled here because the hidden seek bar gets no press. The platforms
+      // report one press as up to two events; the later ones are dropped, so
+      // they neither run the next button nor reveal the controls.
+      if (event.eventType === "select") {
+        if (Date.now() - promptRunAt.current < PROMPT_PRESS_GUARD_MS) {
+          return;
+        }
+        if (shownPromptRef.current) {
+          promptRunAt.current = Date.now();
+          shownPromptRef.current.run();
+          return;
+        }
+      }
       switch (event.eventType) {
         case "select":
         case "up":
@@ -518,7 +541,18 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       [noteSeek, seekVideo],
     );
 
-    useSponsorBlock(props.videoID, currentTime, duration, skipSegment);
+    const {prompt} = useSponsorBlock(
+      props.videoID,
+      currentTime,
+      duration,
+      skipSegment,
+    );
+    // Only while the controls are hidden: Select has other jobs otherwise.
+    const shownPrompt =
+      showControls || endscreenBrowsing || playbackEnded || !remoteActive
+        ? undefined
+        : prompt;
+    shownPromptRef.current = shownPrompt;
 
     const {
       speed,
@@ -606,11 +640,20 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
             resolution={resolution}
             showControls={showControls}
             setPaused={setPaused}
-            onSeekbarPress={() => setPaused(paused => !paused)}
+            onSeekbarPress={() => {
+              // The press may already have run the SponsorBlock button.
+              const promptPress =
+                shownPrompt !== undefined ||
+                Date.now() - promptRunAt.current < PROMPT_PRESS_GUARD_MS;
+              if (!promptPress) {
+                setPaused(paused => !paused);
+              }
+            }}
             restoreFocusOnHide={remoteActive && !endscreenBrowsing}
             onJumpToStart={() => _videoRef.current?.seek(0)}
           />
         </PlaybackTimeContext.Provider>
+        {shownPrompt ? <SponsorBlockHint prompt={shownPrompt} /> : null}
       </View>
     );
   },

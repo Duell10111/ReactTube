@@ -4,8 +4,12 @@ import Logger from "./Logger";
 import {showMessage} from "./ShowFlashMessageHelper";
 import {
   activeSponsorBlockCategories,
+  findSegmentOffer,
   findSegmentSkip,
+  isOfferVisible,
+  isUndoVisible,
   parseSkipSegments,
+  sponsorBlockMode,
   sponsorBlockUrl,
   type SkipSegment,
 } from "./sponsorBlockModel";
@@ -29,13 +33,23 @@ async function fetchSkipSegments(videoID: string): Promise<SkipSegment[]> {
   return parseSkipSegments(await response.json());
 }
 
-/** Skips the segment categories chosen in the settings during playback. */
+/** A button the player shows for a segment. */
+export interface SponsorBlockPrompt {
+  kind: "skip" | "undo";
+  label: string;
+  run: () => void;
+}
+
+/**
+ * Skips the segment categories chosen in the settings during playback, and
+ * offers a button for those the user wants to be asked about.
+ */
 export function useSponsorBlock(
   videoID: string,
   currentTime: number,
   duration: number,
   seek: (seconds: number) => void,
-) {
+): {prompt?: SponsorBlockPrompt} {
   const {t} = useTranslation();
   const {appSettings} = useAppData();
   // Remembers which video the segments belong to, so those of the previous
@@ -43,6 +57,16 @@ export function useSponsorBlock(
   const [loaded, setLoaded] = useState<{
     videoID: string;
     segments: SkipSegment[];
+  }>();
+  const [undo, setUndo] = useState<{
+    videoID: string;
+    from: number;
+    target: number;
+  }>();
+  const undoShown = useRef(false);
+  const [offerEntry, setOfferEntry] = useState<{
+    target: number;
+    enteredAt: number;
   }>();
   const handledIds = useRef(new Set<string>());
   const {offline, connectionLost} = useNetworkStatus();
@@ -84,10 +108,17 @@ export function useSponsorBlock(
         : [],
     [categories, loaded, videoID],
   );
+  const autoSegments = useMemo(
+    () =>
+      segments.filter(
+        segment => sponsorBlockMode(appSettings, segment.category) === "auto",
+      ),
+    [appSettings, segments],
+  );
 
   useEffect(() => {
     const skip = findSegmentSkip(
-      segments,
+      autoSegments,
       currentTime,
       duration,
       handledIds.current,
@@ -96,11 +127,64 @@ export function useSponsorBlock(
 
     LOGGER.debug(`Skipping ${skip.category} to ${skip.target}`);
     skip.ids.forEach(id => handledIds.current.add(id));
+    undoShown.current = false;
+    setUndo({videoID, from: currentTime, target: skip.target});
     showMessage({
       message: t("sponsorBlock.skipping", {
         category: t(`sponsorBlock.category.${skip.category}`),
       }),
     });
     seek(skip.target);
-  }, [currentTime, duration, seek, segments, t]);
+  }, [autoSegments, currentTime, duration, seek, t, videoID]);
+
+  const undoVisible =
+    undo?.videoID === videoID && isUndoVisible(undo.target, currentTime);
+
+  // The offer ends for good once playback moved on, instead of returning when
+  // the user seeks back to the same place later.
+  useEffect(() => {
+    if (undoVisible) {
+      undoShown.current = true;
+    } else if (undoShown.current) {
+      undoShown.current = false;
+      setUndo(undefined);
+    }
+  }, [undoVisible]);
+
+  const offer = findSegmentOffer(
+    segments,
+    currentTime,
+    duration,
+    handledIds.current,
+  );
+  // Remembers where playback entered the segment, which decides how long the
+  // button stays.
+  if (offer?.target !== offerEntry?.target) {
+    setOfferEntry(offer && {target: offer.target, enteredAt: currentTime});
+  }
+
+  let prompt: SponsorBlockPrompt | undefined;
+  if (
+    offer &&
+    sponsorBlockMode(appSettings, offer.category) === "ask" &&
+    isOfferVisible(offerEntry?.enteredAt ?? currentTime, currentTime)
+  ) {
+    prompt = {
+      kind: "skip",
+      label: t("sponsorBlock.skip", {
+        category: t(`sponsorBlock.category.${offer.category}`),
+      }),
+      run: () => seek(offer.target),
+    };
+  } else if (undo && undoVisible) {
+    prompt = {
+      kind: "undo",
+      label: t("sponsorBlock.undo"),
+      run: () => {
+        setUndo(undefined);
+        seek(undo.from);
+      },
+    };
+  }
+  return {prompt};
 }

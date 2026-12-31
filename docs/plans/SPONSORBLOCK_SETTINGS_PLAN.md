@@ -1,6 +1,6 @@
 # Plan: Einstellungen für SponsorBlock (Issue #172)
 
-Stand: 2026-12-31. Status: Phase 1 umgesetzt, Phase 2 und 3 offen.
+Stand: 2026-12-31. Status: Phase 1 und 2 umgesetzt, Phase 3 offen.
 
 ## Ziel
 
@@ -79,12 +79,15 @@ für niemanden etwas. Nur `actionType=skip`; `mute`, `full`, `poi_highlight` und
 5. **Texte** in `en.ts` und `de.ts`, auch die Kategorienamen der Meldung
    `sponsorBlock.skipping`. README-Zeile anpassen.
 
-### Phase 2 (optional): „Fragen“ statt automatisch
+### Phase 2: „Fragen“ statt automatisch
 
-Modus `"ask"` zeigt einen Button „Überspringen“. Auf dem TV ist das der
-aufwendige Teil: Der Button darf der Steuerung den Fokus nicht wegnehmen, und
-bei ausgeblendetem Overlay spulen links/rechts. Dazu passend: „Rückgängig“ nach
-einem automatischen Sprung.
+- Modus `"ask"`: Ein Druck auf eine Kategorie wechselt zwischen Aus, Automatisch
+  und Fragen.
+- Der Button „Überspringen“ steht zehn Sekunden Videozeit ab Eintritt in das
+  Segment, „Rückgängig“ fünf Sekunden nach einem automatischen Sprung.
+- Auf dem TV nimmt der Button den Fokus nicht weg. Solange er bei ausgeblendeter
+  Steuerung sichtbar ist, löst OK ihn aus. Das läuft über das
+  Fernbedienungs-Event, weil die ausgeblendete Leiste keinen `onPress` bekommt.
 
 ### Phase 3 (optional)
 

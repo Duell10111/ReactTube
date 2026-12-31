@@ -22,8 +22,10 @@ export const SPONSOR_BLOCK_CATEGORIES = [
 
 export type SponsorBlockCategory = (typeof SPONSOR_BLOCK_CATEGORIES)[number];
 
-/** A mode instead of a boolean, so further modes need no migration. */
-export type SponsorBlockMode = "auto" | "off";
+/** What happens to a category, in the order a press on its row cycles. */
+export const SPONSOR_BLOCK_MODES = ["off", "auto", "ask"] as const;
+
+export type SponsorBlockMode = (typeof SPONSOR_BLOCK_MODES)[number];
 
 export type SponsorBlockCategoryModes = Partial<
   Record<SponsorBlockCategory, SponsorBlockMode>
@@ -47,6 +49,18 @@ type SponsorBlockSettings = Pick<
  */
 const END_MARGIN_SECONDS = 0.5;
 
+/** How long the skip button stays after playback entered a segment. */
+const ASK_VISIBLE_SECONDS = 10;
+
+/** Offering to skip less than this is not worth a button. */
+const ASK_MIN_REMAINING_SECONDS = 1;
+
+/** How long an automatic skip can be undone. */
+const UNDO_VISIBLE_SECONDS = 5;
+
+/** Players land slightly off the requested position. */
+const SEEK_TOLERANCE_SECONDS = 1;
+
 /** Whether SponsorBlock runs at all; unset means on. */
 export function isSponsorBlockEnabled(settings: SponsorBlockSettings): boolean {
   return settings.sponsorBlockEnabled !== false;
@@ -58,35 +72,37 @@ export function sponsorBlockMode(
   category: SponsorBlockCategory,
 ): SponsorBlockMode {
   const stored = settings.sponsorBlockCategories?.[category];
-  if (stored === "auto" || stored === "off") {
+  if (stored && SPONSOR_BLOCK_MODES.includes(stored)) {
     return stored;
   }
   return category === "sponsor" ? "auto" : "off";
 }
 
-/** The categories to skip; empty while SponsorBlock is turned off. */
+/** The categories to skip or ask about; empty while SponsorBlock is off. */
 export function activeSponsorBlockCategories(
   settings: SponsorBlockSettings,
 ): SponsorBlockCategory[] {
   return isSponsorBlockEnabled(settings)
     ? SPONSOR_BLOCK_CATEGORIES.filter(
-        category => sponsorBlockMode(settings, category) === "auto",
+        category => sponsorBlockMode(settings, category) !== "off",
       )
     : [];
 }
 
 /**
- * The stored modes with one category flipped. Returns the whole object because
- * the settings store merges only the top level.
+ * The stored modes with one category moved on to its next mode. Returns the
+ * whole object because the settings store merges only the top level.
  */
-export function toggleSponsorBlockCategory(
+export function cycleSponsorBlockCategory(
   settings: SponsorBlockSettings,
   category: SponsorBlockCategory,
 ): SponsorBlockCategoryModes {
+  const index = SPONSOR_BLOCK_MODES.indexOf(
+    sponsorBlockMode(settings, category),
+  );
   return {
     ...settings.sponsorBlockCategories,
-    [category]:
-      sponsorBlockMode(settings, category) === "auto" ? "off" : "auto",
+    [category]: SPONSOR_BLOCK_MODES[(index + 1) % SPONSOR_BLOCK_MODES.length],
   };
 }
 
@@ -175,4 +191,36 @@ export function findSegmentSkip(
 
   const target = Math.min(end, duration - END_MARGIN_SECONDS);
   return target > time ? {target, category: current.category, ids} : undefined;
+}
+
+/**
+ * The skip to offer at `time`. Takes the segments of every active category:
+ * skipping an "ask" segment also covers automatic ones that overlap it.
+ */
+export function findSegmentOffer(
+  segments: readonly SkipSegment[],
+  time: number,
+  duration: number,
+  handledIds: ReadonlySet<string>,
+): SegmentSkip | undefined {
+  const skip = findSegmentSkip(segments, time, duration, handledIds);
+  return skip && skip.target - time >= ASK_MIN_REMAINING_SECONDS
+    ? skip
+    : undefined;
+}
+
+/**
+ * Whether the skip button still shows. Counted in video time, so it stays
+ * while the video is paused.
+ */
+export function isOfferVisible(enteredAt: number, time: number): boolean {
+  return time < enteredAt + ASK_VISIBLE_SECONDS;
+}
+
+/** Whether a skip that landed at `target` can still be undone. */
+export function isUndoVisible(target: number, time: number): boolean {
+  return (
+    time >= target - SEEK_TOLERANCE_SECONDS &&
+    time < target + UNDO_VISIBLE_SECONDS
+  );
 }

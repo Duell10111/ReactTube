@@ -92,13 +92,13 @@ export const en = {
   "settings.channel.hint":
     "The app acts as the selected channel, as in the browser. Age-restricted videos keep working because the primary account stays signed in.",
   "settings.sponsorBlock": "SponsorBlock",
-  "settings.sponsorBlock.enabled": "Skip segments automatically",
-  "settings.sponsorBlock.categories": "Skipped segment types",
+  "settings.sponsorBlock.enabled": "Skip segments",
+  "settings.sponsorBlock.categories": "Segment types",
   "settings.sponsorBlock.activeCount": "{count} active",
   "settings.sponsorBlock.nativePlayer":
     "The “Native” video player does not support SponsorBlock. Choose “Native overlay” or “VLC” under “Video player” to skip segments.",
   "settings.sponsorBlock.hint":
-    "The segments are submitted by the SponsorBlock community, so not every video has them. Seek back to watch a skipped segment.",
+    "The segments are submitted by the SponsorBlock community, so not every video has them. Press a type to switch between off, automatic and ask. Seek back to watch a skipped segment.",
   "settings.loudnessNormalization": "Normalize music volume",
   "settings.loudness.off": "Off",
   "settings.loudness.standard": "Standard (default)",
@@ -589,6 +589,11 @@ export const en = {
   "watchLibrary.swipe.delete": "Delete",
   "watchLibrary.swipe.stop": "Stop",
   "sponsorBlock.skipping": "Skipping {category}",
+  "sponsorBlock.skip": "Skip: {category}",
+  "sponsorBlock.undo": "Undo skip",
+  "sponsorBlock.mode.off": "Off",
+  "sponsorBlock.mode.auto": "Automatic",
+  "sponsorBlock.mode.ask": "Ask",
   "sponsorBlock.category.sponsor": "Sponsor",
   "sponsorBlock.category.sponsor.description": "Paid promotion and advertising",
   "sponsorBlock.category.selfpromo": "Self-promotion",

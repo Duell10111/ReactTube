@@ -95,13 +95,13 @@ export const de = {
   "settings.channel.hint":
     "Die App tritt als der gewählte Kanal auf, wie im Browser. Altersbeschränkte Videos funktionieren weiter, weil das Hauptkonto angemeldet bleibt.",
   "settings.sponsorBlock": "SponsorBlock",
-  "settings.sponsorBlock.enabled": "Segmente automatisch überspringen",
-  "settings.sponsorBlock.categories": "Übersprungene Segmenttypen",
+  "settings.sponsorBlock.enabled": "Segmente überspringen",
+  "settings.sponsorBlock.categories": "Segmenttypen",
   "settings.sponsorBlock.activeCount": "{count} aktiv",
   "settings.sponsorBlock.nativePlayer":
     "Der Videoplayer „Nativ“ unterstützt SponsorBlock nicht. Wähle unter „Videoplayer“ „Natives Overlay“ oder „VLC“, um Segmente zu überspringen.",
   "settings.sponsorBlock.hint":
-    "Die Segmente stammen von der SponsorBlock-Community, daher gibt es sie nicht für jedes Video. Spule zurück, um ein übersprungenes Segment anzusehen.",
+    "Die Segmente stammen von der SponsorBlock-Community, daher gibt es sie nicht für jedes Video. Drücke auf einen Typ, um zwischen Aus, Automatisch und Fragen zu wechseln. Spule zurück, um ein übersprungenes Segment anzusehen.",
   "settings.loudnessNormalization": "Musiklautstärke angleichen",
   "settings.loudness.off": "Aus",
   "settings.loudness.standard": "Standard (Voreinstellung)",
@@ -603,6 +603,11 @@ export const de = {
   "watchLibrary.swipe.delete": "Löschen",
   "watchLibrary.swipe.stop": "Stoppen",
   "sponsorBlock.skipping": "{category} wird übersprungen",
+  "sponsorBlock.skip": "Überspringen: {category}",
+  "sponsorBlock.undo": "Sprung rückgängig machen",
+  "sponsorBlock.mode.off": "Aus",
+  "sponsorBlock.mode.auto": "Automatisch",
+  "sponsorBlock.mode.ask": "Fragen",
   "sponsorBlock.category.sponsor": "Sponsor",
   "sponsorBlock.category.sponsor.description":
     "Bezahlte Werbung und Produktplatzierung",
