@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -15,6 +16,7 @@ import {SearchBarSuggestions} from "@/components/search/SearchBarSuggestions";
 import {SearchFilterBar} from "@/components/search/SearchFilterBar";
 import {SearchResultFeed} from "@/components/search/SearchResultFeed";
 import {
+  arrangeSearchResults,
   defaultSearchFilters,
   hasActiveFilters,
   type SearchFilterSelection,
@@ -188,25 +190,34 @@ export default function SearchScreen() {
     });
   }, [navigation, t, theme]);
 
-  const filtered = hasActiveFilters(filters);
-  const filterBar =
-    query.trim().length > 0 ? (
-      <SearchFilterBar filters={filters} onChange={changeFilters} />
-    ) : null;
+  const items = useMemo(
+    () => arrangeSearchResults(parsedSearchResults, filters.type),
+    [filters.type, parsedSearchResults],
+  );
+  const results = (
+    <>
+      {query.trim().length > 0 ? (
+        <SearchFilterBar filters={filters} onChange={changeFilters} />
+      ) : null}
+      <SearchResultFeed
+        error={error}
+        fetchMore={fetchMore}
+        filtered={hasActiveFilters(filters)}
+        items={items}
+        // A new list starts at the top instead of the old scroll position.
+        key={JSON.stringify(toSearchFilters(filters))}
+        loading={loading}
+        query={query}
+        reelGrid={filters.type === "shorts"}
+      />
+    </>
+  );
 
   if (Platform.isTV) {
     return (
-      <SearchBarScreen
-        error={error}
-        filterBar={filterBar}
-        filtered={filtered}
-        fetchMore={fetchMore}
-        hints={hints}
-        items={parsedSearchResults}
-        loading={loading}
-        performSearch={performSearch}
-        query={query}
-      />
+      <SearchBarScreen hints={hints} performSearch={performSearch}>
+        {results}
+      </SearchBarScreen>
     );
   }
 
@@ -230,15 +241,7 @@ export default function SearchScreen() {
         // The native search bar overlays the list on iOS.
         Platform.OS === "ios" ? {paddingTop: 100} : undefined,
       ]}>
-      {filterBar}
-      <SearchResultFeed
-        error={error}
-        filtered={filtered}
-        fetchMore={fetchMore}
-        items={parsedSearchResults}
-        loading={loading}
-        query={query}
-      />
+      {results}
     </View>
   );
 }

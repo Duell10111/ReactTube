@@ -1,5 +1,8 @@
 import type {Types} from "youtubei.js";
 
+import type {HorizontalData} from "@/extraction/ShelfExtraction";
+import type {ElementData} from "@/extraction/Types";
+
 export type SearchTypeFilter =
   | "all"
   | "video"
@@ -119,4 +122,21 @@ export function toSearchFilters(
   }
 
   return filters;
+}
+
+/**
+ * The results to show for a type. YouTube splits shorts over several shelves
+ * and adds shelves of long videos between them, so the shorts filter joins the
+ * shorts into one grid and drops the rest.
+ */
+export function arrangeSearchResults(
+  items: (ElementData | HorizontalData)[],
+  type: SearchTypeFilter,
+): (ElementData | HorizontalData)[] {
+  if (type !== "shorts") {
+    return items;
+  }
+  return items
+    .flatMap(item => ("parsedData" in item ? item.parsedData : [item]))
+    .filter(item => item.type === "reel");
 }

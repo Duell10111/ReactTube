@@ -1,23 +1,16 @@
 import React, {useCallback, useState} from "react";
 import {ScrollView, StyleSheet, TextInput, View} from "react-native";
 
-import {SearchResultFeed} from "@/components/search/SearchResultFeed";
 import {useTranslation} from "@/localization";
 import {Chip} from "@/ui/components";
-import type {FeedItem} from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 import {useTVOverscanInsets} from "@/ui/tv/useTVOverscanInsets";
 
 interface SearchBarScreenProps {
-  items: FeedItem[];
   hints: string[];
-  query: string;
-  loading: boolean;
-  error: unknown;
-  filtered: boolean;
-  filterBar: React.ReactNode;
   performSearch(text: string): void;
-  fetchMore(): Promise<unknown>;
+  /** The filters and results shown below the search field. */
+  children: React.ReactNode;
 }
 
 /**
@@ -27,14 +20,8 @@ interface SearchBarScreenProps {
  */
 export function SearchBarScreen({
   hints,
-  items,
-  query,
-  loading,
-  error,
-  filtered,
-  filterBar,
   performSearch,
-  fetchMore,
+  children,
 }: SearchBarScreenProps) {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -104,17 +91,7 @@ export function SearchBarScreen({
           ))}
         </ScrollView>
       ) : null}
-      <View style={styles.container}>
-        {filterBar}
-        <SearchResultFeed
-          error={error}
-          fetchMore={fetchMore}
-          filtered={filtered}
-          items={items}
-          loading={loading}
-          query={query}
-        />
-      </View>
+      <View style={styles.container}>{children}</View>
     </View>
   );
 }

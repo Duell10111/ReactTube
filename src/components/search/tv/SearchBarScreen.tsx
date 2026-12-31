@@ -2,33 +2,20 @@ import React, {useEffect} from "react";
 import {StyleSheet, TVEventControl, View} from "react-native";
 import {RnNativeSearchBarView} from "rn-native-search-bar";
 
-import {SearchResultFeed} from "@/components/search/SearchResultFeed";
 import {useTranslation} from "@/localization";
-import type {FeedItem} from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 
 interface SearchBarScreenProps {
-  items: FeedItem[];
   hints: string[];
-  query: string;
-  loading: boolean;
-  error: unknown;
-  filtered: boolean;
-  filterBar: React.ReactNode;
   performSearch(text: string): void;
-  fetchMore(): Promise<unknown>;
+  /** The filters and results shown below the search field. */
+  children: React.ReactNode;
 }
 
 export function SearchBarScreen({
   hints,
-  items,
-  query,
-  loading,
-  error,
-  filtered,
-  filterBar,
   performSearch,
-  fetchMore,
+  children,
 }: SearchBarScreenProps) {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
@@ -49,17 +36,7 @@ export function SearchBarScreen({
         onSearchTextEditEndedEvent={event => {
           performSearch(event.nativeEvent.text);
         }}>
-        <View style={styles.container}>
-          {filterBar}
-          <SearchResultFeed
-            error={error}
-            fetchMore={fetchMore}
-            filtered={filtered}
-            items={items}
-            loading={loading}
-            query={query}
-          />
-        </View>
+        <View style={styles.container}>{children}</View>
       </RnNativeSearchBarView>
     </View>
   );

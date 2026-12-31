@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  arrangeSearchResults,
   availableFilterGroups,
   countActiveFilters,
   defaultSearchFilters,
@@ -64,4 +65,20 @@ test("filters a type does not support are neither sent nor counted", () => {
     assert.deepEqual(availableFilterGroups(type), ["sort"]);
   }
   assert.equal(hasActiveFilters(select({type: "shorts"})), true);
+});
+
+test("the shorts filter joins shorts from all shelves and drops the rest", () => {
+  const short = id => ({id, type: "reel"});
+  const items = [
+    {id: "shelf-1", parsedData: [short("a"), short("b")]},
+    {id: "shelf-2", parsedData: [{id: "long", type: "video"}]},
+    {id: "video", type: "video"},
+    {id: "shelf-3", parsedData: [short("c")]},
+  ];
+
+  assert.deepEqual(
+    arrangeSearchResults(items, "shorts").map(item => item.id),
+    ["a", "b", "c"],
+  );
+  assert.equal(arrangeSearchResults(items, "all"), items);
 });

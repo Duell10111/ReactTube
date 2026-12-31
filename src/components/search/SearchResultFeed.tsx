@@ -10,6 +10,8 @@ export interface SearchResultFeedProps {
   error: unknown;
   /** Whether filters narrow the results, which the empty state points out. */
   filtered?: boolean;
+  /** Whether only shorts are expected, for the shape of the skeleton. */
+  reelGrid?: boolean;
   fetchMore: () => Promise<unknown>;
 }
 
@@ -23,6 +25,7 @@ export function SearchResultFeed({
   loading,
   error,
   filtered = false,
+  reelGrid = false,
   fetchMore,
 }: SearchResultFeedProps) {
   const {t} = useTranslation();
@@ -46,6 +49,7 @@ export function SearchResultFeed({
       items={items}
       loading={loading}
       onEndReached={fetchMore}
+      reelGrid={reelGrid}
       testID={"search-feed"}
     />
   );
