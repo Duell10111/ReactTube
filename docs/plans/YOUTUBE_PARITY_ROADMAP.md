@@ -49,8 +49,8 @@ Watch-Übertragung, deutsche und englische Oberfläche.
 - **Verlauf verwalten:** einzelne Einträge entfernen, ganzen Verlauf löschen,
   Verlauf pausieren. Heute gibt es nur Suche und Filter.
 - **Suchfilter für Videos:** Upload-Datum, Dauer, Typ (Video, Kanal, Playlist,
-  Live), Sortierung. Bisher nur in der Musiksuche
-  (`MusicSearchFilterHeader.tsx`).
+  Live), Sortierung. Umgesetzt in `SearchFilterBar.tsx`; YouTube bietet nur noch
+  Relevanz und Beliebtheit als Sortierung an, nicht mehr das Upload-Datum.
 - **Kanal-Tabs vervollständigen:** Community-Beiträge, Live, Podcasts, Shorts
   prüfen.
 - **Mehrere Konten / Kontowechsel:** Wechsel zwischen Brand-Kanälen eines

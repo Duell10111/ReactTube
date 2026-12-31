@@ -8,6 +8,8 @@ export interface SearchResultFeedProps {
   query: string;
   loading: boolean;
   error: unknown;
+  /** Whether filters narrow the results, which the empty state points out. */
+  filtered?: boolean;
   fetchMore: () => Promise<unknown>;
 }
 
@@ -20,6 +22,7 @@ export function SearchResultFeed({
   query,
   loading,
   error,
+  filtered = false,
   fetchMore,
 }: SearchResultFeedProps) {
   const {t} = useTranslation();
@@ -28,7 +31,13 @@ export function SearchResultFeed({
   return (
     <MediaFeed
       emptyMessage={
-        searched ? t("search.noResults.message") : t("search.empty.message")
+        searched
+          ? t(
+              filtered
+                ? "search.noResults.filtered"
+                : "search.noResults.message",
+            )
+          : t("search.empty.message")
       }
       emptyTitle={
         searched ? t("search.noResults.title") : t("search.empty.title")

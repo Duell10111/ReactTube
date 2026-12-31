@@ -13,6 +13,8 @@ interface SearchBarScreenProps {
   query: string;
   loading: boolean;
   error: unknown;
+  filtered: boolean;
+  filterBar: React.ReactNode;
   performSearch(text: string): void;
   fetchMore(): Promise<unknown>;
 }
@@ -23,6 +25,8 @@ export function SearchBarScreen({
   query,
   loading,
   error,
+  filtered,
+  filterBar,
   performSearch,
   fetchMore,
 }: SearchBarScreenProps) {
@@ -46,9 +50,11 @@ export function SearchBarScreen({
           performSearch(event.nativeEvent.text);
         }}>
         <View style={styles.container}>
+          {filterBar}
           <SearchResultFeed
             error={error}
             fetchMore={fetchMore}
+            filtered={filtered}
             items={items}
             loading={loading}
             query={query}
