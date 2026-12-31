@@ -79,6 +79,37 @@ export function SettingsSelectorItem({
   );
 }
 
+/**
+ * A row that is switched on and off on its own. The empty box tells it apart
+ * from rows that open another screen, and the whole row keeps the TV focus.
+ */
+export function SettingsToggleItem({
+  onPress,
+  label,
+  subtitle,
+  selected,
+}: PropsSelectorItem) {
+  const {theme} = useAppTheme();
+
+  return (
+    <RowWrapper>
+      <AppListItem
+        onPress={onPress}
+        selected={selected}
+        subtitle={subtitle}
+        title={label}
+        trailing={
+          <Feather
+            color={theme.colors.textSecondary}
+            name={selected ? "check-square" : "square"}
+            size={20}
+          />
+        }
+      />
+    </RowWrapper>
+  );
+}
+
 interface PropsStandaloneSelectorItem {
   onPress?: () => void;
   icon: string;

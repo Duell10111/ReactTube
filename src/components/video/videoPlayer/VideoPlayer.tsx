@@ -126,12 +126,6 @@ interface VideoPlayerProps<T> {
   videoID: string;
 }
 
-const sponsorSeekReplacement = (seconds: number) => {
-  console.warn(
-    "Provided VideoPlayer ref does not contain seek function. Providing NOOP",
-  );
-};
-
 const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
   (
     {
@@ -438,7 +432,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       [],
     );
 
-    const {scrubTime} = useTVSeekControl({
+    const {scrubTime, noteSeek} = useTVSeekControl({
       seekerFocused: seekerFocus,
       active: remoteActive,
       duration,
@@ -516,11 +510,15 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       };
     }, []);
 
-    useSponsorBlock(
-      props.videoID,
-      currentTime,
-      _videoRef.current?.seek ?? sponsorSeekReplacement,
+    const skipSegment = useCallback(
+      (seconds: number) => {
+        noteSeek(seconds);
+        seekVideo(seconds);
+      },
+      [noteSeek, seekVideo],
     );
+
+    useSponsorBlock(props.videoID, currentTime, duration, skipSegment);
 
     const {
       speed,

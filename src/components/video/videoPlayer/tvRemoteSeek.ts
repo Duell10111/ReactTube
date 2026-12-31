@@ -183,6 +183,22 @@ export function createRemoteSeekInterpreter(
   };
 }
 
+export interface SeekTarget {
+  time: number;
+  at: number;
+}
+
+/** Where the next seek starts: a just-requested target, else the player. */
+export function getSeekBaseSeconds(
+  lastTarget: SeekTarget | undefined,
+  currentTime: number,
+  now: number,
+): number {
+  return lastTarget && now - lastTarget.at < TV_SEEK_CHAIN_WINDOW_MS
+    ? lastTarget.time
+    : currentTime;
+}
+
 /** Clamps a seek target to the playable range of the video. */
 export function clampSeekTime(seconds: number, duration: number): number {
   if (!Number.isFinite(seconds) || seconds < 0) {

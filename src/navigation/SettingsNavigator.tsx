@@ -11,6 +11,7 @@ import ChannelSelectorScreen from "@/components/settings/screens/ChannelSelector
 import DownloadSettingsScreen from "@/components/settings/screens/DownloadSettings";
 import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/LoudnessNormalizationSelector";
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
+import SponsorBlockSettingsScreen from "@/components/settings/screens/SponsorBlockSettings";
 import TrackingSelector from "@/components/settings/screens/TrackingSelector";
 import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSelector";
 import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
@@ -26,6 +27,7 @@ export type SettingsStackParamList = {
   PlayerResolutionSelector: undefined;
   VideoQualitySelector: undefined;
   TrackingSelector: undefined;
+  SponsorBlockSettings: undefined;
   LoudnessNormalizationSelector: undefined;
   PlaybackDiagnostics: undefined;
   ChannelSelector: undefined;
@@ -88,6 +90,11 @@ export default function SettingsNavigator() {
         name={"TrackingSelector"}
         component={TrackingSelector}
         options={{title: t("settings.historyEnabled")}}
+      />
+      <Stack.Screen
+        name={"SponsorBlockSettings"}
+        component={SponsorBlockSettingsScreen}
+        options={{title: t("settings.sponsorBlock")}}
       />
       <Stack.Screen
         name={"LoudnessNormalizationSelector"}

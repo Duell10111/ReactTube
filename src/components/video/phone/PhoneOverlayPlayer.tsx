@@ -35,6 +35,7 @@ import {
   SeekDirection,
   formatPlaybackTime,
   getChainSeekTarget,
+  getRebasedChainOrigin,
   getFullscreenSwipe,
   getTapZone,
   initialTapState,
@@ -307,7 +308,18 @@ const PhoneOverlayPlayer = forwardRef<
       }
     }, [minimized]);
 
-    useSponsorBlock(videoID, currentTime, seek);
+    const skipSegment = useCallback(
+      (seconds: number) => {
+        const {chain} = tapState.current;
+        if (chain) {
+          chainOrigin.current = getRebasedChainOrigin(chain, seconds);
+        }
+        seek(seconds);
+      },
+      [seek],
+    );
+
+    useSponsorBlock(videoID, currentTime, duration, skipSegment);
 
     // An end card that opens a channel pushes it above the still mounted
     // player, which has to stop then, as on TV.
