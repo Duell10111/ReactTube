@@ -84,6 +84,7 @@ interface PropsToggleItem extends PropsSelectorItem {
   value?: string;
   /** Feather icon for the state; a checkbox when left out. */
   iconName?: React.ComponentProps<typeof Feather>["name"];
+  leading?: React.ReactNode;
 }
 
 /**
@@ -97,6 +98,7 @@ export function SettingsToggleItem({
   selected,
   value,
   iconName = selected ? "check-square" : "square",
+  leading,
 }: PropsToggleItem) {
   const {theme} = useAppTheme();
 
@@ -107,6 +109,7 @@ export function SettingsToggleItem({
         selected={selected}
         subtitle={subtitle}
         title={label}
+        leading={leading}
         trailingText={value}
         trailing={
           <Feather

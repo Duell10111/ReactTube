@@ -6,11 +6,13 @@ import {
   activeSponsorBlockCategories,
   findSegmentOffer,
   findSegmentSkip,
+  getSegmentMarks,
   isOfferVisible,
   isUndoVisible,
   parseSkipSegments,
   sponsorBlockMode,
   sponsorBlockUrl,
+  type SegmentMark,
   type SkipSegment,
 } from "./sponsorBlockModel";
 
@@ -42,14 +44,15 @@ export interface SponsorBlockPrompt {
 
 /**
  * Skips the segment categories chosen in the settings during playback, and
- * offers a button for those the user wants to be asked about.
+ * offers a button for those the user wants to be asked about. `marks` shows
+ * the segments on the seek bar.
  */
 export function useSponsorBlock(
   videoID: string,
   currentTime: number,
   duration: number,
   seek: (seconds: number) => void,
-): {prompt?: SponsorBlockPrompt} {
+): {prompt?: SponsorBlockPrompt; marks: SegmentMark[]} {
   const {t} = useTranslation();
   const {appSettings} = useAppData();
   // Remembers which video the segments belong to, so those of the previous
@@ -107,6 +110,10 @@ export function useSponsorBlock(
           )
         : [],
     [categories, loaded, videoID],
+  );
+  const marks = useMemo(
+    () => getSegmentMarks(segments, duration),
+    [duration, segments],
   );
   const autoSegments = useMemo(
     () =>
@@ -186,5 +193,5 @@ export function useSponsorBlock(
       },
     };
   }
-  return {prompt};
+  return {prompt, marks};
 }

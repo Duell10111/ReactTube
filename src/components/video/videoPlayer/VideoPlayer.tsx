@@ -541,7 +541,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       [noteSeek, seekVideo],
     );
 
-    const {prompt} = useSponsorBlock(
+    const {prompt, marks} = useSponsorBlock(
       props.videoID,
       currentTime,
       duration,
@@ -633,6 +633,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
             panHandlers={seekPanResponder}
             showTimeRemaining={false}
             duration={duration}
+            segmentMarks={marks}
             currentTime={displayedTime}
             showDuration
             bottomContainer={bottomContainer}

@@ -6,10 +6,12 @@ import {
   cycleSponsorBlockCategory,
   findSegmentOffer,
   findSegmentSkip,
+  getSegmentMarks,
   isOfferVisible,
   isUndoVisible,
   parseSkipSegments,
   SPONSOR_BLOCK_CATEGORIES,
+  SPONSOR_BLOCK_COLORS,
   sponsorBlockUrl,
 } from "../src/utils/sponsorBlockModel.ts";
 
@@ -172,4 +174,17 @@ test("a skip can be undone shortly after it landed", () => {
   assert.equal(isUndoVisible(60, 59.8), true);
   assert.equal(isUndoVisible(60, 64), true);
   assert.equal(isUndoVisible(60, 65), false);
+});
+
+test("segments are marked on the seek bar, cut at the end of the video", () => {
+  const segments = parseSkipSegments([
+    entry("intro", 0, 50, "intro"),
+    entry("ad", 150, 210),
+    entry("beyond", 205, 220),
+  ]);
+  assert.deepEqual(getSegmentMarks(segments, 200), [
+    {id: "intro", start: 0, width: 0.25, color: SPONSOR_BLOCK_COLORS.intro},
+    {id: "ad", start: 0.75, width: 0.25, color: SPONSOR_BLOCK_COLORS.sponsor},
+  ]);
+  assert.deepEqual(getSegmentMarks(segments, 0), []);
 });

@@ -1,6 +1,6 @@
 # Plan: Einstellungen für SponsorBlock (Issue #172)
 
-Stand: 2026-12-31. Status: Phase 1 und 2 umgesetzt, Phase 3 offen.
+Stand: 2026-12-31. Status: Phase 1 bis 3 umgesetzt.
 
 ## Ziel
 
@@ -89,9 +89,13 @@ für niemanden etwas. Nur `actionType=skip`; `mute`, `full`, `poi_highlight` und
   Steuerung sichtbar ist, löst OK ihn aus. Das läuft über das
   Fernbedienungs-Event, weil die ausgeblendete Leiste keinen `onPress` bekommt.
 
-### Phase 3 (optional)
+### Phase 3: Zeitleiste und Player-Menü
 
-Segmente farbig auf der Zeitleiste; Kategorien direkt im Player-Menü ändern.
+- Aktive Segmente sind auf der Zeitleiste in den Farben der
+  SponsorBlock-Browsererweiterung markiert, auf dem Phone nur bei sichtbarer
+  Steuerung.
+- Kategorien lassen sich im Player-Menü ändern und wirken sofort im laufenden
+  Video. Einstellungen und Player-Menüs teilen sich `SponsorBlockItems.tsx`.
 
 ## Tests
 

@@ -22,6 +22,19 @@ export const SPONSOR_BLOCK_CATEGORIES = [
 
 export type SponsorBlockCategory = (typeof SPONSOR_BLOCK_CATEGORIES)[number];
 
+/** The colours the SponsorBlock browser extension marks categories with. */
+export const SPONSOR_BLOCK_COLORS: Record<SponsorBlockCategory, string> = {
+  sponsor: "#00D400",
+  selfpromo: "#FFFF00",
+  interaction: "#CC00FF",
+  intro: "#00FFFF",
+  outro: "#0202ED",
+  preview: "#008FD6",
+  hook: "#395699",
+  filler: "#7300FF",
+  music_offtopic: "#FF9900",
+};
+
 /** What happens to a category, in the order a press on its row cycles. */
 export const SPONSOR_BLOCK_MODES = ["off", "auto", "ask"] as const;
 
@@ -223,4 +236,37 @@ export function isUndoVisible(target: number, time: number): boolean {
     time >= target - SEEK_TOLERANCE_SECONDS &&
     time < target + UNDO_VISIBLE_SECONDS
   );
+}
+
+/** A segment on the seek bar, as fractions of its width. */
+export interface SegmentMark {
+  id: string;
+  start: number;
+  width: number;
+  color: string;
+}
+
+/** Where the segments lie on the seek bar; empty until the length is known. */
+export function getSegmentMarks(
+  segments: readonly SkipSegment[],
+  duration: number,
+): SegmentMark[] {
+  if (!(duration > 0)) {
+    return [];
+  }
+  return segments.flatMap(segment => {
+    // Submitted times can reach slightly past the end of the video.
+    const start = Math.max(0, segment.start) / duration;
+    const end = Math.min(segment.end, duration) / duration;
+    return end > start
+      ? [
+          {
+            id: segment.id,
+            start,
+            width: end - start,
+            color: SPONSOR_BLOCK_COLORS[segment.category],
+          },
+        ]
+      : [];
+  });
 }

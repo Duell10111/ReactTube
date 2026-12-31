@@ -319,7 +319,7 @@ const PhoneOverlayPlayer = forwardRef<
       [seek],
     );
 
-    const {prompt} = useSponsorBlock(
+    const {prompt, marks} = useSponsorBlock(
       videoID,
       currentTime,
       duration,
@@ -940,6 +940,7 @@ const PhoneOverlayPlayer = forwardRef<
             fullscreen={fullscreen}
             insetLeft={insets.left}
             insetRight={insets.right}
+            marks={marks}
             onScrub={setScrubTime}
             onSeek={seekFromBar}
             scrubTime={scrubTime}

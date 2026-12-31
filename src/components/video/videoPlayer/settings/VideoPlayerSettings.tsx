@@ -43,6 +43,11 @@ export function VideoPlayerSettings() {
       screen: "VideoPlayerSubtitles" as const,
       iconName: "closed-caption" as const,
     },
+    {
+      title: t("settings.sponsorBlock"),
+      screen: "VideoPlayerSponsorBlock" as const,
+      iconName: "skip-next" as const,
+    },
   ];
 
   const renderItem = ({item}: {item: (typeof options)[number]}) => {

@@ -20,6 +20,8 @@ import useAnimatedBottomControls from "./hooks/useAnimatedBottomControls";
 import {useAnimations} from "./hooks/useAnimations";
 import {calculateTime} from "./utils";
 
+import type {SegmentMark} from "@/utils/sponsorBlockModel";
+
 interface BottomControlsProps {
   animations: ReturnType<typeof useAnimations>;
   panHandlers: PanResponderInstance;
@@ -44,6 +46,8 @@ interface BottomControlsProps {
   showTimeRemaining: boolean;
   currentTime: number;
   duration: number;
+  /** SponsorBlock segments on the seek bar. */
+  segmentMarks: SegmentMark[];
 
   // Container
   bottomContainer: React.ReactNode;
@@ -74,6 +78,7 @@ export default function BottomControls({
   restoreFocusOnHide,
   currentTime,
   duration,
+  segmentMarks,
   bottomContainer,
   metadata,
   resolution,
@@ -131,6 +136,7 @@ export default function BottomControls({
       seekerPanHandlers={panHandlers}
       setSeekerWidth={setSeekerWidth}
       handleRef={seekbarHandleRef}
+      marks={segmentMarks}
       onPress={onSeekbarPress}
       onFocus={() => {
         // console.log("Seekder focus");
