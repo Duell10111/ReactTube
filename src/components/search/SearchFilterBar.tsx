@@ -114,7 +114,8 @@ export function SearchFilterBar({filters, onChange}: SearchFilterBarProps) {
               onChange={onChange}
             />
           ))}
-          {hasActiveFilters(filters) ? (
+          {/* On TV it stays, because removing the focused chip loses the focus. */}
+          {Platform.isTV || hasActiveFilters(filters) ? (
             <ChipRow edge={edge}>
               <Chip
                 label={t("search.filter.reset")}
