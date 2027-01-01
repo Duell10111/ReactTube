@@ -1,3 +1,4 @@
+/* global Response, URL */
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -6,9 +7,11 @@ import {
   formatCountdown,
   formatUserCode,
   isPendingLoginValid,
+  isRejectedSignIn,
   secondsUntilExpiry,
   toDisplayUrl,
   toPendingLogin,
+  withCancellableLogin,
 } from "../src/utils/accountLogin.ts";
 
 const NOW = 1_700_000_000_000;
@@ -114,4 +117,47 @@ test("sign-in failures are classified from youtubei.js OAuth2 errors", () => {
     "unknown",
   );
   assert.equal(classifyLoginFailure(undefined), "unknown");
+});
+
+test("only answers that reject the tokens ask for a new sign-in", () => {
+  for (const message of [
+    "Failed to refresh access token: 400",
+    "Failed to refresh access token: 401",
+    "Request to https://youtube.com/x failed with status code 401",
+  ]) {
+    assert.equal(isRejectedSignIn(new Error(message)), true, message);
+  }
+  for (const message of [
+    "Failed to refresh access token: 503",
+    "Request to https://youtube.com/x failed with status code 400",
+    "Network request failed",
+  ]) {
+    assert.equal(isRejectedSignIn(new Error(message)), false, message);
+  }
+  assert.equal(isRejectedSignIn(undefined), false);
+});
+
+test("a cancelled sign-in stops polling without redeeming the code", async () => {
+  const requested = [];
+  let cancelled = false;
+  const fetchFunction = withCancellableLogin(
+    async input => {
+      requested.push(String(input));
+      return new Response("{}");
+    },
+    () => cancelled,
+  );
+  const tokenUrl = new URL("https://www.youtube.com/o/oauth2/token");
+
+  await fetchFunction(tokenUrl, {method: "POST"});
+  assert.equal(requested.length, 1);
+
+  cancelled = true;
+  const response = await fetchFunction(tokenUrl, {method: "POST"});
+  // youtubei.js ends its polling on this answer.
+  assert.deepEqual(await response.json(), {error: "access_denied"});
+  assert.equal(requested.length, 1);
+
+  await fetchFunction("https://www.youtube.com/youtubei/v1/browse");
+  assert.equal(requested.length, 2);
 });

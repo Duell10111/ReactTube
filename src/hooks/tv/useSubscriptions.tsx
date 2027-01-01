@@ -7,6 +7,7 @@ import {
   parseSubscribedChannels,
   SubscribedChannel,
 } from "@/extraction/subscribedChannels";
+import {rememberSubscriptionsFeed} from "@/notifications/newVideoCheck";
 import Logger from "@/utils/Logger";
 import {YTNodes, YTTV} from "@/utils/Youtube";
 
@@ -59,6 +60,7 @@ export default function useSubscriptions() {
           // continuations and filtered pages carry none.
           if (!channel) {
             setChannels(parseSubscribedChannels(value.channels));
+            rememberSubscriptionsFeed(value);
           }
         })
         .catch(reason => {

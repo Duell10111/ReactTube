@@ -92,6 +92,15 @@
       "./plugins/android/withPictureInPicture.js",
       "./plugins/ios/withStripVlcBitcode.js",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android/notification_icon.png",
+          "color": "#7C83FD",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-background-task",
+      [
         "./plugins/ios/withSiri.js",
         {
           "enabled": true

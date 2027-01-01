@@ -3,10 +3,11 @@ import {
   createNativeStackNavigator,
   NativeStackNavigationProp,
 } from "@react-navigation/native-stack";
-import React from "react";
+import React, {useCallback, useEffect, useRef} from "react";
 import {Platform} from "react-native";
 
 import SettingsNavigator, {SettingsStackParamList} from "./SettingsNavigator";
+import {navigationRef} from "./navigationRef";
 
 import {VideoMenuScreen} from "@/components/general/VideoMenu";
 import {PlaylistManagerContextMenu} from "@/components/playlists/tv/PlaylistManagerContextMenu";
@@ -19,6 +20,7 @@ import {VideoPlayerSettings} from "@/components/video/videoPlayer/settings/Video
 import {VideoPlayerSpeed} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
 import {VideoPlayerSponsorBlock} from "@/components/video/videoPlayer/settings/VideoPlayerSponsorBlock";
 import {VideoPlayerSubtitles} from "@/components/video/videoPlayer/settings/VideoPlayerSubtitles";
+import {useAccountContext} from "@/context/AccountContext";
 import {opensInVideoSession} from "@/context/videoSessionModel";
 import {ElementData} from "@/extraction/Types";
 import type {SubscribedChannel} from "@/extraction/subscribedChannels";
@@ -43,13 +45,18 @@ import {MusicPlaylistScreen} from "@/screens/phone/MusicPlaylistScreen";
 import {MusicSearchScreen} from "@/screens/phone/MusicSearchScreen";
 import VideoScreenWrapper from "@/screens/phone/VideoScreenWrapper";
 import {WatchLibraryScreen} from "@/screens/phone/WatchLibraryScreen";
+import {LaunchAccountScreen} from "@/screens/tv/LaunchAccountScreen";
 import TVVideoScreenWrapper from "@/screens/tv/VideoScreenWrapper";
+import type {PrimaryRouteName} from "@/ui/navigation/destinations";
 import {useAppTheme} from "@/ui/theme";
 import {YTNodes} from "@/utils/Youtube";
 
 export type RootStackParamList = {
   LoadingScreen: undefined;
-  Home: undefined;
+  /** TV only: asks who is watching before any other screen exists. */
+  LaunchAccountScreen: undefined;
+  /** `screen` picks a tab of the phone and tablet tab bar. */
+  Home: {screen: PrimaryRouteName} | undefined;
   VideoScreen: {
     videoId: string;
     navEndpoint?: YTNodes.NavigationEndpoint;
@@ -100,6 +107,22 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootStackNavigator() {
   const {init} = useAppInit();
+  const {launchChoicePending, finishLaunchChoice} = useAccountContext();
+  const openAccountsRef = useRef(false);
+
+  const manageAccounts = useCallback(() => {
+    openAccountsRef.current = true;
+    finishLaunchChoice();
+  }, [finishLaunchChoice]);
+
+  useEffect(() => {
+    // The account list exists only once the question is gone.
+    if (!launchChoicePending && openAccountsRef.current) {
+      openAccountsRef.current = false;
+      navigationRef.navigate("LoginScreen");
+    }
+  }, [launchChoicePending]);
+
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
@@ -111,6 +134,12 @@ export default function RootStackNavigator() {
           component={LoadingScreen}
           options={{headerShown: false}}
         />
+      ) : launchChoicePending ? (
+        <Stack.Screen
+          name={"LaunchAccountScreen"}
+          options={{headerShown: false}}>
+          {() => <LaunchAccountScreen onManageAccounts={manageAccounts} />}
+        </Stack.Screen>
       ) : (
         <>
           <Stack.Screen

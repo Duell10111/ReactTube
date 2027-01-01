@@ -112,8 +112,7 @@ function PreparedShort({
     // Shown at once; the next progress event confirms it.
     setPosition(previous => ({...previous, current: seconds}));
   }, []);
-  const {loginData} = useAccountContext();
-  const signedIn = loginData.accounts.length > 0;
+  const {signedIn} = useAccountContext();
   const {save} = usePlaylistManagerContext();
   const {subscribe, unsubscribe} = useChannelManager();
   const [subscribed, setSubscribed] = useState(false);

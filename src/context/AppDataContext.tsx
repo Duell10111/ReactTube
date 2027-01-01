@@ -4,6 +4,7 @@ import {createMMKV} from "react-native-mmkv";
 import type {UILanguage} from "@/localization/types";
 import type {PlayerResolutionType} from "@/utils/PlayerResolution";
 import type {VideoQuality} from "@/utils/VideoQuality";
+import type {LaunchAccount} from "@/utils/accountStore";
 import type {LoudnessNormalizationMode} from "@/utils/music/LoudnessNormalization";
 import type {SponsorBlockCategoryModes} from "@/utils/sponsorBlockModel";
 
@@ -79,6 +80,16 @@ export interface AppSettings {
   siriPlaybackEnabled?: boolean;
   /** Donates played tracks to Siri. Opt-in; donations stay on the device. */
   siriDonationsEnabled?: boolean;
+  /**
+   * Notifies about new videos of subscribed channels (phone and tablet).
+   * Opt-in, because it needs a permission and checks in the background.
+   */
+  newVideoNotificationsEnabled?: boolean;
+  /**
+   * Which account a TV starts with when several are stored. Unset means
+   * asking; otherwise "last" or an account id, see `LaunchAccount`.
+   */
+  launchAccount?: LaunchAccount;
   /** Sort order of the download list in the Apple Watch screen. */
   watchLibraryDownloadSort?: "added" | "name" | "size";
 }
@@ -98,7 +109,8 @@ const context = createContext<AppDataContext>(defaultContext);
 
 // TODO: Add concrete implementation for Android
 
-function getSettings() {
+/** The stored settings, for code that runs without the React tree. */
+export function getSettings() {
   // if (Platform.OS === "android") {
   //   return undefined;
   // }

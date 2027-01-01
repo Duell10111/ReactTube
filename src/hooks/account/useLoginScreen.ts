@@ -8,28 +8,40 @@ import {secondsUntilExpiry} from "@/utils/accountLogin";
 
 /**
  * Drives the sign-in screen: requests a device code as soon as the screen
- * opens signed out, counts down its lifetime, and returns to the previous
+ * opens without any account, counts down its lifetime, and returns to the previous
  * screen once the sign-in went through.
  */
 export default function useLoginScreen() {
   const account = useAccountContext();
   const youtube = useYoutubeTVContext();
   const navigation = useNavigation<RootNavProp>();
-  const signedIn = account.loginData.accounts.length > 0;
-  const {login, loginStatus, qrCode, loadChannels} = account;
+  const {
+    accounts,
+    cancelLogin,
+    signedIn,
+    login,
+    loginStatus,
+    qrCode,
+    loadChannels,
+  } = account;
+  const hasAccounts = accounts.length > 0;
 
   // Request a code right away instead of asking for an extra button press.
   // Only once per visit: after a failure the user retries explicitly.
   const autoStartedRef = useRef(false);
   useEffect(() => {
-    if (autoStartedRef.current || signedIn || !youtube) {
+    if (autoStartedRef.current || hasAccounts || !youtube) {
       return;
     }
     autoStartedRef.current = true;
     if (loginStatus === "idle" || loginStatus === "error") {
       login();
     }
-  }, [login, loginStatus, signedIn, youtube]);
+  }, [hasAccounts, login, loginStatus, youtube]);
+
+  // Leaving the screen abandons the sign-in; confirming the code later must
+  // not switch the account out of nowhere.
+  useEffect(() => cancelLogin, [cancelLogin]);
 
   // Leave the screen once a sign-in started here has completed.
   const wasSignedInRef = useRef(signedIn);
@@ -40,7 +52,7 @@ export default function useLoginScreen() {
     wasSignedInRef.current = signedIn;
   }, [navigation, signedIn]);
 
-  // Signed in, the screen shows which account and channel are in use.
+  // Refreshes the profile and tells whether there are channels to choose.
   useEffect(() => {
     if (signedIn && youtube?.session.logged_in) {
       loadChannels();
@@ -64,9 +76,7 @@ export default function useLoginScreen() {
 
   return {
     ...account,
-    signedIn,
     sessionReady: !!youtube,
     secondsLeft,
-    activeChannel: account.channels?.find(channel => channel.selected),
   };
 }

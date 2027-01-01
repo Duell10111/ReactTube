@@ -22,10 +22,9 @@ const LOGGER = Logger.extend("MUSIC_LIBRARY");
  */
 export default function useMusicLibrary() {
   const youtube = useYoutubeTVContext();
-  const {loginData, loginSuccess} = useAccountContext();
+  const {signedIn, loginSuccess} = useAccountContext();
   const {playlists, fetchPlaylists, fetchMorePlaylists} = usePlaylistManager();
   const {t} = useTranslation();
-  const signedIn = loginData.accounts.length > 0;
 
   // `session.logged_in` is a plain property and does not re-render, so the
   // account state drives the refetch: the library may first be requested

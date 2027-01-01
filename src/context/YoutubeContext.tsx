@@ -36,6 +36,11 @@ export function useYoutubeTVContext() {
   return useContext(Context).tvSession?.instance;
 }
 
+/** Swaps the signed-in session; undefined outside of the provider. */
+export function useReplaceTVSession() {
+  return useContext(Context).tvSession?.replace;
+}
+
 /**
  * Whether the sessions are still being created or failed to be. Screens use it
  * to tell "still starting" from "cannot reach YouTube".

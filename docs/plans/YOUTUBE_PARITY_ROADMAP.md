@@ -103,7 +103,7 @@ Watch-Übertragung, deutsche und englische Oberfläche.
 | 3   | „Kein Interesse“ und Verlauf verwalten | Kleiner Aufwand, große Wirkung auf den Feed                 | offen                                                                                                                      |
 | 4   | Deep Links und Teilen                  | Macht ReactTube im Alltag zum Ersatz für die offizielle App | offen                                                                                                                      |
 | 5   | Live-Chat und Kommentare schreiben     | Machbarkeit mit der Anmeldung vorher prüfen                 | PR #133 offen                                                                                                              |
-| 6   | Benachrichtigungen                     | Größter Aufwand wegen Hintergrundabruf, besonders unter iOS | offen                                                                                                                      |
+| 6   | Benachrichtigungen                     | Größter Aufwand wegen Hintergrundabruf, besonders unter iOS | umgesetzt (Phone/Tablet, Abruf im Hintergrund ohne Server): [`NEW_VIDEO_NOTIFICATIONS.md`](../NEW_VIDEO_NOTIFICATIONS.md)  |
 
 Die übrigen Punkte aus §2 bis §5 können zwischendurch als kleinere PRs
 umgesetzt werden. Für jedes größere Thema einen eigenen Plan unter

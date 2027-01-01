@@ -167,10 +167,9 @@ export default function usePlaylistImport() {
   const youtube = useYoutubeContext();
   const youtubeTV = useYoutubeTVContext();
   const server = useYTServerPlaylistManager();
-  const {loginData} = useAccountContext();
-  const signedIn =
-    loginData.accounts.length > 0 && !!youtubeTV?.session.logged_in;
-  const accountId = loginData.activeChannel?.pageId ?? "primary";
+  const account = useAccountContext();
+  const signedIn = account.signedIn && !!youtubeTV?.session.logged_in;
+  const accountId = account.accountKey;
   const targets = importTargets(signedIn);
 
   const [state, setState] = useState<ImportState>(() =>

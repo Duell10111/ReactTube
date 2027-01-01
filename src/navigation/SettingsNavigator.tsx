@@ -9,7 +9,9 @@ import SettingsScreen from "../screens/SettingsScreen";
 
 import ChannelSelectorScreen from "@/components/settings/screens/ChannelSelector";
 import DownloadSettingsScreen from "@/components/settings/screens/DownloadSettings";
+import LaunchAccountSelectorScreen from "@/components/settings/screens/LaunchAccountSelector";
 import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/LoudnessNormalizationSelector";
+import NewVideoNotificationSettingsScreen from "@/components/settings/screens/NewVideoNotificationSettings";
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
 import SponsorBlockSettingsScreen from "@/components/settings/screens/SponsorBlockSettings";
 import TrackingSelector from "@/components/settings/screens/TrackingSelector";
@@ -17,6 +19,7 @@ import UILanguageSelectorScreen from "@/components/settings/screens/UILanguageSe
 import VideoQualitySelectorScreen from "@/components/settings/screens/VideoQualitySelector";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
+import {newVideoNotificationsSupported} from "@/notifications/newVideoNotifications";
 import {AppIconButton} from "@/ui/components";
 
 export type SettingsStackParamList = {
@@ -31,8 +34,10 @@ export type SettingsStackParamList = {
   LoudnessNormalizationSelector: undefined;
   PlaybackDiagnostics: undefined;
   ChannelSelector: undefined;
+  LaunchAccountSelector: undefined;
   SiriSettings: undefined;
   DownloadSettings: undefined;
+  NewVideoNotificationSettings: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -106,11 +111,25 @@ export default function SettingsNavigator() {
         component={ChannelSelectorScreen}
         options={{title: t("settings.channel")}}
       />
+      {Platform.isTV ? (
+        <Stack.Screen
+          name={"LaunchAccountSelector"}
+          component={LaunchAccountSelectorScreen}
+          options={{title: t("settings.launchAccount")}}
+        />
+      ) : null}
       {!Platform.isTV ? (
         <Stack.Screen
           name={"DownloadSettings"}
           component={DownloadSettingsScreen}
           options={{title: t("settings.downloads")}}
+        />
+      ) : null}
+      {newVideoNotificationsSupported ? (
+        <Stack.Screen
+          name={"NewVideoNotificationSettings"}
+          component={NewVideoNotificationSettingsScreen}
+          options={{title: t("settings.newVideos")}}
         />
       ) : null}
       {siriSupported ? (

@@ -1,4 +1,4 @@
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {YTTV} from "youtubei.js";
 
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
@@ -44,8 +44,19 @@ export default function useYTServerPlaylistManager() {
   // `onEndReached` fires repeatedly while a page is still loading.
   const loadingContinuation = useRef(false);
 
+  // Another account's playlists must not stay listed, nor arrive late.
+  const youtubeRef = useRef(youtube);
+  youtubeRef.current = youtube;
+  useEffect(() => {
+    playlistFeed.current = undefined;
+    setPlaylists(undefined);
+  }, [youtube]);
+
   const fetchPlaylists = async () => {
     await youtube?.tv.getPlaylists().then(response => {
+      if (youtubeRef.current !== youtube) {
+        return;
+      }
       LOGGER.debug("PLAYLISTS: ", JSON.stringify(response.contents, null, 2));
 
       playlistFeed.current = response;
@@ -65,6 +76,9 @@ export default function useYTServerPlaylistManager() {
     loadingContinuation.current = true;
     try {
       const continuation = await feed.getContinuation();
+      if (playlistFeed.current !== feed) {
+        return;
+      }
       playlistFeed.current = continuation;
       setPlaylists(prevState => {
         if (!continuation.contents) {
