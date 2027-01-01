@@ -1,4 +1,4 @@
-from mitmproxy import http, ctx
+from mitmproxy import http
 from collections import Counter
 hosts = Counter()
 paths = Counter()
