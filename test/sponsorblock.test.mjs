@@ -188,3 +188,8 @@ test("segments are marked on the seek bar, cut at the end of the video", () => {
   ]);
   assert.deepEqual(getSegmentMarks(segments, 0), []);
 });
+
+test("open controls bring the skip button back", () => {
+  assert.equal(isOfferVisible(10, 60), false);
+  assert.equal(isOfferVisible(10, 60, true), true);
+});

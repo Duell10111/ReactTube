@@ -546,13 +546,19 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       currentTime,
       duration,
       skipSegment,
+      showControls,
     );
-    // Only while the controls are hidden: Select has other jobs otherwise.
+    // Select runs the prompt only while the controls are hidden; it has other
+    // jobs otherwise. Open controls offer the skip as a focusable button.
     const shownPrompt =
       showControls || endscreenBrowsing || playbackEnded || !remoteActive
         ? undefined
         : prompt;
     shownPromptRef.current = shownPrompt;
+    const controlsSkipPrompt =
+      showControls && !playbackEnded && prompt?.kind === "skip"
+        ? prompt
+        : undefined;
 
     const {
       speed,
@@ -634,6 +640,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
             showTimeRemaining={false}
             duration={duration}
             segmentMarks={marks}
+            skipPrompt={controlsSkipPrompt}
             currentTime={displayedTime}
             showDuration
             bottomContainer={bottomContainer}

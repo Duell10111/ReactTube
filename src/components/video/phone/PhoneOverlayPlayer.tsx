@@ -324,6 +324,7 @@ const PhoneOverlayPlayer = forwardRef<
       currentTime,
       duration,
       skipSegment,
+      showControls,
     );
 
     // An end card that opens a channel pushes it above the still mounted

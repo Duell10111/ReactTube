@@ -14,12 +14,15 @@ import {SafeAreaView} from "react-native-safe-area-context";
 import BottomContainer from "./BottomContainer";
 import MetadataContainer from "./MetadataContainer";
 import Seekbar from "./Seekbar";
+import SponsorBlockSkipButton from "./SponsorBlockSkipButton";
 import {Timer} from "./Timer";
 import {VideoMetadata} from "./VideoPlayer";
 import useAnimatedBottomControls from "./hooks/useAnimatedBottomControls";
 import {useAnimations} from "./hooks/useAnimations";
 import {calculateTime} from "./utils";
 
+import {useTVOverscanInsets} from "@/ui/tv";
+import type {SponsorBlockPrompt} from "@/utils/SponsorBlockProvider";
 import type {SegmentMark} from "@/utils/sponsorBlockModel";
 
 interface BottomControlsProps {
@@ -48,6 +51,8 @@ interface BottomControlsProps {
   duration: number;
   /** SponsorBlock segments on the seek bar. */
   segmentMarks: SegmentMark[];
+  /** Skip offered while the controls are open. */
+  skipPrompt?: SponsorBlockPrompt;
 
   // Container
   bottomContainer: React.ReactNode;
@@ -79,6 +84,7 @@ export default function BottomControls({
   currentTime,
   duration,
   segmentMarks,
+  skipPrompt,
   bottomContainer,
   metadata,
   resolution,
@@ -91,6 +97,7 @@ export default function BottomControls({
   // strand the remote behind the modal.
   const screenFocused = useIsFocused();
   const canRestoreFocus = restoreFocusOnHide && screenFocused;
+  const overscan = useTVOverscanInsets();
 
   useEffect(() => {
     if (showControls) {
@@ -178,7 +185,23 @@ export default function BottomControls({
           style={[styles.column]}
           imageStyle={[styles.vignette]}>
           <SafeAreaView style={styles.seekBarContainer}>
-            {timerControl}
+            <View style={styles.row}>
+              {timerControl}
+              {skipPrompt ? (
+                <View style={{paddingEnd: overscan.right}}>
+                  <SponsorBlockSkipButton
+                    prompt={skipPrompt}
+                    onFocus={() => {
+                      showBottomContainer.value = false;
+                      resetControlTimeout();
+                    }}
+                    returnFocus={() =>
+                      seekbarHandleRef.current?.requestTVFocus()
+                    }
+                  />
+                </View>
+              ) : null}
+            </View>
             {/* While the controls are hidden, focus stays on the seek bar, so
              * the first press only reveals them instead of moving through
              * controls nobody can see. Left and right always seek here, so
@@ -233,6 +256,7 @@ const _styles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   row: {
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

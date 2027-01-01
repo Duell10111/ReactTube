@@ -52,6 +52,7 @@ export function useSponsorBlock(
   currentTime: number,
   duration: number,
   seek: (seconds: number) => void,
+  controlsVisible: boolean,
 ): {prompt?: SponsorBlockPrompt; marks: SegmentMark[]} {
   const {t} = useTranslation();
   const {appSettings} = useAppData();
@@ -174,7 +175,11 @@ export function useSponsorBlock(
   if (
     offer &&
     sponsorBlockMode(appSettings, offer.category) === "ask" &&
-    isOfferVisible(offerEntry?.enteredAt ?? currentTime, currentTime)
+    isOfferVisible(
+      offerEntry?.enteredAt ?? currentTime,
+      currentTime,
+      controlsVisible,
+    )
   ) {
     prompt = {
       kind: "skip",

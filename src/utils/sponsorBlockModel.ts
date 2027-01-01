@@ -223,11 +223,16 @@ export function findSegmentOffer(
 }
 
 /**
- * Whether the skip button still shows. Counted in video time, so it stays
- * while the video is paused.
+ * Whether the skip button shows. On its own it only stays for a moment,
+ * counted in video time so it remains while paused. Opening the player
+ * controls brings it back for the rest of the segment.
  */
-export function isOfferVisible(enteredAt: number, time: number): boolean {
-  return time < enteredAt + ASK_VISIBLE_SECONDS;
+export function isOfferVisible(
+  enteredAt: number,
+  time: number,
+  controlsVisible = false,
+): boolean {
+  return controlsVisible || time < enteredAt + ASK_VISIBLE_SECONDS;
 }
 
 /** Whether a skip that landed at `target` can still be undone. */
