@@ -1,4 +1,3 @@
-import {useCallback, useState} from "react";
 import {Platform, Settings} from "react-native";
 import {createMMKV} from "react-native-mmkv";
 
@@ -8,7 +7,8 @@ const storage = createMMKV({
   id: "settings-storage",
 });
 
-function getSettings<T>(settingsKey: string) {
+/** Reads settings that are stored as one JSON value. */
+export function readSettings<T>(settingsKey: string) {
   if (Platform.OS === "android") {
     const value = storage.getString(settingsKey);
     if (value && typeof value === "string") {
@@ -24,45 +24,14 @@ function getSettings<T>(settingsKey: string) {
   return undefined;
 }
 
-function setSettings<T>(settingsKey: string, settings: Partial<T>) {
-  const curSettings = getSettings<T>(settingsKey);
-  const newValue = {
-    ...curSettings,
-    ...settings,
-  };
+/** Replaces the stored settings as a whole. */
+export function writeSettings<T>(settingsKey: string, value: T) {
   if (Platform.OS === "android") {
-    storage.set(settingsKey, JSON.stringify(newValue));
+    storage.set(settingsKey, JSON.stringify(value));
     return;
   }
 
   Settings.set({
-    [settingsKey]: JSON.stringify(newValue),
+    [settingsKey]: JSON.stringify(value),
   });
-}
-
-export function useSettings<T>(settingsKey: string, defaultValue: T) {
-  const [settings, setSettingState] = useState<T>(
-    getSettings<T>(settingsKey) ?? defaultValue,
-  );
-
-  const updateSettings = useCallback(
-    (data: Partial<T>) => {
-      setSettings(settingsKey, data);
-      const update = getSettings<T>(settingsKey);
-      if (update) {
-        setSettingState(update);
-      }
-    },
-    [settingsKey],
-  );
-
-  const clearAll = useCallback(() => {
-    setSettings<T>(settingsKey, defaultValue);
-  }, [settingsKey, defaultValue]);
-
-  return {
-    settings,
-    updateSettings,
-    clearAll,
-  };
 }

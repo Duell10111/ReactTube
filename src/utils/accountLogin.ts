@@ -122,3 +122,38 @@ export function classifyLoginFailure(error: unknown): LoginFailure {
   }
   return "unknown";
 }
+
+/**
+ * Whether Google no longer accepts an account's tokens, e.g. because access
+ * was revoked. A connection problem or a server error says nothing about them.
+ */
+export function isRejectedSignIn(error: unknown): boolean {
+  const message = (error as {message?: unknown} | undefined)?.message;
+  return (
+    typeof message === "string" &&
+    (/failed to refresh access token: 40[01]\b/i.test(message) ||
+      /failed with status code 401\b/i.test(message))
+  );
+}
+
+/**
+ * Lets a device-code sign-in be abandoned. youtubei.js polls the token endpoint
+ * until it gets a final answer and cannot be stopped, so once cancelled this
+ * answers the next poll itself. That also keeps the code from being redeemed.
+ */
+export function withCancellableLogin(
+  fetchFunction: typeof fetch,
+  isCancelled: () => boolean,
+): typeof fetch {
+  return async (input, init) => {
+    const url =
+      typeof input === "object" && "url" in input ? input.url : String(input);
+    if (isCancelled() && /\/o\/oauth2\/token\b/.test(url)) {
+      return new Response(JSON.stringify({error: "access_denied"}), {
+        status: 200,
+        headers: {"Content-Type": "application/json"},
+      });
+    }
+    return fetchFunction(input, init);
+  };
+}

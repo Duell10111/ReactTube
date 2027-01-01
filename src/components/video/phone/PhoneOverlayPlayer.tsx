@@ -35,6 +35,7 @@ import {
   SeekDirection,
   formatPlaybackTime,
   getChainSeekTarget,
+  getRebasedChainOrigin,
   getFullscreenSwipe,
   getTapZone,
   initialTapState,
@@ -55,7 +56,9 @@ import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/Vi
 import {useAppData} from "@/context/AppDataContext";
 import type {YTChapter, YTEndscreen} from "@/extraction/Types";
 import type {YTStoryboard} from "@/extraction/storyboard";
+import {usePictureInPicturePause} from "@/hooks/video/usePictureInPicture";
 import {useTranslation} from "@/localization";
+import {sleepTimer} from "@/utils/SleepTimer";
 import {useSponsorBlock} from "@/utils/SponsorBlockProvider";
 import {
   isSameLanguage,
@@ -282,7 +285,12 @@ const PhoneOverlayPlayer = forwardRef<
     useImperativeHandle(
       ref,
       () => ({
-        pause: () => setPaused(true),
+        pause: () => {
+          videoRef.current?.pause?.();
+          setPaused(true);
+          // Also stops a running autoplay countdown.
+          setUpNextDismissed(true);
+        },
         seek,
         getCurrentPositionSeconds: async () =>
           (await videoRef.current?.getCurrentPositionSeconds()) ??
@@ -307,7 +315,24 @@ const PhoneOverlayPlayer = forwardRef<
       }
     }, [minimized]);
 
-    useSponsorBlock(videoID, currentTime, seek);
+    const skipSegment = useCallback(
+      (seconds: number) => {
+        const {chain} = tapState.current;
+        if (chain) {
+          chainOrigin.current = getRebasedChainOrigin(chain, seconds);
+        }
+        seek(seconds);
+      },
+      [seek],
+    );
+
+    const {prompt, marks} = useSponsorBlock(
+      videoID,
+      currentTime,
+      duration,
+      skipSegment,
+      showControls,
+    );
 
     // An end card that opens a channel pushes it above the still mounted
     // player, which has to stop then, as on TV.
@@ -375,6 +400,14 @@ const PhoneOverlayPlayer = forwardRef<
       setPaused(value => !value);
     }, [ended, seek, touch]);
     togglePlayRef.current = togglePlay;
+
+    usePictureInPicturePause(nextPaused => {
+      if (!nextPaused && ended) {
+        togglePlay();
+        return;
+      }
+      setPaused(nextPaused);
+    });
 
     const runSeekChain = useCallback(
       (direction: SeekDirection, totalSeconds: number, started: boolean) => {
@@ -532,7 +565,8 @@ const PhoneOverlayPlayer = forwardRef<
 
     const onVideoEnd = () => {
       setEnded(true);
-      setUpNextDismissed(false);
+      // The sleep timer ends here: no countdown and no next video.
+      setUpNextDismissed(sleepTimer.consumeEnd());
       setPaused(true);
       setShowControls(true);
       setCurrentTime(duration);
@@ -875,6 +909,30 @@ const PhoneOverlayPlayer = forwardRef<
                 </View>
               </Animated.View>
 
+              {prompt && !ended && scrubTime === undefined ? (
+                <Pressable
+                  accessibilityLabel={prompt.label}
+                  accessibilityRole={"button"}
+                  hitSlop={8}
+                  onPress={prompt.run}
+                  style={[
+                    styles.segmentButton,
+                    fullscreen && {
+                      bottom: 84,
+                      right: insets.right + 16,
+                    },
+                  ]}>
+                  <MaterialIcons
+                    color={CONTROL_COLOR}
+                    name={prompt.kind === "undo" ? "undo" : "skip-next"}
+                    size={20}
+                  />
+                  <Text numberOfLines={1} style={styles.holdText}>
+                    {prompt.label}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {loading || buffering ? (
                 <View pointerEvents={"none"} style={styles.center}>
                   <ActivityIndicator color={CONTROL_COLOR} size={"large"} />
@@ -899,6 +957,7 @@ const PhoneOverlayPlayer = forwardRef<
             fullscreen={fullscreen}
             insetLeft={insets.left}
             insetRight={insets.right}
+            marks={marks}
             onScrub={setScrubTime}
             onSeek={seekFromBar}
             scrubTime={scrubTime}
@@ -1172,6 +1231,20 @@ const styles = StyleSheet.create({
     color: CONTROL_COLOR,
     fontSize: 13,
     fontWeight: "600",
+  },
+  // Above the bottom bar, so it never covers the full screen button.
+  segmentButton: {
+    position: "absolute",
+    right: 12,
+    bottom: 52,
+    maxWidth: "70%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
   },
   ripple: {
     position: "absolute",

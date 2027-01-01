@@ -1,103 +1,202 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 
+import Logger from "./Logger";
 import {showMessage} from "./ShowFlashMessageHelper";
+import {
+  activeSponsorBlockCategories,
+  findSegmentOffer,
+  findSegmentSkip,
+  getSegmentMarks,
+  isOfferVisible,
+  isUndoVisible,
+  parseSkipSegments,
+  sponsorBlockMode,
+  sponsorBlockUrl,
+  type SegmentMark,
+  type SkipSegment,
+} from "./sponsorBlockModel";
 
+import {useAppData} from "@/context/AppDataContext";
 import {useNetworkStatus} from "@/context/NetworkContext";
 import {useTranslation} from "@/localization";
 
-interface SkipSegment {
-  startSegment: number;
-  endSegment: number;
-  category: string;
-}
+const LOGGER = Logger.extend("SPONSORBLOCK");
 
-interface APIResponse {
-  UUID: string;
-  segment: number[];
-  category: string;
-  actionType: string;
-  videoDuration: number;
-  votes: number;
-  description: string;
-}
+async function fetchSkipSegments(videoID: string): Promise<SkipSegment[]> {
+  const response = await fetch(sponsorBlockUrl(videoID));
 
-export async function getSponsorBlockValues(id: string) {
-  const result = await fetch(
-    "https://sponsor.ajay.app/api/skipSegments?" +
-      new URLSearchParams({
-        videoID: id,
-      }),
-  );
-
-  if (result.status !== 200) {
-    console.log("URL: ", result.url);
-    console.log("Response code: ", result.status);
+  // The API answers 404 for a video without segments.
+  if (response.status === 404) {
     return [];
   }
-  const json: APIResponse[] = await result.json();
-  console.log("JSON: ", json);
-  // TODO: Maybe sort by startTimestamp if not done by API?
-
-  const skipSegments = json.map(mapToSkipSegment);
-  return skipSegments;
-}
-
-function mapToSkipSegment(response: APIResponse) {
-  return {
-    startSegment: response.segment[0],
-    endSegment: response.segment[1],
-    category: mapCategory(response.category),
-  } as SkipSegment;
-}
-
-// Map to normal language
-function mapCategory(category: string) {
-  switch (category) {
-    case "sponsor":
-      return "Sponsor";
-    default:
-      return category;
+  if (!response.ok) {
+    throw new Error(`SponsorBlock answered with ${response.status}`);
   }
+  return parseSkipSegments(await response.json());
 }
 
+/** A button the player shows for a segment. */
+export interface SponsorBlockPrompt {
+  kind: "skip" | "undo";
+  label: string;
+  run: () => void;
+}
+
+/**
+ * Skips the segment categories chosen in the settings during playback, and
+ * offers a button for those the user wants to be asked about. `marks` shows
+ * the segments on the seek bar.
+ */
 export function useSponsorBlock(
   videoID: string,
   currentTime: number,
+  duration: number,
   seek: (seconds: number) => void,
-) {
+  controlsVisible: boolean,
+): {prompt?: SponsorBlockPrompt; marks: SegmentMark[]} {
   const {t} = useTranslation();
-  const [segments, setSegments] = useState<SkipSegment[]>([]);
-  const currentSegment = useRef(0);
+  const {appSettings} = useAppData();
+  // Remembers which video the segments belong to, so those of the previous
+  // video never apply to the next one.
+  const [loaded, setLoaded] = useState<{
+    videoID: string;
+    segments: SkipSegment[];
+  }>();
+  const [undo, setUndo] = useState<{
+    videoID: string;
+    from: number;
+    target: number;
+  }>();
+  const undoShown = useRef(false);
+  const [offerEntry, setOfferEntry] = useState<{
+    target: number;
+    enteredAt: number;
+  }>();
+  const handledIds = useRef(new Set<string>());
   const {offline, connectionLost} = useNetworkStatus();
   const networkDown = offline || connectionLost;
 
-  // TODO: Add check of settings if enabled?
+  const categories = useMemo(
+    () => activeSponsorBlockCategories(appSettings),
+    [appSettings],
+  );
+  const active = categories.length > 0;
+
+  useEffect(() => {
+    handledIds.current.clear();
+  }, [videoID]);
 
   useEffect(() => {
     // Offline the request can only fail; it runs once the connection is back.
-    if (networkDown) return;
-    // TODO: Check if videoID undefined
-    console.log("Fetching SponsorBlock Segments");
-    getSponsorBlockValues(videoID).then(setSegments).catch(console.warn);
-    currentSegment.current = 0;
-  }, [videoID, networkDown]);
+    if (!videoID || !active || networkDown) return;
+
+    let current = true;
+    fetchSkipSegments(videoID)
+      .then(segments => {
+        if (current) {
+          setLoaded({videoID, segments});
+        }
+      })
+      .catch(error => LOGGER.warn("Loading segments failed: ", error));
+    return () => {
+      current = false;
+    };
+  }, [videoID, active, networkDown]);
+
+  const segments = useMemo(
+    () =>
+      loaded?.videoID === videoID
+        ? loaded.segments.filter(segment =>
+            categories.includes(segment.category),
+          )
+        : [],
+    [categories, loaded, videoID],
+  );
+  const marks = useMemo(
+    () => getSegmentMarks(segments, duration),
+    [duration, segments],
+  );
+  const autoSegments = useMemo(
+    () =>
+      segments.filter(
+        segment => sponsorBlockMode(appSettings, segment.category) === "auto",
+      ),
+    [appSettings, segments],
+  );
 
   useEffect(() => {
-    const segment = segments[currentSegment.current];
-    if (
-      segment &&
-      segment.startSegment <= currentTime &&
-      segment.endSegment > currentTime
-    ) {
-      console.log("Skipping to end of segment: ", segment.endSegment);
-      showMessage({
-        message: t("sponsorBlock.skipping", {category: segment.category}),
-      });
-      currentSegment.current += 1;
-      seek?.(segment.endSegment);
-    } else if (segment && currentTime > segment.endSegment) {
-      // Check if skipped manually
-      currentSegment.current += 1;
+    const skip = findSegmentSkip(
+      autoSegments,
+      currentTime,
+      duration,
+      handledIds.current,
+    );
+    if (!skip) return;
+
+    LOGGER.debug(`Skipping ${skip.category} to ${skip.target}`);
+    skip.ids.forEach(id => handledIds.current.add(id));
+    undoShown.current = false;
+    setUndo({videoID, from: currentTime, target: skip.target});
+    showMessage({
+      message: t("sponsorBlock.skipping", {
+        category: t(`sponsorBlock.category.${skip.category}`),
+      }),
+    });
+    seek(skip.target);
+  }, [autoSegments, currentTime, duration, seek, t, videoID]);
+
+  const undoVisible =
+    undo?.videoID === videoID && isUndoVisible(undo.target, currentTime);
+
+  // The offer ends for good once playback moved on, instead of returning when
+  // the user seeks back to the same place later.
+  useEffect(() => {
+    if (undoVisible) {
+      undoShown.current = true;
+    } else if (undoShown.current) {
+      undoShown.current = false;
+      setUndo(undefined);
     }
-  }, [currentTime, seek, segments, t]);
+  }, [undoVisible]);
+
+  const offer = findSegmentOffer(
+    segments,
+    currentTime,
+    duration,
+    handledIds.current,
+  );
+  // Remembers where playback entered the segment, which decides how long the
+  // button stays.
+  if (offer?.target !== offerEntry?.target) {
+    setOfferEntry(offer && {target: offer.target, enteredAt: currentTime});
+  }
+
+  let prompt: SponsorBlockPrompt | undefined;
+  if (
+    offer &&
+    sponsorBlockMode(appSettings, offer.category) === "ask" &&
+    isOfferVisible(
+      offerEntry?.enteredAt ?? currentTime,
+      currentTime,
+      controlsVisible,
+    )
+  ) {
+    prompt = {
+      kind: "skip",
+      label: t("sponsorBlock.skip", {
+        category: t(`sponsorBlock.category.${offer.category}`),
+      }),
+      run: () => seek(offer.target),
+    };
+  } else if (undo && undoVisible) {
+    prompt = {
+      kind: "undo",
+      label: t("sponsorBlock.undo"),
+      run: () => {
+        setUndo(undefined);
+        seek(undo.from);
+      },
+    };
+  }
+  return {prompt, marks};
 }

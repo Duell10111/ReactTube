@@ -34,8 +34,9 @@ tool you use:
   (refreshed). Your data stays as long as the bundle ID is unchanged.
 - At most **3 sideloaded apps** can be installed at the same time.
 - At most **10 App IDs per 7 days**. ReactTube registers one App ID for the app
-  and one for the embedded Apple Watch app (`<bundle ID>.watch`). Changing the
-  bundle ID registers new App IDs.
+  and one each for the embedded Apple Watch app (`<bundle ID>.watch`), the share
+  extension (`<bundle ID>.share`) and the Safari extension
+  (`<bundle ID>.safari`). Changing the bundle ID registers new App IDs.
 
 A paid Apple Developer account extends validity to one year and removes the
 3-app limit.

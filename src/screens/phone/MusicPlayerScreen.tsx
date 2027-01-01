@@ -1,9 +1,11 @@
+import {BottomSheetScrollView} from "@gorhom/bottom-sheet";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import React, {useState} from "react";
 import {Image, ScrollView, StyleSheet, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import {AirPlayButton} from "@/components/airplay/AirPlayButton";
+import {SleepTimerOptions} from "@/components/general/SleepTimerOptions";
 import {MusicBottomPlayerBar} from "@/components/music/MusicBottomPlayerBar";
 import {MusicPlayerActionButton} from "@/components/music/player/MusicPlayerActionButton";
 import {MusicPlayerLyricsTab} from "@/components/music/player/MusicPlayerLyricsTab";
@@ -21,11 +23,13 @@ import {
 import {useMusikPlayerContext} from "@/context/MusicPlayerContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
 import useMusicDownload from "@/hooks/downloader/useMusicDownload";
+import {useSleepTimer} from "@/hooks/general/useSleepTimer";
 import useMusicVideoSource from "@/hooks/music/useMusicVideoSource";
 import usePhoneOrientationLocker from "@/hooks/ui/usePhoneOrientationLocker";
 import {useTranslation} from "@/localization";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
 import {AppText, Chip, ErrorState} from "@/ui/components";
+import {SheetPanel} from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 
 type Tab = "Playlist" | "Lyrics" | "Related";
@@ -43,6 +47,8 @@ export function MusicPlayerScreen({navigation}: Props) {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
+  const {label: sleepTimerLabel} = useSleepTimer("song");
+  const [sleepTimerOpen, setSleepTimerOpen] = useState(false);
   const [openTab, setOpenTab] = useState<Tab>();
   const [coverArea, setCoverArea] = useState<CoverSize>({width: 0, height: 0});
   const coverSize = fitCover(
@@ -191,6 +197,16 @@ export function MusicPlayerScreen({navigation}: Props) {
             }}
           />
           <MusicPlayerActionButton
+            iconName={"bedtime"}
+            iconType={"material"}
+            title={
+              sleepTimerLabel
+                ? `${t("sleepTimer.title")} · ${sleepTimerLabel}`
+                : t("sleepTimer.title")
+            }
+            onPress={() => setSleepTimerOpen(true)}
+          />
+          <MusicPlayerActionButton
             iconName={"user"}
             iconType={"antdesign"}
             title={t("music.author")}
@@ -231,6 +247,18 @@ export function MusicPlayerScreen({navigation}: Props) {
           />
         </View>
       </View>
+      <SheetPanel
+        onClose={() => setSleepTimerOpen(false)}
+        open={sleepTimerOpen}
+        title={t("sleepTimer.title")}>
+        <BottomSheetScrollView
+          contentContainerStyle={{paddingBottom: bottom + theme.spacing.xl}}>
+          <SleepTimerOptions
+            itemKind={"song"}
+            onChosen={() => setSleepTimerOpen(false)}
+          />
+        </BottomSheetScrollView>
+      </SheetPanel>
     </View>
   );
 }

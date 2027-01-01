@@ -9,6 +9,7 @@ export type VideoActionId =
   | "dislike"
   | "save"
   | "download"
+  | "share"
   | "description"
   | "comments"
   | "liveChat"
@@ -59,6 +60,8 @@ export interface VideoDetailOptions {
   disliked?: boolean;
   /** Downloads exist on touch surfaces only. */
   canDownload?: boolean;
+  /** The system share sheet exists on touch surfaces only. */
+  canShare?: boolean;
   /** State of the video download, shown on the download action. */
   download?: {status: VideoDownloadStatus; progress: number};
   /** Comments are unreachable on some surfaces, so the action is left out. */
@@ -75,6 +78,7 @@ const actionIcons: Record<VideoActionId, string> = {
   dislike: "thumb-down",
   save: "playlist-add",
   download: "download",
+  share: "share",
   description: "notes",
   comments: "comment",
   liveChat: "forum",
@@ -86,6 +90,7 @@ const actionLabelKeys = {
   dislike: "video.action.dislike",
   save: "video.action.save",
   download: "video.action.download",
+  share: "video.action.share",
   description: "video.action.description",
   comments: "video.action.comments",
   liveChat: "video.action.liveChat",
@@ -143,6 +148,7 @@ export function createVideoDetailViewModel(
     liked,
     disliked,
     canDownload,
+    canShare,
     canOpenComments,
     canOpenLiveChat,
     download,
@@ -161,6 +167,7 @@ export function createVideoDetailViewModel(
     ...(canDownload
       ? [{id: "download" as const, active: download?.status === "downloaded"}]
       : []),
+    ...(canShare ? [{id: "share" as const, active: false}] : []),
     {id: "description", active: false},
     // A running stream talks in its chat, so the chat comes before comments.
     ...(canOpenLiveChat && livestream

@@ -8,6 +8,7 @@ import {
 import {HorizontalData} from "@/extraction/ShelfExtraction";
 import {ElementData} from "@/extraction/Types";
 import {isWatchLaterShelf} from "@/extraction/libraryShelf";
+import useDismissedElements from "@/hooks/general/useDismissedElements";
 import Logger from "@/utils/Logger";
 import {YTTV, YTNodes} from "@/utils/Youtube";
 import {loadWatchLaterNewestFirst} from "@/utils/watchLater";
@@ -29,6 +30,7 @@ export default function useLibrary(initSection?: LibrarySections) {
   const library = useRef<YTTV.Library>(undefined);
   // Needed ElementData for subsections
   const [data, setData] = useState<(HorizontalData | ElementData)[]>([]);
+  useDismissedElements(setData);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>();

@@ -82,6 +82,9 @@ export const de = {
   "settings.diagnostics.hint":
     "Prüft JavaScript-Engine, Player, Clients und den SABR-Segmentabruf mit einem Testvideo. Bitte im Release-Build ausführen, da Debug-Builds eine andere Engine verwenden können.",
   "settings.clearAll": "Alle Daten löschen",
+  "settings.clearAll.title": "Alle Konten entfernen?",
+  "settings.clearAll.message":
+    "Alle Konten werden abgemeldet und von diesem Gerät entfernt. Downloads und lokale Playlists bleiben erhalten.",
   "settings.logout": "Abmelden",
   "settings.channel": "Kanal",
   "settings.channel.title": "Kanäle",
@@ -94,6 +97,14 @@ export const de = {
     "Diese Anmeldung gehört nur zu {name}. Um altersbeschränkte Videos zu sehen und zwischen deinen Kanälen zu wechseln, melde dich ab und mit deinem Google-Hauptkonto neu an.",
   "settings.channel.hint":
     "Die App tritt als der gewählte Kanal auf, wie im Browser. Altersbeschränkte Videos funktionieren weiter, weil das Hauptkonto angemeldet bleibt.",
+  "settings.sponsorBlock": "SponsorBlock",
+  "settings.sponsorBlock.enabled": "Segmente überspringen",
+  "settings.sponsorBlock.categories": "Segmenttypen",
+  "settings.sponsorBlock.activeCount": "{count} aktiv",
+  "settings.sponsorBlock.nativePlayer":
+    "Der Videoplayer „Nativ“ unterstützt SponsorBlock nicht. Wähle unter „Videoplayer“ „Natives Overlay“ oder „VLC“, um Segmente zu überspringen.",
+  "settings.sponsorBlock.hint":
+    "Die Segmente stammen von der SponsorBlock-Community, daher gibt es sie nicht für jedes Video. Drücke auf einen Typ, um zwischen Aus, Automatisch und Fragen zu wechseln. Spule zurück, um ein übersprungenes Segment anzusehen.",
   "settings.loudnessNormalization": "Musiklautstärke angleichen",
   "settings.loudness.off": "Aus",
   "settings.loudness.standard": "Standard (Voreinstellung)",
@@ -102,6 +113,20 @@ export const de = {
     "Nutzt die Lautheitsdaten von YouTube, um laute Songs leiser abzuspielen. Songs können nur leiser gemacht werden, daher sinkt die Gesamtlautstärke etwas; stelle das Gerät einmal etwas lauter.",
   "settings.value.true": "Ein",
   "settings.value.false": "Aus",
+  "settings.newVideos": "Neue Videos",
+  "settings.newVideos.enable": "Über neue Videos benachrichtigen",
+  "settings.newVideos.hint":
+    "Meldet, wenn abonnierte Kanäle ein Video hochladen. Shorts werden ausgelassen. Das System entscheidet, wann ReactTube im Hintergrund nachsehen darf, deshalb kann eine Meldung Stunden später kommen.",
+  "settings.newVideos.signedOut":
+    "Melde dich zuerst an, damit ReactTube deine Abos kennt.",
+  "settings.newVideos.denied":
+    "Mitteilungen sind für ReactTube ausgeschaltet. Du kannst sie in den Systemeinstellungen erlauben.",
+  "settings.newVideos.restricted":
+    "Das System lässt ReactTube gerade nicht im Hintergrund nachsehen. Schalte auf iPhone und iPad die Hintergrundaktualisierung ein.",
+  "settings.newVideos.openSettings": "Systemeinstellungen öffnen",
+  "settings.newVideos.failed":
+    "Benachrichtigungen konnten nicht eingeschaltet werden",
+  "notifications.newVideos.summary": "{count} neue Videos",
   "settings.siri": "Siri",
   "settings.siri.playback": "Musik mit Siri abspielen",
   "settings.siri.playback.hint":
@@ -111,6 +136,12 @@ export const de = {
     "Teilt Siri mit, welche Songs du hörst, damit Siri ReactTube zuverlässiger erkennt und Songs vorschlagen kann. Bleibt auf deinem Gerät.",
   "settings.siri.denied":
     "Siri ist für ReactTube ausgeschaltet. Du kannst es in den iOS-Einstellungen erlauben.",
+  "settings.openLinks": "YouTube-Links in ReactTube öffnen",
+  "settings.openLinks.value": "Android-Einstellungen",
+  "deepLink.unsupported": "Dieser Link lässt sich nicht in ReactTube öffnen",
+  "deepLink.unsupported.hint":
+    "Unterstützt werden Videos, Shorts, Playlists, Kanäle und Suchen auf YouTube.",
+  "deepLink.failed": "Der Link konnte nicht geöffnet werden",
   "you.account": "Konto",
   "you.signedIn": "Du bist angemeldet",
   "you.signedOut.title": "Nicht angemeldet",
@@ -131,6 +162,30 @@ export const de = {
   "subscriptions.channels.empty.title": "Noch keine Abos",
   "subscriptions.channels.empty.message":
     "Kanäle, die du abonnierst, erscheinen hier.",
+  "accounts.launch.title": "Wer schaut?",
+  "accounts.launch.manage": "Konten verwalten",
+  "settings.launchAccount": "Konto beim Start",
+  "settings.launchAccount.ask": "Fragen, wer schaut",
+  "settings.launchAccount.last": "Zuletzt verwendetes Konto",
+  "settings.launchAccount.always": "Immer {name}",
+  "settings.launchAccount.hint":
+    "Gilt ab dem nächsten Start der App. Das Konto kannst du jederzeit wechseln.",
+  "accounts.title": "Konten",
+  "accounts.add": "Konto hinzufügen",
+  "accounts.unnamed": "YouTube-Konto",
+  "accounts.switching": "Wird gewechselt…",
+  "accounts.needsSignIn": "Anmeldung abgelaufen",
+  "accounts.actingAs": "Verwendet den Kanal {channel}",
+  "accounts.choose.title": "Konto wählen",
+  "accounts.choose.message": "Du bist gerade abgemeldet.",
+  "accounts.choose.action": "Konto wählen",
+  "accounts.accessibility": "Konto, {name}",
+  "accounts.renew.message":
+    "Google akzeptiert diese Anmeldung nicht mehr. Melde dich erneut an oder entferne das Konto von diesem Gerät.",
+  "accounts.switch.failed":
+    "Das Konto konnte nicht gewechselt werden. Prüfe deine Verbindung und versuche es erneut.",
+  "accounts.switch.rejected":
+    "Google akzeptiert diese Anmeldung nicht mehr. Melde dich bei dem Konto erneut an.",
   "login.title": "Bei YouTube anmelden",
   "login.phone.message":
     "Öffne die Anmeldeseite, wähle dein Google-Konto und erlaube den Zugriff. Der Code ist bereits eingetragen.",
@@ -162,7 +217,6 @@ export const de = {
   "login.error.unknown":
     "Etwas ist schiefgelaufen. Fordere einen neuen Code an, um es erneut zu versuchen.",
   "login.success": "Erfolgreich angemeldet",
-  "login.signedIn.title": "Angemeldet als",
   "login.switchChannel": "Kanal wechseln",
   "login.logout.title": "Abmelden?",
   "login.logout.message":
@@ -313,6 +367,12 @@ export const de = {
   "music.video.unavailable":
     "Das Video konnte nicht geladen werden. Stattdessen läuft der Song.",
   "music.author": "Interpret",
+  "sleepTimer.title": "Sleep-Timer",
+  "sleepTimer.off": "Aus",
+  "sleepTimer.minutes": "{minutes} Min.",
+  "sleepTimer.remaining": "noch {time}",
+  "sleepTimer.endOfSong": "Ende des Songs",
+  "sleepTimer.endOfVideo": "Ende des Videos",
   "music.queue": "Als Nächstes",
   "music.queue.remove": "Aus Warteschlange entfernen",
   "music.queue.moveUp": "Nach oben verschieben",
@@ -418,6 +478,19 @@ export const de = {
   "history.empty.message":
     "Angesehene Videos erscheinen hier, sobald der Verlauf aktiviert ist.",
   "history.title": "Verlauf",
+  "history.pause": "Verlauf pausieren",
+  "history.resume": "Verlauf fortsetzen",
+  "history.paused": "Wiedergabeverlauf pausiert",
+  "history.resumed": "Wiedergabeverlauf wird fortgesetzt",
+  "history.pausedHint":
+    "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht hinzugefügt.",
+  "history.clear.action": "Verlauf löschen",
+  "history.clear.title": "Gesamten Wiedergabeverlauf löschen?",
+  "history.clear.message":
+    "Damit wird der gesamte Wiedergabeverlauf deines YouTube-Kontos auf allen Geräten gelöscht. Das lässt sich nicht rückgängig machen.",
+  "history.clear.confirm": "Alles löschen",
+  "history.cleared": "Wiedergabeverlauf gelöscht",
+  "history.actionError": "Der Wiedergabeverlauf konnte nicht geändert werden",
   "history.search.placeholder": "In Wiedergabeverlauf suchen",
   "history.search.clear": "Suche löschen",
   "history.filter.label": "Verlauf filtern",
@@ -595,11 +668,43 @@ export const de = {
   "watchLibrary.swipe.delete": "Löschen",
   "watchLibrary.swipe.stop": "Stoppen",
   "sponsorBlock.skipping": "{category} wird übersprungen",
+  "sponsorBlock.skip": "Überspringen: {category}",
+  "sponsorBlock.undo": "Sprung rückgängig machen",
+  "sponsorBlock.mode.off": "Aus",
+  "sponsorBlock.mode.auto": "Automatisch",
+  "sponsorBlock.mode.ask": "Fragen",
+  "sponsorBlock.category.sponsor": "Sponsor",
+  "sponsorBlock.category.sponsor.description":
+    "Bezahlte Werbung und Produktplatzierung",
+  "sponsorBlock.category.selfpromo": "Eigenwerbung",
+  "sponsorBlock.category.selfpromo.description":
+    "Unbezahlte Werbung, Merchandise und Spenden",
+  "sponsorBlock.category.interaction": "Interaktionsaufruf",
+  "sponsorBlock.category.interaction.description":
+    "Bitten um Likes, Abos oder Follows",
+  "sponsorBlock.category.intro": "Intro",
+  "sponsorBlock.category.intro.description":
+    "Eröffnungsanimation oder Pause ohne Inhalt",
+  "sponsorBlock.category.outro": "Abspann",
+  "sponsorBlock.category.outro.description": "Credits und Endkarten",
+  "sponsorBlock.category.preview": "Vorschau oder Rückblick",
+  "sponsorBlock.category.preview.description":
+    "Zeigt, was noch kommt oder zuvor geschah",
+  "sponsorBlock.category.hook": "Aufhänger",
+  "sponsorBlock.category.hook.description": "Teaser oder Begrüßung am Anfang",
+  "sponsorBlock.category.filler": "Abschweifung",
+  "sponsorBlock.category.filler.description":
+    "Exkurse und Witze, die das Video nicht braucht",
+  "sponsorBlock.category.music_offtopic": "Abschnitt ohne Musik",
+  "sponsorBlock.category.music_offtopic.description":
+    "Teile von Musikvideos ohne Musik",
   "menu.channel": "Kanal öffnen",
   "menu.addToPlaylist": "In Playlist speichern",
   "menu.addToWatchLater": "In „Später ansehen“ speichern",
   "menu.watchLaterAdded": "In „Später ansehen“ gespeichert",
   "menu.watchLaterError": "Konnte nicht in „Später ansehen“ gespeichert werden",
+  "menu.feedbackSent": "Feedback gesendet",
+  "menu.feedbackError": "Das Feedback konnte nicht gesendet werden",
   "search.empty.title": "YouTube durchsuchen",
   "search.empty.message":
     "Gib einen Suchbegriff ein, um Videos, Kanäle und Playlists zu sehen.",
@@ -610,6 +715,31 @@ export const de = {
   "search.noResults.message":
     "Kein Eintrag passt zu diesem Suchbegriff. Versuche eine andere Formulierung.",
   "search.placeholder": "Suchen",
+  "search.noResults.filtered":
+    "Zu diesem Suchbegriff gibt es mit den gewählten Filtern keine Treffer.",
+  "search.filter.open": "Filter",
+  "search.filter.openActive": "Filter ({count})",
+  "search.filter.reset": "Filter zurücksetzen",
+  "search.filter.type.all": "Alle",
+  "search.filter.type.video": "Videos",
+  "search.filter.type.shorts": "Shorts",
+  "search.filter.type.channel": "Kanäle",
+  "search.filter.type.playlist": "Playlists",
+  "search.filter.type.live": "Live",
+  "search.filter.date.title": "Upload-Datum",
+  "search.filter.date.any": "Beliebig",
+  "search.filter.date.today": "Heute",
+  "search.filter.date.week": "Diese Woche",
+  "search.filter.date.month": "Dieser Monat",
+  "search.filter.date.year": "Dieses Jahr",
+  "search.filter.duration.title": "Dauer",
+  "search.filter.duration.any": "Beliebig",
+  "search.filter.duration.short": "Unter 3 Minuten",
+  "search.filter.duration.medium": "3 bis 20 Minuten",
+  "search.filter.duration.long": "Über 20 Minuten",
+  "search.filter.sort.title": "Sortieren nach",
+  "search.filter.sort.relevance": "Relevanz",
+  "search.filter.sort.popularity": "Beliebtheit",
   "demo.title": "UI-Bausteine",
   "demo.subtitle": "Beispiele für Theme, Schrift, Interaktion und Zustände",
   "demo.actions": "Aktionen",
@@ -693,6 +823,10 @@ export const de = {
     "Heruntergeladene Videos werden von diesem Gerät entfernt. Musik-Downloads bleiben erhalten.",
   "settings.downloads.deleteAll.confirm": "Löschen",
   "settings.downloads.deleteAll.done": "Video-Downloads gelöscht",
+  "video.action.share": "Teilen",
+  "video.share.title": "Video teilen",
+  "video.share.fromStart": "Von Anfang an",
+  "video.share.fromPosition": "Ab {time}",
   "video.action.description": "Beschreibung",
   "video.action.comments": "Kommentare",
   "video.action.queue": "Warteschlange",

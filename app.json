@@ -1,12 +1,117 @@
 {
   "expo": {
+    "scheme": "reacttube",
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android/ic_launcher_foreground.png",
         "backgroundImage": "./assets/images/android/ic_launcher_background.png",
         "monochromeImage": "./assets/images/android/ic_launcher_monochrome.png"
       },
-      "package": "com.duell10111.reacttube"
+      "package": "com.duell10111.reacttube",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "https"
+            },
+            {
+              "scheme": "http"
+            },
+            {
+              "host": "www.youtube.com"
+            },
+            {
+              "host": "youtube.com"
+            },
+            {
+              "host": "m.youtube.com"
+            },
+            {
+              "pathPrefix": "/watch"
+            },
+            {
+              "pathPrefix": "/shorts/"
+            },
+            {
+              "pathPrefix": "/live/"
+            },
+            {
+              "pathPrefix": "/embed/"
+            },
+            {
+              "pathPrefix": "/playlist"
+            },
+            {
+              "pathPrefix": "/channel/"
+            },
+            {
+              "pathPrefix": "/@"
+            },
+            {
+              "pathPrefix": "/c/"
+            },
+            {
+              "pathPrefix": "/user/"
+            },
+            {
+              "pathPrefix": "/hashtag/"
+            },
+            {
+              "pathPrefix": "/results"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "https"
+            },
+            {
+              "scheme": "http"
+            },
+            {
+              "host": "music.youtube.com"
+            },
+            {
+              "pathPrefix": "/watch"
+            },
+            {
+              "pathPrefix": "/playlist"
+            },
+            {
+              "pathPrefix": "/channel/"
+            },
+            {
+              "pathPrefix": "/browse/"
+            },
+            {
+              "pathPrefix": "/search"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "https"
+            },
+            {
+              "scheme": "http"
+            },
+            {
+              "host": "youtu.be"
+            },
+            {
+              "host": "www.youtu.be"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "ios": {
       "icon": "./assets/images/ios_icon.png",
@@ -18,9 +123,7 @@
       "infoPlist": {
         "CFBundleDisplayName": "ReactTube",
         "CFBundleSpokenName": "React Tube",
-        "UIBackgroundModes": [
-          "audio"
-        ],
+        "UIBackgroundModes": ["audio"],
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -91,7 +194,17 @@
       ],
       "./fmt_path.js",
       "./plugins/android/withTVDisplayScaling.js",
+      "./plugins/android/withPictureInPicture.js",
       "./plugins/ios/withStripVlcBitcode.js",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android/notification_icon.png",
+          "color": "#7C83FD",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-background-task",
       [
         "./plugins/ios/withSiri.js",
         {

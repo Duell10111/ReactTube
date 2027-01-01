@@ -38,8 +38,12 @@ export function Chip({
       style={({pressed}) => [
         styles.chip,
         {
+          // The focus border has the color of a selected chip, so that chip
+          // dims to keep the border visible.
           backgroundColor: selected
-            ? theme.colors.textPrimary
+            ? focused
+              ? theme.colors.textSecondary
+              : theme.colors.textPrimary
             : pressed || focused
               ? theme.colors.surfacePressed
               : theme.colors.surfaceRaised,

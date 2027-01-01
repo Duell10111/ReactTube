@@ -7,6 +7,8 @@ import {
   parseSubscribedChannels,
   SubscribedChannel,
 } from "@/extraction/subscribedChannels";
+import useDismissedElements from "@/hooks/general/useDismissedElements";
+import {rememberSubscriptionsFeed} from "@/notifications/newVideoCheck";
 import Logger from "@/utils/Logger";
 import {YTNodes, YTTV} from "@/utils/Youtube";
 
@@ -19,6 +21,7 @@ export default function useSubscriptions() {
   // switched to another channel is dropped instead of replacing the feed.
   const fetchCount = useRef(0);
   const [data, setData] = useState<HorizontalData[]>([]);
+  useDismissedElements(setData);
   const [channels, setChannels] = useState<SubscribedChannel[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<SubscribedChannel>();
   const [loading, setLoading] = useState(true);
@@ -59,6 +62,7 @@ export default function useSubscriptions() {
           // continuations and filtered pages carry none.
           if (!channel) {
             setChannels(parseSubscribedChannels(value.channels));
+            rememberSubscriptionsFeed(value);
           }
         })
         .catch(reason => {

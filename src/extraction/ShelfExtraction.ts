@@ -164,6 +164,19 @@ export function parseHorizontalNode(
       originalNode: node,
       title: node.title.text,
     };
+  } else if (node.is(YTNodes.GridShelfView)) {
+    // Search results group their shorts in these.
+    const {content, parsedData} = extractContent(Array.from(node.contents));
+    return {
+      data: content,
+      parsedData,
+      loadMore: () => {},
+      id: extractKeyNode(node),
+      originalNode: node,
+      title: node.header?.is(YTNodes.SectionHeaderView)
+        ? node.header.headline.text
+        : undefined,
+    };
   } else if (node.is(YTNodes.FeedNudge)) {
     //TODO: Add nudge type to horizontal type?
     return {

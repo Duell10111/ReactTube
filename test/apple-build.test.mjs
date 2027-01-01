@@ -67,11 +67,22 @@ function createBundle(
       ReactTubeSiriAppGroup: appGroup,
       NSExtension: {NSExtensionPointIdentifier: "com.apple.intents-service"},
     });
-  if (!isTV)
+  if (!isTV) {
     writePlist(path.join(bundle, "Watch/RT-Watch.app/Info.plist"), {
       CFBundleIdentifier: "com.example.reacttube.watch",
       WKCompanionAppBundleIdentifier: "com.example.reacttube",
     });
+    writePlist(path.join(bundle, "PlugIns/ShareLink.appex/Info.plist"), {
+      CFBundleIdentifier: "com.example.reacttube.share",
+      NSExtension: {NSExtensionPointIdentifier: "com.apple.share-services"},
+    });
+    writePlist(path.join(bundle, "PlugIns/SafariLink.appex/Info.plist"), {
+      CFBundleIdentifier: "com.example.reacttube.safari",
+      NSExtension: {
+        NSExtensionPointIdentifier: "com.apple.Safari.web-extension",
+      },
+    });
+  }
   return {directory, bundle, info};
 }
 
@@ -352,6 +363,17 @@ test("rejects a missing extension or mismatched App Group in a Siri package", t 
     () => verifyBundle(bundle, {siriEnabled: true, isTV: false}),
     /Packaged Siri extension/,
   );
+});
+
+test("detects lost link extensions", t => {
+  for (const name of ["ShareLink", "SafariLink"]) {
+    const {bundle} = createBundle(t);
+    rmSync(path.join(bundle, `PlugIns/${name}.appex`), {recursive: true});
+    assert.throws(
+      () => verifyBundle(bundle, {siriEnabled: false, isTV: false}),
+      new RegExp(`Packaged ${name} extension`),
+    );
+  }
 });
 
 test("accepts a configured App Group and detects a lost Watch payload", t => {

@@ -193,6 +193,14 @@ Phone-Player hatte `playInBackground` (Android), `enterPictureInPictureOnLeave`
 (iOS) und `ignoreSilentSwitch="ignore"` (sonst kein Ton bei
 Stumm-Schalter). `VideoPlayerNative` reicht diese Werte jetzt optional durch.
 
+**Bild-in-Bild auf Android.** Android verkleinert die ganze Activity, deshalb
+füllt der Player das Fenster selbst (`usePictureInPicture`,
+`pictureInPicture` in `PhoneWatchView`). `plugins/android/withPictureInPicture.js`
+hält React Native dabei wach, obwohl die Activity pausiert ist; sonst könnte
+Autoplay kein nächstes Video starten. Der Patch von `react-native-video`
+verschiebt die Player-View nicht mehr und meldet Play/Pause aus dem Fenster an
+die App. VLC unterstützt kein Bild-in-Bild.
+
 **Endscreen und Storyboard kommen aus einer zweiten Antwort.** Die Metadaten
 des Phones stammen vom Streaming-Client (iOS/Android usw.). Endscreen und
 Storyboards liefert aber nur die WEB-`/player`-Antwort. Für den TV gab es dafür

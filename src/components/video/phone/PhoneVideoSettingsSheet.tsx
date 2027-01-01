@@ -4,9 +4,15 @@ import {StyleProp, StyleSheet, ViewStyle} from "react-native";
 
 import {isAutoplayEnabled} from "./phoneAutoplayModel";
 
+import {SleepTimerOptions} from "@/components/general/SleepTimerOptions";
+import {
+  SponsorBlockCategories,
+  SponsorBlockSwitch,
+} from "@/components/settings/SponsorBlockItems";
 import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {PLAYBACK_SPEEDS} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
 import {useAppData} from "@/context/AppDataContext";
+import {useSleepTimer} from "@/hooks/general/useSleepTimer";
 import {useSubtitleOptions} from "@/hooks/video/useSubtitleOptions";
 import {useTranslation} from "@/localization";
 import {AppListItem, AppText} from "@/ui/components";
@@ -22,6 +28,7 @@ import {
   videoQualityLabel,
   videoQualityOptionsFor,
 } from "@/utils/VideoQuality";
+import {activeSponsorBlockCategories} from "@/utils/sponsorBlockModel";
 
 type Page =
   | "menu"
@@ -29,7 +36,9 @@ type Page =
   | "quality"
   | "speed"
   | "language"
-  | "subtitles";
+  | "subtitles"
+  | "sponsorBlock"
+  | "sleepTimer";
 
 interface PhoneVideoSettingsSheetProps {
   open: boolean;
@@ -64,9 +73,11 @@ export function PhoneVideoSettingsSheet({
     qualityTiers,
   } = useVideoPlayerSettings();
   const subtitleOptions = useSubtitleOptions();
+  const {label: sleepTimerLabel} = useSleepTimer("video");
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
   const resolution = parsePlayerResolution(appSettings);
+  const sponsorBlockCount = activeSponsorBlockCategories(appSettings).length;
   const qualityOptions = videoQualityOptionsFor(qualityTiers);
   // A saved tier the video lacks shows the tier that actually plays.
   const quality = selectedVideoQualityOption(
@@ -106,6 +117,8 @@ export function PhoneVideoSettingsSheet({
     speed: t("video.player.speed"),
     language: t("video.player.language"),
     subtitles: t("video.player.subtitles"),
+    sponsorBlock: t("settings.sponsorBlock"),
+    sleepTimer: t("sleepTimer.title"),
   };
 
   const back =
@@ -169,6 +182,24 @@ export function PhoneVideoSettingsSheet({
               trailingText={subtitleLabel}
             />
             <AppListItem
+              icon={"skip-next"}
+              onPress={() => setPage("sponsorBlock")}
+              title={t("settings.sponsorBlock")}
+              trailingText={
+                sponsorBlockCount > 0
+                  ? t("settings.sponsorBlock.activeCount", {
+                      count: sponsorBlockCount,
+                    })
+                  : t("settings.value.false")
+              }
+            />
+            <AppListItem
+              icon={"bedtime"}
+              onPress={() => setPage("sleepTimer")}
+              title={t("sleepTimer.title")}
+              trailingText={sleepTimerLabel ?? t("sleepTimer.off")}
+            />
+            <AppListItem
               icon={"play-circle-outline"}
               // A toggle, not a page: the sheet stays open to show the change.
               onPress={() => updateSettings({autoplayEnabled: !autoplay})}
@@ -222,6 +253,13 @@ export function PhoneVideoSettingsSheet({
               />
             ))
           : null}
+        {page === "sponsorBlock" ? (
+          // The sheet stays open: several types are often changed in a row.
+          <>
+            <SponsorBlockSwitch />
+            <SponsorBlockCategories />
+          </>
+        ) : null}
         {page === "subtitles" ? (
           subtitleOptions.length > 0 ? (
             subtitleOptions.map(option => (
@@ -237,6 +275,9 @@ export function PhoneVideoSettingsSheet({
               {t("video.player.subtitles.none")}
             </AppText>
           )
+        ) : null}
+        {page === "sleepTimer" ? (
+          <SleepTimerOptions itemKind={"video"} onChosen={onClose} />
         ) : null}
       </BottomSheetScrollView>
     </SheetPanel>

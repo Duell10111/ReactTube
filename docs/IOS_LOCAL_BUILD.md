@@ -44,7 +44,8 @@ profiles, certificates and personal signing configuration must not be committed.
 
 2. Choose an available `expo.ios.bundleIdentifier` for your own build, for example
    `com.yourname.reacttube`. The Apple Targets wrapper derives embedded target
-   bundle IDs from this value: `<app ID>.watch` for Watch and, when enabled,
+   bundle IDs from this value: `<app ID>.watch` for Watch, `<app ID>.share` and
+   `<app ID>.safari` for the [link extensions](DEEP_LINKS.md) and, when enabled,
    `<app ID>.siriIntents` for Siri. Its current version does not use a target's
    `bundleId` field as an override. If Xcode reports an unavailable identifier,
    change the base app ID and generate again, or adjust the relevant generated

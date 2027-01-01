@@ -83,20 +83,22 @@ Download the files from the [latest release](https://github.com/Duell10111/React
 | VLC player               | ⚠️ Selectable in Settings; plays VP9/AV1 streams the native player cannot decode          |
 | Subtitles                | ✅ Auto-translated subtitles can be rate-limited by YouTube                               |
 | Chapter information      | ✅ When chapters are provided for a video                                                 |
-| SponsorBlock             | ✅ Sponsored segments are skipped automatically                                           |
+| SponsorBlock             | ✅ Skips or asks per segment type; segments are marked on the seek bar                    |
 | Shorts                   | ✅ Vertical paging on phones and tablets                                                  |
 | Mini player              | ✅ Video and music mini players on phones and tablets                                     |
 | Offline downloads        | ⚠️ Audio downloads on phones; iPhone can transfer them to Apple Watch. No video files yet |
 
 ### Account and library
 
-| Feature                                          | Status                                                      |
-| ------------------------------------------------ | ----------------------------------------------------------- |
-| Basic UI (including channel and playlist views)  | ✅                                                          |
-| YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in |
-| History and subscriptions                        | ✅                                                          |
-| Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                          |
-| Local database storage without login             | ✅                                                          |
+| Feature                                          | Status                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Basic UI (including channel and playlist views)  | ✅                                                                                                        |
+| YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in                                               |
+| History and subscriptions                        | ✅                                                                                                        |
+| Notifications about new videos                   | ⚠️ Phones and tablets; the system decides when it checks                                                  |
+| Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                                                                        |
+| Local database storage without login             | ✅                                                                                                        |
+| Opening YouTube links                            | ✅ From the share sheet, Safari, and on Android directly; see [Opening YouTube links](docs/DEEP_LINKS.md) |
 
 ### YouTube Music
 

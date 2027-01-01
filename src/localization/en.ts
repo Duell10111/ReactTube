@@ -79,6 +79,9 @@ export const en = {
   "settings.diagnostics.hint":
     "Checks the JavaScript engine, player, clients, and SABR segment retrieval with a test video. Run this in a release build because debug builds can use a different engine.",
   "settings.clearAll": "Clear all",
+  "settings.clearAll.title": "Remove all accounts?",
+  "settings.clearAll.message":
+    "Every account is signed out and removed from this device. Downloads and local playlists stay.",
   "settings.logout": "Sign out",
   "settings.channel": "Channel",
   "settings.channel.title": "Channels",
@@ -91,6 +94,14 @@ export const en = {
     "This sign-in belongs to {name} only. To watch age-restricted videos and switch between your channels, sign out and sign in again with your primary Google account.",
   "settings.channel.hint":
     "The app acts as the selected channel, as in the browser. Age-restricted videos keep working because the primary account stays signed in.",
+  "settings.sponsorBlock": "SponsorBlock",
+  "settings.sponsorBlock.enabled": "Skip segments",
+  "settings.sponsorBlock.categories": "Segment types",
+  "settings.sponsorBlock.activeCount": "{count} active",
+  "settings.sponsorBlock.nativePlayer":
+    "The “Native” video player does not support SponsorBlock. Choose “Native overlay” or “VLC” under “Video player” to skip segments.",
+  "settings.sponsorBlock.hint":
+    "The segments are submitted by the SponsorBlock community, so not every video has them. Press a type to switch between off, automatic and ask. Seek back to watch a skipped segment.",
   "settings.loudnessNormalization": "Normalize music volume",
   "settings.loudness.off": "Off",
   "settings.loudness.standard": "Standard (default)",
@@ -99,6 +110,19 @@ export const en = {
     "Uses YouTube loudness data to play loud songs more quietly. Songs can only be turned down, so the overall volume drops slightly; raise the device volume once to compensate.",
   "settings.value.true": "On",
   "settings.value.false": "Off",
+  "settings.newVideos": "New videos",
+  "settings.newVideos.enable": "Notify about new videos",
+  "settings.newVideos.hint":
+    "Tells you when channels you subscribe to upload a video. Shorts are left out. The system decides when ReactTube may check in the background, so a notification can arrive hours later.",
+  "settings.newVideos.signedOut":
+    "Sign in first, so ReactTube knows your subscriptions.",
+  "settings.newVideos.denied":
+    "Notifications are turned off for ReactTube. You can allow them in the system settings.",
+  "settings.newVideos.restricted":
+    "The system does not let ReactTube check in the background at the moment. On iPhone and iPad, turn on Background App Refresh.",
+  "settings.newVideos.openSettings": "Open system settings",
+  "settings.newVideos.failed": "Notifications could not be turned on",
+  "notifications.newVideos.summary": "{count} new videos",
   "settings.siri": "Siri",
   "settings.siri.playback": "Play music with Siri",
   "settings.siri.playback.hint":
@@ -108,6 +132,12 @@ export const en = {
     "Tells Siri which songs you play, so it recognizes ReactTube more reliably and can suggest them. This stays on your device.",
   "settings.siri.denied":
     "Siri access is turned off for ReactTube. You can allow it in the iOS Settings.",
+  "settings.openLinks": "Open YouTube links in ReactTube",
+  "settings.openLinks.value": "Android settings",
+  "deepLink.unsupported": "This link can't be opened in ReactTube",
+  "deepLink.unsupported.hint":
+    "Videos, Shorts, playlists, channels, and searches on YouTube are supported.",
+  "deepLink.failed": "The link could not be opened",
   "you.account": "Account",
   "you.signedIn": "You are signed in",
   "you.signedOut.title": "Not signed in",
@@ -128,6 +158,30 @@ export const en = {
   "subscriptions.channels.empty.title": "No subscriptions yet",
   "subscriptions.channels.empty.message":
     "Channels you subscribe to appear here.",
+  "accounts.launch.title": "Who's watching?",
+  "accounts.launch.manage": "Manage accounts",
+  "settings.launchAccount": "Account at launch",
+  "settings.launchAccount.ask": "Ask who's watching",
+  "settings.launchAccount.last": "Last used account",
+  "settings.launchAccount.always": "Always {name}",
+  "settings.launchAccount.hint":
+    "Applies the next time the app starts. You can switch accounts at any time.",
+  "accounts.title": "Accounts",
+  "accounts.add": "Add account",
+  "accounts.unnamed": "YouTube account",
+  "accounts.switching": "Switching…",
+  "accounts.needsSignIn": "Sign-in expired",
+  "accounts.actingAs": "Using channel {channel}",
+  "accounts.choose.title": "Choose an account",
+  "accounts.choose.message": "You are signed out at the moment.",
+  "accounts.choose.action": "Choose account",
+  "accounts.accessibility": "Account, {name}",
+  "accounts.renew.message":
+    "Google no longer accepts this sign-in. Sign in again or remove the account from this device.",
+  "accounts.switch.failed":
+    "The account could not be switched. Check your connection and try again.",
+  "accounts.switch.rejected":
+    "Google no longer accepts this sign-in. Sign in to the account again.",
   "login.title": "Sign in to YouTube",
   "login.phone.message":
     "Open the sign-in page, choose your Google account and allow access. The code is already filled in.",
@@ -157,7 +211,6 @@ export const en = {
     "YouTube could not be reached. Check your connection and try again.",
   "login.error.unknown": "Something went wrong. Get a new code to try again.",
   "login.success": "Signed in successfully",
-  "login.signedIn.title": "Signed in as",
   "login.switchChannel": "Switch channel",
   "login.logout.title": "Sign out?",
   "login.logout.message":
@@ -306,6 +359,12 @@ export const en = {
   "music.video.unavailable":
     "The video could not be loaded. The song plays instead.",
   "music.author": "Artist",
+  "sleepTimer.title": "Sleep timer",
+  "sleepTimer.off": "Off",
+  "sleepTimer.minutes": "{minutes} min",
+  "sleepTimer.remaining": "{time} left",
+  "sleepTimer.endOfSong": "End of song",
+  "sleepTimer.endOfVideo": "End of video",
   "music.queue": "Up next",
   "music.queue.remove": "Remove from queue",
   "music.queue.moveUp": "Move up",
@@ -407,6 +466,19 @@ export const en = {
   "history.empty.message":
     "Videos you watch appear here once history is enabled.",
   "history.title": "History",
+  "history.pause": "Pause history",
+  "history.resume": "Resume history",
+  "history.paused": "Watch history paused",
+  "history.resumed": "Watch history resumed",
+  "history.pausedHint":
+    "Your watch history is paused. Videos you watch are not added.",
+  "history.clear.action": "Clear history",
+  "history.clear.title": "Clear all watch history?",
+  "history.clear.message":
+    "This removes the entire watch history of your YouTube account on all devices. You can't undo this.",
+  "history.clear.confirm": "Clear all",
+  "history.cleared": "Watch history cleared",
+  "history.actionError": "Could not change the watch history",
   "history.search.placeholder": "Search watch history",
   "history.search.clear": "Clear search",
   "history.filter.label": "Filter history",
@@ -581,11 +653,42 @@ export const en = {
   "watchLibrary.swipe.delete": "Delete",
   "watchLibrary.swipe.stop": "Stop",
   "sponsorBlock.skipping": "Skipping {category}",
+  "sponsorBlock.skip": "Skip: {category}",
+  "sponsorBlock.undo": "Undo skip",
+  "sponsorBlock.mode.off": "Off",
+  "sponsorBlock.mode.auto": "Automatic",
+  "sponsorBlock.mode.ask": "Ask",
+  "sponsorBlock.category.sponsor": "Sponsor",
+  "sponsorBlock.category.sponsor.description": "Paid promotion and advertising",
+  "sponsorBlock.category.selfpromo": "Self-promotion",
+  "sponsorBlock.category.selfpromo.description":
+    "Unpaid promotion, merchandise and donations",
+  "sponsorBlock.category.interaction": "Interaction reminder",
+  "sponsorBlock.category.interaction.description":
+    "Requests to like, subscribe or follow",
+  "sponsorBlock.category.intro": "Intro",
+  "sponsorBlock.category.intro.description":
+    "Opening animation or pause without content",
+  "sponsorBlock.category.outro": "Outro",
+  "sponsorBlock.category.outro.description": "Credits and end cards",
+  "sponsorBlock.category.preview": "Preview or recap",
+  "sponsorBlock.category.preview.description":
+    "Shows what is coming up or what happened before",
+  "sponsorBlock.category.hook": "Hook",
+  "sponsorBlock.category.hook.description": "Teaser or greeting at the start",
+  "sponsorBlock.category.filler": "Filler",
+  "sponsorBlock.category.filler.description":
+    "Tangents and jokes the video does not need",
+  "sponsorBlock.category.music_offtopic": "Non-music section",
+  "sponsorBlock.category.music_offtopic.description":
+    "Parts of music videos without music",
   "menu.channel": "Open channel",
   "menu.addToPlaylist": "Save to playlist",
   "menu.addToWatchLater": "Save to Watch later",
   "menu.watchLaterAdded": "Saved to Watch later",
   "menu.watchLaterError": "Could not save to Watch later",
+  "menu.feedbackSent": "Feedback sent",
+  "menu.feedbackError": "Could not send the feedback",
   "search.empty.title": "Search YouTube",
   "search.empty.message":
     "Enter a search term to see videos, channels, and playlists.",
@@ -596,6 +699,31 @@ export const en = {
   "search.noResults.message":
     "No entry matches this search term. Try a different wording.",
   "search.placeholder": "Search",
+  "search.noResults.filtered":
+    "Nothing matches this search term with the selected filters.",
+  "search.filter.open": "Filters",
+  "search.filter.openActive": "Filters ({count})",
+  "search.filter.reset": "Reset filters",
+  "search.filter.type.all": "All",
+  "search.filter.type.video": "Videos",
+  "search.filter.type.shorts": "Shorts",
+  "search.filter.type.channel": "Channels",
+  "search.filter.type.playlist": "Playlists",
+  "search.filter.type.live": "Live",
+  "search.filter.date.title": "Upload date",
+  "search.filter.date.any": "Any time",
+  "search.filter.date.today": "Today",
+  "search.filter.date.week": "This week",
+  "search.filter.date.month": "This month",
+  "search.filter.date.year": "This year",
+  "search.filter.duration.title": "Duration",
+  "search.filter.duration.any": "Any length",
+  "search.filter.duration.short": "Under 3 minutes",
+  "search.filter.duration.medium": "3 to 20 minutes",
+  "search.filter.duration.long": "Over 20 minutes",
+  "search.filter.sort.title": "Sort by",
+  "search.filter.sort.relevance": "Relevance",
+  "search.filter.sort.popularity": "Popularity",
   "demo.title": "UI building blocks",
   "demo.subtitle": "Theme, type, interaction, and state examples",
   "demo.actions": "Actions",
@@ -676,6 +804,10 @@ export const en = {
     "Downloaded videos are removed from this device. Music downloads stay.",
   "settings.downloads.deleteAll.confirm": "Delete",
   "settings.downloads.deleteAll.done": "Video downloads deleted",
+  "video.action.share": "Share",
+  "video.share.title": "Share video",
+  "video.share.fromStart": "From the start",
+  "video.share.fromPosition": "Start at {time}",
   "video.action.description": "Description",
   "video.action.comments": "Comments",
   "video.action.queue": "Queue",

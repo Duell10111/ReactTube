@@ -39,6 +39,7 @@ import {
   type PhoneVideoTarget,
 } from "@/context/VideoSessionContext";
 import {shouldYieldToNavigation} from "@/context/videoSessionModel";
+import {usePictureInPicture} from "@/hooks/video/usePictureInPicture";
 import {navigationRef} from "@/navigation/navigationRef";
 import {useAppChrome} from "@/ui/layout";
 import {useAppTheme} from "@/ui/theme";
@@ -221,6 +222,9 @@ function WatchSheet({
     setOfflineNoticeCovered(expanded);
     return () => setOfflineNoticeCovered(false);
   }, [expanded]);
+  // Android shrinks the whole app into the small window: the sheet fills it,
+  // also when the video was playing in the mini player.
+  const pictureInPicture = usePictureInPicture();
   const {width, height} = bounds.screen;
   const miniSize = getMiniPlayerSize(width, MINI_ASPECT_RATIO);
   const cornerPosition = getMiniCornerPosition(corner, bounds, miniSize);
@@ -412,7 +416,7 @@ function WatchSheet({
   // the new size; a fixed size kept the portrait shape for those frames and
   // the screen underneath showed beside the player.
   const sheetStyle = useAnimatedStyle(() => {
-    const p = progress.value;
+    const p = pictureInPicture ? 0 : progress.value;
     if (p === 0) {
       return {
         left: 0,
@@ -435,7 +439,9 @@ function WatchSheet({
     };
   });
   const contentStyle = useAnimatedStyle(() =>
-    progress.value === 0 ? {width: "100%", height: "100%"} : {width, height},
+    pictureInPicture || progress.value === 0
+      ? {width: "100%", height: "100%"}
+      : {width, height},
   );
 
   return (
@@ -457,6 +463,7 @@ function WatchSheet({
           onExpand={expandFromMini}
           onMinimize={onMinimize}
           onReplace={onReplace}
+          pictureInPicture={pictureInPicture}
           presentation={presentation}
           progress={progress}
           target={session.target}

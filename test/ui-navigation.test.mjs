@@ -12,6 +12,7 @@ import {
   resolveTVRailState,
   tvRailMetrics,
 } from "../src/ui/layout/appShell.ts";
+import {getTVOverscanInsets} from "../src/ui/layout/tvOverscan.ts";
 import {findActiveRouteName} from "../src/ui/navigation/activeRoute.ts";
 import {
   getPrimaryDestinationByRoute,
@@ -59,11 +60,26 @@ test("keeps the music library one tap away from the music header", () => {
   );
 });
 
+test("fits every TV destination between the overscan margins", () => {
+  const surface = {width: 1920, height: 1080};
+  const {top} = getTVOverscanInsets(surface);
+
+  for (const signedIn of [true, false]) {
+    assert.ok(
+      getTVRailDestinations(signedIn).length * tvRailMetrics.itemHeight <=
+        surface.height - 2 * top,
+    );
+  }
+});
+
 test("keeps every TV destination reachable in both account states", () => {
   const signedIn = getTVRailDestinations(true).map(({key}) => key);
   const signedOut = getTVRailDestinations(false).map(({key}) => key);
 
   assert.ok(signedIn.includes("subscriptions"));
+  // Signed in, the account entry takes the place of the sign-in.
+  assert.ok(signedIn.includes("account"));
+  assert.ok(!signedOut.includes("account"));
   assert.ok(!signedIn.includes("login"));
   assert.ok(signedOut.includes("login"));
   assert.ok(!signedOut.includes("subscriptions"));
