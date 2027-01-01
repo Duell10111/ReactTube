@@ -102,6 +102,20 @@ export const de = {
     "Nutzt die Lautheitsdaten von YouTube, um laute Songs leiser abzuspielen. Songs können nur leiser gemacht werden, daher sinkt die Gesamtlautstärke etwas; stelle das Gerät einmal etwas lauter.",
   "settings.value.true": "Ein",
   "settings.value.false": "Aus",
+  "settings.newVideos": "Neue Videos",
+  "settings.newVideos.enable": "Über neue Videos benachrichtigen",
+  "settings.newVideos.hint":
+    "Meldet, wenn abonnierte Kanäle ein Video hochladen. Shorts werden ausgelassen. Das System entscheidet, wann ReactTube im Hintergrund nachsehen darf, deshalb kann eine Meldung Stunden später kommen.",
+  "settings.newVideos.signedOut":
+    "Melde dich zuerst an, damit ReactTube deine Abos kennt.",
+  "settings.newVideos.denied":
+    "Mitteilungen sind für ReactTube ausgeschaltet. Du kannst sie in den Systemeinstellungen erlauben.",
+  "settings.newVideos.restricted":
+    "Das System lässt ReactTube gerade nicht im Hintergrund nachsehen. Schalte auf iPhone und iPad die Hintergrundaktualisierung ein.",
+  "settings.newVideos.openSettings": "Systemeinstellungen öffnen",
+  "settings.newVideos.failed":
+    "Benachrichtigungen konnten nicht eingeschaltet werden",
+  "notifications.newVideos.summary": "{count} neue Videos",
   "settings.siri": "Siri",
   "settings.siri.playback": "Musik mit Siri abspielen",
   "settings.siri.playback.hint":

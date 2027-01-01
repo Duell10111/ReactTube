@@ -99,6 +99,19 @@ export const en = {
     "Uses YouTube loudness data to play loud songs more quietly. Songs can only be turned down, so the overall volume drops slightly; raise the device volume once to compensate.",
   "settings.value.true": "On",
   "settings.value.false": "Off",
+  "settings.newVideos": "New videos",
+  "settings.newVideos.enable": "Notify about new videos",
+  "settings.newVideos.hint":
+    "Tells you when channels you subscribe to upload a video. Shorts are left out. The system decides when ReactTube may check in the background, so a notification can arrive hours later.",
+  "settings.newVideos.signedOut":
+    "Sign in first, so ReactTube knows your subscriptions.",
+  "settings.newVideos.denied":
+    "Notifications are turned off for ReactTube. You can allow them in the system settings.",
+  "settings.newVideos.restricted":
+    "The system does not let ReactTube check in the background at the moment. On iPhone and iPad, turn on Background App Refresh.",
+  "settings.newVideos.openSettings": "Open system settings",
+  "settings.newVideos.failed": "Notifications could not be turned on",
+  "notifications.newVideos.summary": "{count} new videos",
   "settings.siri": "Siri",
   "settings.siri.playback": "Play music with Siri",
   "settings.siri.playback.hint":

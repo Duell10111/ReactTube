@@ -71,6 +71,11 @@ export interface AppSettings {
   siriPlaybackEnabled?: boolean;
   /** Donates played tracks to Siri. Opt-in; donations stay on the device. */
   siriDonationsEnabled?: boolean;
+  /**
+   * Notifies about new videos of subscribed channels (phone and tablet).
+   * Opt-in, because it needs a permission and checks in the background.
+   */
+  newVideoNotificationsEnabled?: boolean;
   /** Sort order of the download list in the Apple Watch screen. */
   watchLibraryDownloadSort?: "added" | "name" | "size";
 }
@@ -90,7 +95,8 @@ const context = createContext<AppDataContext>(defaultContext);
 
 // TODO: Add concrete implementation for Android
 
-function getSettings() {
+/** The stored settings, for code that runs without the React tree. */
+export function getSettings() {
   // if (Platform.OS === "android") {
   //   return undefined;
   // }

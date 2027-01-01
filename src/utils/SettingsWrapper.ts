@@ -8,7 +8,8 @@ const storage = createMMKV({
   id: "settings-storage",
 });
 
-function getSettings<T>(settingsKey: string) {
+/** Reads stored settings outside of React; components use `useSettings`. */
+export function readSettings<T>(settingsKey: string) {
   if (Platform.OS === "android") {
     const value = storage.getString(settingsKey);
     if (value && typeof value === "string") {
@@ -25,7 +26,7 @@ function getSettings<T>(settingsKey: string) {
 }
 
 function setSettings<T>(settingsKey: string, settings: Partial<T>) {
-  const curSettings = getSettings<T>(settingsKey);
+  const curSettings = readSettings<T>(settingsKey);
   const newValue = {
     ...curSettings,
     ...settings,
@@ -42,13 +43,13 @@ function setSettings<T>(settingsKey: string, settings: Partial<T>) {
 
 export function useSettings<T>(settingsKey: string, defaultValue: T) {
   const [settings, setSettingState] = useState<T>(
-    getSettings<T>(settingsKey) ?? defaultValue,
+    readSettings<T>(settingsKey) ?? defaultValue,
   );
 
   const updateSettings = useCallback(
     (data: Partial<T>) => {
       setSettings(settingsKey, data);
-      const update = getSettings<T>(settingsKey);
+      const update = readSettings<T>(settingsKey);
       if (update) {
         setSettingState(update);
       }

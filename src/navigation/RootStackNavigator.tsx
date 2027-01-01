@@ -43,12 +43,14 @@ import {MusicSearchScreen} from "@/screens/phone/MusicSearchScreen";
 import VideoScreenWrapper from "@/screens/phone/VideoScreenWrapper";
 import {WatchLibraryScreen} from "@/screens/phone/WatchLibraryScreen";
 import TVVideoScreenWrapper from "@/screens/tv/VideoScreenWrapper";
+import type {PrimaryRouteName} from "@/ui/navigation/destinations";
 import {useAppTheme} from "@/ui/theme";
 import {YTNodes} from "@/utils/Youtube";
 
 export type RootStackParamList = {
   LoadingScreen: undefined;
-  Home: undefined;
+  /** `screen` picks a tab of the phone and tablet tab bar. */
+  Home: {screen: PrimaryRouteName} | undefined;
   VideoScreen: {
     videoId: string;
     navEndpoint?: YTNodes.NavigationEndpoint;

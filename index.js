@@ -1,6 +1,9 @@
 import {registerRootComponent} from "expo";
 
 const App = require("./App").default;
+const {
+  defineNewVideoTask,
+} = require("./src/notifications/newVideoNotifications");
 const {setupMusicPlayer} = require("./src/utils/music/MusicInit");
 const {
   registerMusicPlaybackSession,
@@ -9,4 +12,5 @@ const {
 if (setupMusicPlayer()) {
   registerMusicPlaybackSession();
 }
+defineNewVideoTask();
 registerRootComponent(App);

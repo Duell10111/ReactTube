@@ -7,7 +7,6 @@ import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {useTranslation} from "@/localization";
 import {useSettings} from "@/utils/SettingsWrapper";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
-import {Innertube} from "@/utils/Youtube";
 import {
   parseAccountChannels,
   type AccountChannel,
@@ -19,34 +18,14 @@ import {
   type LoginFailure,
   type PendingLogin,
 } from "@/utils/accountLogin";
+import {
+  accountKey,
+  applyChannel,
+  toSessionCredentials,
+  type AccountCredentials,
+  type AccountData,
+} from "@/utils/accountSession";
 import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
-
-const accountKey = "accountData";
-
-interface AccountCredentials {
-  access_token: string;
-  refresh_token: string;
-  expires: number;
-}
-
-interface Account {
-  credentials?: AccountCredentials;
-}
-
-/** The brand channel the signed-in primary account acts as. */
-interface ActiveChannel {
-  pageId: string;
-  name: string;
-}
-
-interface AccountData {
-  accounts: Account[];
-  /**
-   * Kept beside `accounts` on purpose: token refreshes rewrite `accounts`,
-   * and the settings store merges only the top level.
-   */
-  activeChannel?: ActiveChannel;
-}
 
 /**
  * State of an interactive device-code sign-in. `requesting` covers fetching
@@ -68,19 +47,6 @@ interface SessionCredentials {
 }
 
 const LOGGER = Logger.extend("ACCOUNT");
-
-/**
- * Makes every following request of the session act as the brand channel
- * `pageId`, or as the account itself without one. Takes effect at once on the
- * live session (see `accountChannels.ts`).
- */
-function applyChannel(youtube: Innertube, pageId?: string) {
-  if (pageId) {
-    youtube.session.context.user.onBehalfOfUser = pageId;
-  } else {
-    delete youtube.session.context.user.onBehalfOfUser;
-  }
-}
 
 function toStoredCredentials(
   credentials: SessionCredentials,
@@ -215,11 +181,7 @@ export default function useAccountData() {
     let active = true;
 
     youtube.session
-      .signIn({
-        expiry_date: new Date(credentials.expires).toISOString(),
-        refresh_token: credentials.refresh_token,
-        access_token: credentials.access_token,
-      })
+      .signIn(toSessionCredentials(credentials))
       .then(() => {
         LOGGER.info("Successfully logged in");
         if (active) {

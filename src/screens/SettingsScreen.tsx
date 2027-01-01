@@ -20,6 +20,7 @@ import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
+import {newVideoNotificationsSupported} from "@/notifications/newVideoNotifications";
 import {useAppTheme} from "@/ui/theme";
 import {parseVideoQuality, videoQualityLabel} from "@/utils/VideoQuality";
 
@@ -121,6 +122,19 @@ export default function SettingsScreen({navigation}: Props) {
                 : t("settings.downloadQuality.ask")
             }
             onPress={() => navigate("DownloadSettings")}
+          />
+        ) : null}
+        {newVideoNotificationsSupported ? (
+          <SettingsItem
+            icon={"bell"}
+            iconBackground={theme.colors.brand}
+            label={t("settings.newVideos")}
+            value={t(
+              appSettings.newVideoNotificationsEnabled
+                ? "settings.value.true"
+                : "settings.value.false",
+            )}
+            onPress={() => navigate("NewVideoNotificationSettings")}
           />
         ) : null}
         <SettingsItem
