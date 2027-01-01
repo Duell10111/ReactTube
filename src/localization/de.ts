@@ -638,6 +638,8 @@ export const de = {
   "menu.addToWatchLater": "In „Später ansehen“ speichern",
   "menu.watchLaterAdded": "In „Später ansehen“ gespeichert",
   "menu.watchLaterError": "Konnte nicht in „Später ansehen“ gespeichert werden",
+  "menu.feedbackSent": "Feedback gesendet",
+  "menu.feedbackError": "Das Feedback konnte nicht gesendet werden",
   "search.empty.title": "YouTube durchsuchen",
   "search.empty.message":
     "Gib einen Suchbegriff ein, um Videos, Kanäle und Playlists zu sehen.",

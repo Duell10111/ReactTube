@@ -7,6 +7,7 @@ import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import type {VideoDownloadTarget} from "@/components/downloader/VideoDownloadSheetContent";
 import type {ElementData} from "@/extraction/Types";
+import useFeedbackEntries from "@/hooks/general/useFeedbackEntries";
 import useVideoMenuActions from "@/hooks/general/useVideoMenuActions";
 import type {VideoMenuAction} from "@/hooks/general/videoMenuModel";
 import {useTranslation} from "@/localization";
@@ -53,6 +54,7 @@ export function PhoneVideoMenuContent({
 }: PhoneVideoMenuContentProps) {
   const {data, actions, showChannel, openChannel, actionTitle, runAction} =
     useVideoMenuActions(element);
+  const {feedbackEntries, sendFeedback} = useFeedbackEntries(element);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -130,6 +132,15 @@ export function PhoneVideoMenuContent({
           title={t("video.action.download")}
         />
       ) : null}
+      {/* Last, because they may load after the sheet has opened. */}
+      {feedbackEntries.map(entry => (
+        <AppListItem
+          icon={"not-interested"}
+          key={entry.text}
+          onPress={() => sendFeedback(entry, onClose)}
+          title={entry.text}
+        />
+      ))}
     </BottomSheetView>
   );
 }
