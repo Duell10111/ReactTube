@@ -188,7 +188,11 @@ export default function BottomControls({
             <View style={styles.row}>
               {timerControl}
               {skipPrompt ? (
-                <View style={{paddingEnd: overscan.right}}>
+                // Fills the rest of the row, so Up from the seek bar meets
+                // this guide before the buttons further up and lands on skip.
+                <TVFocusGuideView
+                  autoFocus
+                  style={[styles.skipGuide, {paddingEnd: overscan.right}]}>
                   <SponsorBlockSkipButton
                     prompt={skipPrompt}
                     onFocus={() => {
@@ -199,7 +203,7 @@ export default function BottomControls({
                       seekbarHandleRef.current?.requestTVFocus()
                     }
                   />
-                </View>
+                </TVFocusGuideView>
               ) : null}
             </View>
             {/* While the controls are hidden, focus stays on the seek bar, so
@@ -281,5 +285,9 @@ const styles = StyleSheet.create({
   },
   seekBarContainer: {
     width: "100%",
+  },
+  skipGuide: {
+    flex: 1,
+    alignItems: "flex-end",
   },
 });
