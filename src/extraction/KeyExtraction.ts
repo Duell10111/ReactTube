@@ -17,7 +17,9 @@ export function extractKeyNode(node: Helpers.YTNode): string {
     return node.id;
   }
   // Recursive Array nodes
-  else if (node.is(YTNodes.ItemSection, YTNodes.RichShelf)) {
+  else if (
+    node.is(YTNodes.ItemSection, YTNodes.RichShelf, YTNodes.GridShelfView)
+  ) {
     return node.type + node.contents.map(extractKeyNode).join("");
   } else if (node.is(YTNodes.Shelf)) {
     return node.title.text ?? `shelf-${Crypto.randomUUID()}`;

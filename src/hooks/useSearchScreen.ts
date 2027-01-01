@@ -1,5 +1,6 @@
 import _ from "lodash";
-import {useCallback, useMemo, useReducer, useState} from "react";
+import {useCallback, useMemo, useReducer, useRef, useState} from "react";
+import type {Types} from "youtubei.js";
 
 import {useYoutubeContext} from "../context/YoutubeContext";
 import Logger from "../utils/Logger";
@@ -28,24 +29,42 @@ export default function useSearchScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>();
 
+  // Responses can arrive out of order, for example after switching filters
+  // quickly, so only the latest request may change the results.
+  const latestRequest = useRef(0);
+
+  /** `clearResults` drops the current results at once instead of on arrival. */
   const search = useCallback(
-    async (nextQuery: string) => {
+    async (
+      nextQuery: string,
+      filters?: Types.SearchFilters,
+      clearResults = false,
+    ) => {
       if (!innerTube) {
         return;
       }
+      const request = ++latestRequest.current;
       setQuery(nextQuery);
       setError(undefined);
       // Clear results on empty query
       if (nextQuery.length === 0) {
         dispatch(undefined);
         setSearchData(undefined);
+        setLoading(false);
         return;
       }
 
+      if (clearResults) {
+        dispatch(undefined);
+        setSearchData(undefined);
+      }
       setLoading(true);
 
       try {
-        const result = await innerTube.search(nextQuery);
+        const result = await innerTube.search(nextQuery, filters);
+        if (request !== latestRequest.current) {
+          return;
+        }
         dispatch(undefined);
         if (result.results && result.results.length > 0) {
           dispatch(result.results);
@@ -55,9 +74,13 @@ export default function useSearchScreen() {
         setSearchData(result);
       } catch (reason) {
         LOGGER.warn("Error while searching: ", reason);
-        setError(reason);
+        if (request === latestRequest.current) {
+          setError(reason);
+        }
       } finally {
-        setLoading(false);
+        if (request === latestRequest.current) {
+          setLoading(false);
+        }
       }
     },
     [innerTube],
@@ -70,7 +93,12 @@ export default function useSearchScreen() {
     if (!searchData.has_continuation) {
       return new Error("No Search Continue Available");
     }
+    const request = latestRequest.current;
     const result = await searchData.getContinuation();
+    // The page belongs to a search that has been replaced in the meantime.
+    if (request !== latestRequest.current) {
+      return;
+    }
     if (result.results && result.results.length > 0) {
       dispatch(result.results);
     } else {

@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -12,7 +13,15 @@ import {Platform, StyleSheet, View} from "react-native";
 import {SearchBarCommands} from "react-native-screens";
 
 import {SearchBarSuggestions} from "@/components/search/SearchBarSuggestions";
+import {SearchFilterBar} from "@/components/search/SearchFilterBar";
 import {SearchResultFeed} from "@/components/search/SearchResultFeed";
+import {
+  arrangeSearchResults,
+  defaultSearchFilters,
+  hasActiveFilters,
+  type SearchFilterSelection,
+  toSearchFilters,
+} from "@/components/search/searchFilterModel";
 import {SearchBarScreen} from "@/components/search/tv/SearchBarScreen";
 import useSearchScreen from "@/hooks/useSearchScreen";
 import {useTranslation} from "@/localization";
@@ -43,16 +52,46 @@ export default function SearchScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
+  const [filters, setFilters] = useState(defaultSearchFilters);
+  // The debounced search is created once, so it reads what can change from refs.
+  const filtersRef = useRef(filters);
+  const searchRef = useRef(search);
+  searchRef.current = search;
+  // The term of the latest search, including one that is still debounced.
+  const requestedText = useRef("");
+
   const debouncedSearch = useRef(
     _.debounce((text: string) => {
-      search(text).catch(LOGGER.warn);
+      searchRef
+        .current(text, toSearchFilters(filtersRef.current))
+        .catch(LOGGER.warn);
     }, searchDebounce),
   ).current;
+
+  const changeFilters = useCallback(
+    (nextFilters: SearchFilterSelection) => {
+      const changed = !_.isEqual(
+        toSearchFilters(filtersRef.current),
+        toSearchFilters(nextFilters),
+      );
+      filtersRef.current = nextFilters;
+      setFilters(nextFilters);
+      if (!changed) {
+        return;
+      }
+      debouncedSearch.cancel();
+      searchRef
+        .current(requestedText.current, toSearchFilters(nextFilters), true)
+        .catch(LOGGER.warn);
+    },
+    [debouncedSearch],
+  );
 
   const performSearch = useCallback(
     (text?: string) => {
       const nextQuery = text ?? searchText;
 
+      requestedText.current = nextQuery;
       debouncedSearch.cancel();
       debouncedSearch(nextQuery);
 
@@ -101,6 +140,9 @@ export default function SearchScreen() {
     if (!initialQuery) {
       return;
     }
+    // Filters of an earlier search would hide results of the new one.
+    filtersRef.current = defaultSearchFilters;
+    setFilters(defaultSearchFilters);
     performSearchRef.current(initialQuery);
 
     // On a freshly opened screen the native search bar in the header mounts
@@ -148,17 +190,34 @@ export default function SearchScreen() {
     });
   }, [navigation, t, theme]);
 
-  if (Platform.isTV) {
-    return (
-      <SearchBarScreen
+  const items = useMemo(
+    () => arrangeSearchResults(parsedSearchResults, filters.type),
+    [filters.type, parsedSearchResults],
+  );
+  const results = (
+    <>
+      {query.trim().length > 0 ? (
+        <SearchFilterBar filters={filters} onChange={changeFilters} />
+      ) : null}
+      <SearchResultFeed
         error={error}
         fetchMore={fetchMore}
-        hints={hints}
-        items={parsedSearchResults}
+        filtered={hasActiveFilters(filters)}
+        items={items}
+        // A new list starts at the top instead of the old scroll position.
+        key={JSON.stringify(toSearchFilters(filters))}
         loading={loading}
-        performSearch={performSearch}
         query={query}
+        reelGrid={filters.type === "shorts"}
       />
+    </>
+  );
+
+  if (Platform.isTV) {
+    return (
+      <SearchBarScreen hints={hints} performSearch={performSearch}>
+        {results}
+      </SearchBarScreen>
     );
   }
 
@@ -182,13 +241,7 @@ export default function SearchScreen() {
         // The native search bar overlays the list on iOS.
         Platform.OS === "ios" ? {paddingTop: 100} : undefined,
       ]}>
-      <SearchResultFeed
-        error={error}
-        fetchMore={fetchMore}
-        items={parsedSearchResults}
-        loading={loading}
-        query={query}
-      />
+      {results}
     </View>
   );
 }
