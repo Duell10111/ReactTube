@@ -9,6 +9,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 
+import {HistoryControls} from "@/components/history/HistoryControls";
 import {useTranslation} from "@/localization";
 import {AppText, Chip} from "@/ui/components";
 import {historyFilters, type HistoryFilter} from "@/ui/patterns/historyLayout";
@@ -29,6 +30,8 @@ interface HistoryListHeaderProps {
   horizontalPadding: number;
   /** Reports the large title's height; the navigation title appears past it. */
   onTitleLayout?: (event: LayoutChangeEvent) => void;
+  /** Reloads the list once the history was cleared. */
+  onCleared: () => void;
 }
 
 /**
@@ -42,6 +45,7 @@ export function HistoryListHeader({
   onFilterChange,
   horizontalPadding,
   onTitleLayout,
+  onCleared,
 }: HistoryListHeaderProps) {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
@@ -123,6 +127,10 @@ export function HistoryListHeader({
           />
         ))}
       </ScrollView>
+      <HistoryControls
+        horizontalPadding={horizontalPadding}
+        onCleared={onCleared}
+      />
     </View>
   );
 }

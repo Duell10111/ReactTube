@@ -472,6 +472,19 @@ export const de = {
   "history.empty.message":
     "Angesehene Videos erscheinen hier, sobald der Verlauf aktiviert ist.",
   "history.title": "Verlauf",
+  "history.pause": "Verlauf pausieren",
+  "history.resume": "Verlauf fortsetzen",
+  "history.paused": "Wiedergabeverlauf pausiert",
+  "history.resumed": "Wiedergabeverlauf wird fortgesetzt",
+  "history.pausedHint":
+    "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht hinzugefügt.",
+  "history.clear.action": "Verlauf löschen",
+  "history.clear.title": "Gesamten Wiedergabeverlauf löschen?",
+  "history.clear.message":
+    "Damit wird der gesamte Wiedergabeverlauf deines YouTube-Kontos auf allen Geräten gelöscht. Das lässt sich nicht rückgängig machen.",
+  "history.clear.confirm": "Alles löschen",
+  "history.cleared": "Wiedergabeverlauf gelöscht",
+  "history.actionError": "Der Wiedergabeverlauf konnte nicht geändert werden",
   "history.search.placeholder": "In Wiedergabeverlauf suchen",
   "history.search.clear": "Suche löschen",
   "history.filter.label": "Verlauf filtern",
