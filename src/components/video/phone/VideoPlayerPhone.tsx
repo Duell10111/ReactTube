@@ -1,4 +1,4 @@
-import React, {forwardRef} from "react";
+import React, {forwardRef, useState} from "react";
 import {Platform, ViewStyle} from "react-native";
 import Video, {
   VideoRef,
@@ -27,6 +27,8 @@ interface VideoPlayerPhoneProps {
   onExternalPlaybackChange?: (data: OnExternalPlaybackChangeData) => void;
   /** Shown by the iOS lock screen and Control Center controls. */
   metadata?: {title?: string; artist?: string; imageUri?: string};
+  /** The app is Android's picture-in-picture window, too small for controls. */
+  pictureInPicture?: boolean;
   style?: ViewStyle;
 }
 
@@ -49,9 +51,12 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
       allowsExternalPlayback,
       onExternalPlaybackChange,
       metadata,
+      pictureInPicture = false,
     },
     ref,
   ) => {
+    // The native controls pause on their own; a paused video stays in the app.
+    const [playing, setPlaying] = useState(false);
     const watchdog = usePlaybackWatchdog({
       sourceKey: playbackAttemptKey ?? sourceURL,
       onFailure: onPlaybackFailure,
@@ -68,14 +73,18 @@ export const VideoPlayerPhone = forwardRef<VideoRef, VideoPlayerPhoneProps>(
           startPosition: (startPositionSeconds ?? 0) * 1000,
           metadata,
         }}
-        {...withPlaybackWatchdog(watchdog, {onProgress, onEnd})}
+        {...withPlaybackWatchdog(watchdog, {
+          onProgress,
+          onEnd,
+          onPlaybackStateChanged: data => setPlaying(data.isPlaying),
+        })}
         resizeMode={ResizeMode.CONTAIN}
-        controls
+        controls={!pictureInPicture}
         // Picture in picture on leaving; without it (or with the screen
         // locked) the audio continues in the background.
         playInBackground
         showNotificationControls={Platform.OS === "ios"}
-        enterPictureInPictureOnLeave={Platform.OS === "ios"}
+        enterPictureInPictureOnLeave={Platform.OS === "ios" || playing}
         ignoreSilentSwitch={"ignore"}
         allowsExternalPlayback={allowsExternalPlayback}
         onExternalPlaybackChange={onExternalPlaybackChange}
