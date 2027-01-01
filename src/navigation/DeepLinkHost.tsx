@@ -113,14 +113,17 @@ export default function DeepLinkHost() {
           ) {
             navigationRef.goBack();
           }
-          openVideo({
-            videoId,
-            startSeconds,
-            reel,
-            navEndpoint: playlistId
-              ? watchEndpoint(videoId, playlistId)
-              : undefined,
-          });
+          openVideo(
+            {
+              videoId,
+              startSeconds,
+              reel,
+              navEndpoint: playlistId
+                ? watchEndpoint(videoId, playlistId)
+                : undefined,
+            },
+            {seekIfPlaying: true},
+          );
           return;
         }
         case "playlist":

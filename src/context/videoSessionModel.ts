@@ -17,6 +17,8 @@ export interface VideoSession<E = unknown> {
   id: number;
   target: VideoSessionTarget<E>;
   presentation: VideoPresentation;
+  /** Asks the running video to jump; a new object for every request. */
+  seekRequest?: {seconds: number};
 }
 
 export interface VideoSessionState<E = unknown> {
@@ -25,7 +27,12 @@ export interface VideoSessionState<E = unknown> {
 }
 
 export type VideoSessionAction<E = unknown> =
-  | {type: "open"; target: VideoSessionTarget<E>}
+  | {
+      type: "open";
+      target: VideoSessionTarget<E>;
+      /** Jump to the target's start when its video already plays. */
+      seekIfPlaying?: boolean;
+    }
   | {type: "replace"; target: VideoSessionTarget<E>}
   | {type: "minimize"; allowed: boolean}
   | {type: "expand"}
@@ -52,15 +59,31 @@ export function reduceVideoSession<E>(
         };
       }
       // Opening the video that already plays only brings it back up, so it
-      // keeps its position instead of starting over.
+      // keeps its position instead of starting over, unless a start was asked
+      // for explicitly, as by a link with a timestamp.
       if (session.target.videoId === action.target.videoId) {
+        if (action.seekIfPlaying && action.target.startSeconds !== undefined) {
+          return {
+            ...state,
+            session: {
+              ...session,
+              presentation: "expanded",
+              seekRequest: {seconds: action.target.startSeconds},
+            },
+          };
+        }
         return session.presentation === "expanded"
           ? state
           : {...state, session: {...session, presentation: "expanded"}};
       }
       return {
         ...state,
-        session: {...session, target: action.target, presentation: "expanded"},
+        session: {
+          ...session,
+          target: action.target,
+          presentation: "expanded",
+          seekRequest: undefined,
+        },
       };
     case "replace":
       // Autoplay and the up-next button swap the video in place and keep the
@@ -71,7 +94,10 @@ export function reduceVideoSession<E>(
           target: action.target,
         });
       }
-      return {...state, session: {...session, target: action.target}};
+      return {
+        ...state,
+        session: {...session, target: action.target, seekRequest: undefined},
+      };
     case "minimize":
       if (!session || !action.allowed || session.presentation === "mini") {
         return state;

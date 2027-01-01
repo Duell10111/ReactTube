@@ -38,18 +38,21 @@ export default function useOpenVideo() {
   const session = useVideoSession();
 
   return useCallback(
-    (params: OpenVideoParams) => {
+    (params: OpenVideoParams, options?: {seekIfPlaying?: boolean}) => {
       if (opensInVideoSession({isTV: Platform.isTV, reel: params.reel})) {
         // A video opened from a short leaves the shorts player, which would
         // otherwise keep playing underneath the watch host.
         if (currentRouteName === "VideoScreen" && navigation.canGoBack()) {
           navigation.goBack();
         }
-        session.open({
-          videoId: params.videoId,
-          navEndpoint: params.navEndpoint,
-          startSeconds: params.startSeconds,
-        });
+        session.open(
+          {
+            videoId: params.videoId,
+            navEndpoint: params.navEndpoint,
+            startSeconds: params.startSeconds,
+          },
+          options,
+        );
         return;
       }
 

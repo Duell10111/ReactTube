@@ -459,6 +459,7 @@ function WatchSheet({
           onReplace={onReplace}
           presentation={presentation}
           progress={progress}
+          seekRequest={session.seekRequest}
           target={session.target}
         />
       </Animated.View>
