@@ -62,9 +62,10 @@ Watch-Übertragung, deutsche und englische Oberfläche.
 - **Transkript** als Panel mit Sprung zur Textstelle.
 - **Teilen mit Zeitstempel:** Teilen gibt es bisher nur bei Shorts
   (`PhoneShortPage.tsx`, `shortActionsModel.ts`).
-- **Deep Links:** `youtube.com`- und `youtu.be`-Links sowie eine
-  Share-Extension öffnen ReactTube direkt (Universal Links bzw.
-  Android-Intent-Filter in `app.json`).
+- **Deep Links:** umgesetzt, siehe [`DEEP_LINKS.md`](../DEEP_LINKS.md):
+  Android-Intent-Filter und Teilen-Ziel, unter iOS Share- und
+  Safari-Erweiterung. Universal Links für `youtube.com` sind unter iOS nicht
+  möglich, weil nur der Betreiber der Domain sie freigeben kann.
 - **Untertitel-Darstellung** anpassen (Größe, Hintergrund).
 - **Schleife** für ein einzelnes Video.
 - Prüfen: **Vorschaubilder beim Spulen** (Storyboards). Code existiert, aktiv
@@ -101,7 +102,7 @@ Watch-Übertragung, deutsche und englische Oberfläche.
 | 1   | AirPlay                                | Plan liegt fertig vor                                       | PR #132 offen; [`AIRPLAY_SUPPORT_PLAN.md`](AIRPLAY_SUPPORT_PLAN.md)                                                        |
 | 2   | Video-Downloads                        | Download-Infrastruktur und lokales HLS sind schon da        | Plan [`VIDEO_DOWNLOADS_PLAN.md`](VIDEO_DOWNLOADS_PLAN.md); Hotfix PR #136 offen; Spike auf dem Mac erledigt (§3.1 im Plan) |
 | 3   | „Kein Interesse“ und Verlauf verwalten | Kleiner Aufwand, große Wirkung auf den Feed                 | offen                                                                                                                      |
-| 4   | Deep Links und Teilen                  | Macht ReactTube im Alltag zum Ersatz für die offizielle App | offen                                                                                                                      |
+| 4   | Deep Links und Teilen                  | Macht ReactTube im Alltag zum Ersatz für die offizielle App | Deep Links umgesetzt; Teilen mit Zeitstempel offen                                                                         |
 | 5   | Live-Chat und Kommentare schreiben     | Machbarkeit mit der Anmeldung vorher prüfen                 | PR #133 offen                                                                                                              |
 | 6   | Benachrichtigungen                     | Größter Aufwand wegen Hintergrundabruf, besonders unter iOS | offen                                                                                                                      |
 

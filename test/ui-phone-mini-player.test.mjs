@@ -224,6 +224,37 @@ test("opening the running video only expands it", () => {
   assert.equal(state.session?.target.startSeconds, undefined);
 });
 
+test("a link with a timestamp jumps within the running video", () => {
+  const mini = reduceVideoSession(openSession(), {
+    type: "minimize",
+    allowed: true,
+  });
+  const link = {
+    type: "open",
+    target: {videoId: "a", startSeconds: 99},
+    seekIfPlaying: true,
+  };
+  const first = reduceVideoSession(mini, link);
+  assert.equal(first.session?.presentation, "expanded");
+  assert.deepEqual(first.session?.seekRequest, {seconds: 99});
+  // The same link again is a new request.
+  const second = reduceVideoSession(first, link);
+  assert.notEqual(second.session?.seekRequest, first.session?.seekRequest);
+
+  const untimed = reduceVideoSession(openSession(), {
+    type: "open",
+    target: {videoId: "a"},
+    seekIfPlaying: true,
+  });
+  assert.equal(untimed.session?.seekRequest, undefined);
+
+  const next = reduceVideoSession(second, {
+    type: "replace",
+    target: {videoId: "b"},
+  });
+  assert.equal(next.session?.seekRequest, undefined);
+});
+
 test("autoplay replaces the video and keeps the mini player", () => {
   const mini = reduceVideoSession(openSession(), {
     type: "minimize",

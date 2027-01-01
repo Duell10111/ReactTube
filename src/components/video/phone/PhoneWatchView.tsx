@@ -46,7 +46,10 @@ import VideoPlayerVLC from "@/components/video/VideoPlayerVLC";
 import {useAppData} from "@/context/AppDataContext";
 import {usePlaylistManagerContext} from "@/context/PlaylistManagerContext";
 import {useVideoDownloadSheet} from "@/context/VideoDownloadSheetContext";
-import type {PhoneVideoTarget} from "@/context/VideoSessionContext";
+import type {
+  PhoneVideoSession,
+  PhoneVideoTarget,
+} from "@/context/VideoSessionContext";
 import type {VideoPresentation} from "@/context/videoSessionModel";
 import {
   useAirPlaySession,
@@ -101,6 +104,8 @@ type PanelId =
 
 export interface PhoneWatchViewProps {
   target: PhoneVideoTarget;
+  /** A jump within the running video, e.g. from a link with a timestamp. */
+  seekRequest?: PhoneVideoSession["seekRequest"];
   presentation: VideoPresentation;
   /** 0 while expanded, 1 as mini player; follows the finger in between. */
   progress: SharedValue<number>;
@@ -130,6 +135,7 @@ export interface PhoneWatchViewProps {
  */
 export default function PhoneWatchView({
   target,
+  seekRequest,
   presentation,
   progress,
   minimizable,
@@ -351,6 +357,11 @@ export default function PhoneWatchView({
       nativePlayerRef.current?.resume();
     }
   }, []);
+  useEffect(() => {
+    if (seekRequest) {
+      seekTo(seekRequest.seconds);
+    }
+  }, [seekRequest, seekTo]);
   const descriptionLinks = useDescriptionLinkPress({
     currentVideoId: YTVideoInfo?.id,
     onSeek: seekTo,

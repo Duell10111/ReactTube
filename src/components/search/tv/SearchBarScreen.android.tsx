@@ -11,6 +11,8 @@ import {useTVOverscanInsets} from "@/ui/tv/useTVOverscanInsets";
 interface SearchBarScreenProps {
   items: FeedItem[];
   hints: string[];
+  /** Term the screen was opened with, e.g. by a link. */
+  initialText?: string;
   query: string;
   loading: boolean;
   error: unknown;
@@ -25,6 +27,7 @@ interface SearchBarScreenProps {
  */
 export function SearchBarScreen({
   hints,
+  initialText = "",
   items,
   query,
   loading,
@@ -35,7 +38,7 @@ export function SearchBarScreen({
   const {t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useTVOverscanInsets();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [inputFocused, setInputFocused] = useState(false);
 
   const search = useCallback(

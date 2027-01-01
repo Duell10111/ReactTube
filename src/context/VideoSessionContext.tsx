@@ -37,7 +37,13 @@ export interface VideoSessionContextValue {
    * the native controls the video stays expanded until it is closed.
    */
   minimizable: boolean;
-  open: (target: PhoneVideoTarget) => void;
+  open: (
+    target: PhoneVideoTarget,
+    options?: {
+      /** Jump to the target's start when its video already plays. */
+      seekIfPlaying?: boolean;
+    },
+  ) => void;
   /** Swaps the video in place, keeping the current presentation. */
   replace: (target: PhoneVideoTarget) => void;
   minimize: () => void;
@@ -99,12 +105,16 @@ export function VideoSessionProvider({children}: {children?: React.ReactNode}) {
   }, [playing, sessionActive]);
 
   const open = useCallback(
-    (target: PhoneVideoTarget) => {
+    (target: PhoneVideoTarget, options?: {seekIfPlaying?: boolean}) => {
       // Two players sharing the output would talk over each other.
       if (playingRef.current) {
         pause();
       }
-      dispatch({type: "open", target});
+      dispatch({
+        type: "open",
+        target,
+        seekIfPlaying: options?.seekIfPlaying,
+      });
     },
     [pause],
   );

@@ -10,6 +10,19 @@ const xcode = require("xcode");
 const {parseBoolean} = require("./configure-build");
 const {getSiriAppGroup} = require("../plugins/ios/siriBuildConfig");
 
+/**
+ * Extensions that open YouTube links in the app. They are part of every
+ * iPhone/iPad build and need no capabilities.
+ */
+const linkExtensions = [
+  {target: "ShareLink", suffix: "share", point: "com.apple.share-services"},
+  {
+    target: "SafariLink",
+    suffix: "safari",
+    point: "com.apple.Safari.web-extension",
+  },
+];
+
 const unquote = value => String(value ?? "").replace(/^"|"$/g, "");
 
 function readPlist(file) {
@@ -140,6 +153,18 @@ function verifyProject(root, {siriEnabled, isTV}) {
     isTV ? 0 : 1,
     "Watch target is preserved on iOS only",
   );
+  for (const {target: name, suffix} of linkExtensions) {
+    const matches = targets.filter(target => unquote(target.name) === name);
+    assert.equal(matches.length, isTV ? 0 : 1, `${name} target on iOS only`);
+    for (const settings of matches.flatMap(target =>
+      configurations(project, target),
+    )) {
+      assert.equal(
+        unquote(settings.PRODUCT_BUNDLE_IDENTIFIER),
+        `${config.ios.bundleIdentifier}.${suffix}`,
+      );
+    }
+  }
   for (const watch of targets.filter(
     target => unquote(target.name) === "RT-Watch",
   )) {
@@ -333,6 +358,20 @@ function verifyBundle(
       appGroup,
       "Built extension's App Group",
     );
+  }
+  for (const {target: name, suffix, point} of linkExtensions) {
+    const matches = extensions
+      .map(extension => readPlist(path.join(extension, "Info.plist")))
+      .filter(
+        extension =>
+          extension.NSExtension?.NSExtensionPointIdentifier === point,
+      );
+    assert.equal(matches.length, isTV ? 0 : 1, `Packaged ${name} extension`);
+    for (const extension of matches)
+      assert.equal(
+        extension.CFBundleIdentifier,
+        `${info.CFBundleIdentifier}.${suffix}`,
+      );
   }
   const watches = childBundles(path.join(bundle, "Watch"), ".app");
   assert.equal(watches.length, isTV ? 0 : 1, "Packaged Watch app");

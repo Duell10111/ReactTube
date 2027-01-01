@@ -10,6 +10,8 @@ import {useAppTheme} from "@/ui/theme";
 interface SearchBarScreenProps {
   items: FeedItem[];
   hints: string[];
+  /** Term the screen was opened with, e.g. by a link. */
+  initialText?: string;
   query: string;
   loading: boolean;
   error: unknown;
@@ -19,6 +21,7 @@ interface SearchBarScreenProps {
 
 export function SearchBarScreen({
   hints,
+  initialText,
   items,
   query,
   loading,
@@ -39,6 +42,9 @@ export function SearchBarScreen({
       <RnNativeSearchBarView
         style={[styles.searchBar, {backgroundColor: theme.colors.surface}]}
         placeholder={t("search.placeholder")}
+        // Without it the field stays empty although results are shown, and tvOS
+        // clears them when the focus moves from a suggestion to the results.
+        text={initialText}
         searchHints={hints}
         onSearchTextChanged={event => performSearch(event.nativeEvent.text)}
         onSearchButtonClicked={event => performSearch(event.nativeEvent.text)}

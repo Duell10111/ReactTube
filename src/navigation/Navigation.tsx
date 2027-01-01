@@ -2,6 +2,7 @@ import {NavigationContainer} from "@react-navigation/native";
 import React from "react";
 import {StyleSheet, View} from "react-native";
 
+import DeepLinkHost from "./DeepLinkHost";
 import RootStackNavigator from "./RootStackNavigator";
 import {navigationRef} from "./navigationRef";
 
@@ -41,6 +42,7 @@ export default function Navigation() {
               <RootStackNavigator />
             </View>
             <PhoneWatchHost />
+            <DeepLinkHost />
           </VideoMenuProvider>
         </VideoDownloadSheetProvider>
       </PlaylistManagerContext>

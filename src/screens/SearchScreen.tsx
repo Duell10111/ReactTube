@@ -154,6 +154,7 @@ export default function SearchScreen() {
         error={error}
         fetchMore={fetchMore}
         hints={hints}
+        initialText={initialQuery}
         items={parsedSearchResults}
         loading={loading}
         performSearch={performSearch}
