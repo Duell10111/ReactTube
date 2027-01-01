@@ -120,7 +120,12 @@ test("offers only the actions a surface can carry out", () => {
         is_infinite: false,
       },
     }),
-    {translate: t, canDownload: true, canOpenComments: true},
+    {
+      translate: t,
+      canDownload: true,
+      canShare: true,
+      canOpenComments: true,
+    },
   );
 
   assert.deepEqual(actionIds(full), [
@@ -128,6 +133,7 @@ test("offers only the actions a surface can carry out", () => {
     "dislike",
     "save",
     "download",
+    "share",
     "description",
     "comments",
     "queue",
