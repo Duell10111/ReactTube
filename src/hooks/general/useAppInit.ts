@@ -31,10 +31,7 @@ export default function useAppInit() {
   }, []);
 
   const ready = useMemo(() => {
-    const accountLoginReady =
-      account?.loginData.accounts?.length === 0
-        ? true
-        : (account?.autoLoginFinished ?? false);
+    const accountLoginReady = !account.signedIn || account.autoLoginFinished;
 
     // Wait for Innertube to initiate as this causes lags on JS thread
     const online = !!youtube && accountLoginReady;
@@ -43,12 +40,11 @@ export default function useAppInit() {
     return online || offline || sessionFailed || deadlinePassed;
     // `autoLoginFinished` has to stay in here: it is the flag the branch above
     // reads, and it flips only after the stored credentials have been applied
-    // to both Innertube sessions.
+    // to the session.
   }, [
     youtube,
-    account?.autoLoginFinished,
-    account?.loginSuccess,
-    account?.loginData,
+    account.autoLoginFinished,
+    account.signedIn,
     offline,
     sessionFailed,
     deadlinePassed,

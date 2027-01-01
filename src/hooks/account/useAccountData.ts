@@ -1,30 +1,57 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {Platform} from "react-native";
 
-import Logger from "../../utils/Logger";
+import {notifyAccountSwitch} from "./accountSwitchEvents";
 
+import {getSettings} from "@/context/AppDataContext";
 import {useNetworkStatus, useOnReconnect} from "@/context/NetworkContext";
-import {useYoutubeTVContext} from "@/context/YoutubeContext";
-import {useTranslation} from "@/localization";
-import {useSettings} from "@/utils/SettingsWrapper";
-import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {
-  parseAccountChannels,
-  type AccountChannel,
-} from "@/utils/accountChannels";
+  useReplaceTVSession,
+  useYoutubeTVContext,
+} from "@/context/YoutubeContext";
+import {useTranslation} from "@/localization";
+import Logger from "@/utils/Logger";
+import {showMessage} from "@/utils/ShowFlashMessageHelper";
+import {parseLanguage} from "@/utils/YTLanguages";
+import type {Innertube} from "@/utils/Youtube";
+import type {AccountChannel} from "@/utils/accountChannels";
 import {
   classifyLoginFailure,
+  isRejectedSignIn,
   toPendingLogin,
+  withCancellableLogin,
   type DeviceCodeResponse,
   type LoginFailure,
   type PendingLogin,
 } from "@/utils/accountLogin";
 import {
-  accountKey,
   applyChannel,
+  clearSession,
+  fetchAccountChannels,
+  readAccountData,
+  revokeCredentials,
+  toAccountProfile,
   toSessionCredentials,
-  type AccountCredentials,
-  type AccountData,
+  toStoredCredentials,
+  verifyAccount,
+  writeAccountData,
+  type SessionCredentials,
 } from "@/utils/accountSession";
+import {
+  addAccount,
+  emptyAccountData,
+  getActiveAccount,
+  getActiveAccountKey,
+  markNeedsSignIn,
+  removeAccount,
+  resolveLaunchAccount,
+  setActiveAccount,
+  setActiveChannel,
+  updateCredentials,
+  updateProfile,
+  type AccountData,
+} from "@/utils/accountStore";
+import {createInnertube, sessionFetch} from "@/utils/createInnertube";
 import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
 
 /**
@@ -39,45 +66,48 @@ export type LoginStatus = "idle" | "requesting" | "pending" | "error";
  */
 const MAX_AUTO_LOGIN_RETRIES = 5;
 
-/** Shape of the tokens youtubei.js hands out with its auth events. */
-interface SessionCredentials {
-  access_token: string;
-  refresh_token: string;
-  expiry_date: string;
-}
-
 const LOGGER = Logger.extend("ACCOUNT");
 
-function toStoredCredentials(
-  credentials: SessionCredentials,
-): AccountCredentials {
-  return {
-    access_token: credentials.access_token,
-    refresh_token: credentials.refresh_token,
-    expires: Date.parse(credentials.expiry_date),
-  };
+function currentLanguage() {
+  return parseLanguage(getSettings() ?? {}).key;
 }
 
+/** Phones are personal and always continue with the account used last. */
+function prepareLaunch() {
+  const stored = readAccountData();
+  const launch = resolveLaunchAccount(
+    stored,
+    Platform.isTV ? getSettings()?.launchAccount : "last",
+  );
+  if (launch.data !== stored) {
+    writeAccountData(launch.data);
+  }
+  return launch;
+}
+
+/**
+ * The stored accounts and the session of the active one.
+ *
+ * Every account gets a YouTube session of its own. A switch or a sign-in
+ * prepares the new session first and then swaps it in, so a failure leaves the
+ * current account untouched and hooks reload because `youtube` changes.
+ */
 export default function useAccountData() {
   const {t} = useTranslation();
   const translationRef = useRef(t);
   translationRef.current = t;
-  const {settings, updateSettings, clearAll} = useSettings<AccountData>(
-    accountKey,
-    {
-      accounts: [],
-    },
-  );
+  const [launch] = useState(prepareLaunch);
+  const [accountData, setAccountData] = useState(launch.data);
+  // Only the start of the app asks; the answer holds until the next one.
+  const [launchChoicePending, setLaunchChoicePending] = useState(launch.ask);
+  const activeAccount = getActiveAccount(accountData);
   const [qrCode, setQRCodeData] = useState<PendingLogin>();
   const [loginStatus, setLoginStatus] = useState<LoginStatus>("idle");
   const [loginFailure, setLoginFailure] = useState<LoginFailure>();
-  // Set while a device-code sign-in runs. youtubei.js also emits `auth` when
-  // the stored tokens are applied at launch; only an interactive sign-in may
-  // be a different account and deserves a confirmation.
-  const interactiveLoginRef = useRef(false);
   const [channels, setChannels] = useState<AccountChannel[]>();
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsError, setChannelsError] = useState(false);
+  const [switchingId, setSwitchingId] = useState<string>();
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [autoLoginFinished, setAutoLoginFinished] = useState(false);
   // Bumped to sign in again after the stored credentials could not be applied
@@ -89,112 +119,126 @@ export default function useAccountData() {
 
   // Use TV Context for OAuth2 Login !!!
   const youtube = useYoutubeTVContext();
+  const youtubeRef = useRef(youtube);
+  youtubeRef.current = youtube;
+  const replaceSession = useReplaceTVSession();
 
-  // Register listener for auth events
-  useEffect(() => {
-    if (!youtube) {
-      LOGGER.debug("No Youtube Context available");
-      return;
-    }
+  // The sign-in the user is going through; replaced and cancelled as a whole.
+  const loginAttemptRef = useRef<{cancelled: boolean}>(undefined);
+  const renewIdRef = useRef<string>(undefined);
+  // Counts changes of the active account, so a slower one that was overtaken
+  // does not take effect anymore.
+  const switchCountRef = useRef(0);
+  const boundSessionsRef = useRef(new WeakSet<Innertube>());
 
-    LOGGER.debug("Logged in: ", youtube.session.logged_in);
+  /** Every write starts from what is stored now, not from rendered state. */
+  const updateAccounts = useCallback(
+    (update: (data: AccountData) => AccountData) => {
+      const next = update(readAccountData());
+      writeAccountData(next);
+      setAccountData(next);
+      return next;
+    },
+    [],
+  );
 
-    const onAuthPending = (data: DeviceCodeResponse) => {
-      LOGGER.debug("Auth Pending: " + JSON.stringify(data));
-      setQRCodeData(toPendingLogin(data));
-      setLoginStatus("pending");
-    };
-
-    const onAuth = ({credentials}: {credentials: SessionCredentials}) => {
-      LOGGER.info("Sign in successful");
-      const interactive = interactiveLoginRef.current;
-      interactiveLoginRef.current = false;
-      if (!interactive) {
-        // The stored tokens were applied (or refreshed) at launch: same
-        // account, so the chosen channel stays and no toast is shown.
-        updateSettings({
-          accounts: [{credentials: toStoredCredentials(credentials)}],
-        });
+  /**
+   * Stores tokens this session refreshes for `id`, and only for it. Stays in
+   * place after a switch: requests still running may refresh them late.
+   */
+  const bindSession = useCallback(
+    (session: Innertube, id: string) => {
+      if (boundSessionsRef.current.has(session)) {
         return;
       }
-      // A new sign-in may be a different account; its channels differ too.
-      applyChannel(youtube, undefined);
-      setChannels(undefined);
-      updateSettings({
-        accounts: [{credentials: toStoredCredentials(credentials)}],
-        activeChannel: undefined,
-      });
-      setQRCodeData(undefined);
-      setLoginStatus("idle");
-      setLoginFailure(undefined);
-      // Screens that fetched while signed out refetch on this flag.
-      setLoginSuccess(true);
-      showMessage({
-        type: "success",
-        message: translationRef.current("login.success"),
-      });
-    };
+      boundSessionsRef.current.add(session);
+      session.session.on(
+        "update-credentials",
+        ({credentials}: {credentials: SessionCredentials}) => {
+          LOGGER.debug("Credentials updated");
+          updateAccounts(data =>
+            updateCredentials(data, id, toStoredCredentials(credentials)),
+          );
+        },
+      );
+    },
+    [updateAccounts],
+  );
 
-    // 'update-credentials' is fired when the access token expires, if you do not save the updated credentials any subsequent request will fail
-    const onUpdateCredentials = ({
-      credentials,
-    }: {
-      credentials: SessionCredentials;
-    }) => {
-      LOGGER.debug("Credentials updated");
-      updateSettings({
-        accounts: [{credentials: toStoredCredentials(credentials)}],
-      });
-    };
+  const storeProfile = useCallback(
+    (id: string, loaded: AccountChannel[] | undefined) => {
+      const profile = toAccountProfile(loaded);
+      if (profile) {
+        updateAccounts(data => updateProfile(data, id, profile));
+      }
+    },
+    [updateAccounts],
+  );
 
-    youtube.session.on("auth-pending", onAuthPending);
-    youtube.session.on("auth", onAuth);
-    youtube.session.on("update-credentials", onUpdateCredentials);
+  const stopAutoLoginRetries = useCallback(() => {
+    autoLoginRetriesRef.current = 0;
+    setAutoLoginNetworkFailure(false);
+  }, []);
 
-    return () => {
-      // Without this the handlers stack up on every re-run of the effect, and
-      // one token refresh would write the settings several times over.
-      youtube.session.off("auth-pending", onAuthPending);
-      youtube.session.off("auth", onAuth);
-      youtube.session.off("update-credentials", onUpdateCredentials);
-    };
-  }, [updateSettings, youtube]);
-
-  // Check for existing login
+  // Sign in the stored account at launch.
   useEffect(() => {
     if (!youtube) {
       LOGGER.debug("Skipping Auto Login! No Youtube Context available.");
       return;
     }
-    const credentials = settings.accounts?.[0]?.credentials;
-    // Before the sign-in, so not a single request goes out as the wrong
-    // identity.
-    applyChannel(youtube, settings.activeChannel?.pageId);
-    if (youtube.session.logged_in || !credentials) {
+    const account = getActiveAccount(readAccountData());
+    if (youtube.session.logged_in || !account) {
       setAutoLoginFinished(true);
       return;
     }
 
-    //TODO: Check if user wants to log in?
     LOGGER.debug("Account credentials available");
 
     let active = true;
+    bindSession(youtube, account.id);
+    // Before the sign-in, so not a single request goes out as the wrong
+    // identity.
+    applyChannel(youtube, account.activeChannel?.pageId);
+
+    const handleRejected = (reason: unknown) => {
+      if (!isRejectedSignIn(reason)) {
+        return false;
+      }
+      // Requests would keep failing on the tokens; signed out they work.
+      clearSession(youtube);
+      updateAccounts(data =>
+        markNeedsSignIn(data, account.id, account.credentials),
+      );
+      if (active) {
+        setLoginSuccess(false);
+      }
+      return true;
+    };
 
     youtube.session
-      .signIn(toSessionCredentials(credentials))
+      .signIn(toSessionCredentials(account.credentials))
       .then(() => {
         LOGGER.info("Successfully logged in");
-        if (active) {
-          autoLoginRetriesRef.current = 0;
-          setAutoLoginNetworkFailure(false);
-          setLoginSuccess(true);
+        if (!active) {
+          return;
+        }
+        stopAutoLoginRetries();
+        setLoginSuccess(true);
+        if (!account.name) {
+          // Stored before accounts had a name.
+          verifyAccount(youtube)
+            .then(loaded => storeProfile(account.id, loaded))
+            .catch(reason => {
+              LOGGER.warn("Loading the account's profile failed: ", reason);
+              handleRejected(reason);
+            });
         }
       })
       .catch(reason => {
         LOGGER.warn(reason);
         // Without a connection the stored tokens cannot be refreshed. That
         // must not leave the app signed out until the next launch.
-        if (active && isNetworkError(reason)) {
+        if (!handleRejected(reason) && active && isNetworkError(reason)) {
           setAutoLoginNetworkFailure(true);
         }
       })
@@ -211,10 +255,16 @@ export default function useAccountData() {
     return () => {
       active = false;
     };
-    // Settings are read at the time of the attempt; a change to them must not
+    // The account is read at the time of the attempt; a change to it must not
     // trigger another sign-in.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [youtube, autoLoginAttempt]);
+  }, [
+    youtube,
+    autoLoginAttempt,
+    bindSession,
+    stopAutoLoginRetries,
+    storeProfile,
+    updateAccounts,
+  ]);
 
   const retryAutoLogin = useCallback(() => {
     setAutoLoginNetworkFailure(false);
@@ -243,67 +293,263 @@ export default function useAccountData() {
     }
   });
 
-  const login = useCallback(() => {
-    if (!youtube) {
-      LOGGER.warn("No Youtube Context available!");
-      return;
+  /** Puts a signed-in session of the now active account into use. */
+  const activateSession = useCallback(
+    (
+      session: Innertube,
+      loaded: AccountChannel[] | undefined,
+      wasSignedIn: boolean,
+    ) => {
+      switchCountRef.current++;
+      setSwitchingId(undefined);
+      stopAutoLoginRetries();
+      setChannels(loaded);
+      setChannelsError(false);
+      // Signed out, the open screens hold nobody's data and just reload.
+      notifyAccountSwitch({resetScreens: wasSignedIn});
+      replaceSession?.(session);
+      setLaunchChoicePending(false);
+      setLoginSuccess(true);
+      setAutoLoginFinished(true);
+    },
+    [replaceSession, stopAutoLoginRetries],
+  );
+
+  /**
+   * Abandons the running sign-in. Should the user still confirm the code, the
+   * result is dropped; it is not revoked, because that would also sign out the
+   * same account where it is already in use.
+   */
+  const cancelLogin = useCallback(() => {
+    if (loginAttemptRef.current) {
+      loginAttemptRef.current.cancelled = true;
+      loginAttemptRef.current = undefined;
     }
-    // youtubei.js cannot stop a running poll, and its `auth-error` would
-    // reject every sign-in waiting at that moment. So a new code is only
-    // requested once the previous attempt has settled; an expired code is
-    // reported by the token endpoint a poll interval after it ran out.
-    if (loginStatus === "requesting" || loginStatus === "pending") {
-      return;
-    }
-    interactiveLoginRef.current = true;
     setQRCodeData(undefined);
     setLoginFailure(undefined);
-    setLoginStatus("requesting");
-    youtube.session
-      .signIn()
-      .then(() => LOGGER.debug("Login succeed"))
-      .catch(error => {
+    setLoginStatus("idle");
+  }, []);
+
+  /**
+   * Starts a device-code sign-in on a session of its own, for the first or
+   * another account. `renewId` names a stored account to be signed in again.
+   */
+  const login = useCallback(
+    async (renewId?: string) => {
+      if (loginAttemptRef.current) {
+        return;
+      }
+      const attempt = {cancelled: false};
+      loginAttemptRef.current = attempt;
+      renewIdRef.current = renewId;
+      setQRCodeData(undefined);
+      setLoginFailure(undefined);
+      setLoginStatus("requesting");
+      LOGGER.debug("Login triggered");
+
+      try {
+        const session = await createInnertube(
+          currentLanguage(),
+          withCancellableLogin(sessionFetch, () => attempt.cancelled),
+        );
+        if (attempt.cancelled) {
+          return;
+        }
+        session.session.on("auth-pending", (data: DeviceCodeResponse) => {
+          if (!attempt.cancelled) {
+            setQRCodeData(toPendingLogin(data));
+            setLoginStatus("pending");
+          }
+        });
+        await session.session.signIn();
+        const tokens = session.session.oauth.oauth2_tokens;
+        if (attempt.cancelled || !tokens) {
+          return;
+        }
+        // The account is usable without its profile; it is loaded again later.
+        const loaded = await fetchAccountChannels(session).catch(reason => {
+          LOGGER.warn("Loading the account's profile failed: ", reason);
+          return undefined;
+        });
+        if (attempt.cancelled) {
+          return;
+        }
+
+        LOGGER.info("Sign in successful");
+        loginAttemptRef.current = undefined;
+        const wasSignedIn = !!getActiveAccount(readAccountData());
+        const account = getActiveAccount(
+          updateAccounts(data =>
+            addAccount(
+              data,
+              // Read again: the profile request may have refreshed them.
+              toStoredCredentials(
+                session.session.oauth.oauth2_tokens ?? tokens,
+              ),
+              toAccountProfile(loaded),
+              renewId,
+            ),
+          ),
+        );
+        if (account) {
+          bindSession(session, account.id);
+          // A renewed account continues as the channel chosen before.
+          applyChannel(session, account.activeChannel?.pageId);
+        }
+        setQRCodeData(undefined);
+        setLoginStatus("idle");
+        activateSession(
+          session,
+          loaded?.map(channel => ({
+            ...channel,
+            selected: channel.pageId === account?.activeChannel?.pageId,
+          })),
+          wasSignedIn,
+        );
+        showMessage({
+          type: "success",
+          message: translationRef.current("login.success"),
+        });
+      } catch (error) {
+        if (attempt.cancelled) {
+          return;
+        }
         LOGGER.warn("Sign-in failed: ", error);
-        interactiveLoginRef.current = false;
+        loginAttemptRef.current = undefined;
         setQRCodeData(undefined);
         setLoginFailure(classifyLoginFailure(error));
         setLoginStatus("error");
-      });
-    LOGGER.debug("Login triggered");
-  }, [loginStatus, youtube]);
+      }
+    },
+    [activateSession, bindSession, updateAccounts],
+  );
 
-  const logout = () => {
-    if (!youtube) {
-      LOGGER.warn("No Youtube Context available!");
+  /** Requests a new code for the sign-in that failed. */
+  const retryLogin = useCallback(() => login(renewIdRef.current), [login]);
+
+  /** Continues as another stored account; on failure nothing changes. */
+  const switchAccount = useCallback(
+    async (id: string) => {
+      const data = readAccountData();
+      const account = data.accounts.find(entry => entry.id === id);
+      if (!account || data.activeAccountId === id) {
+        return;
+      }
+      cancelLogin();
+      const switchCount = ++switchCountRef.current;
+      const overtaken = () => switchCount !== switchCountRef.current;
+      setSwitchingId(id);
+
+      try {
+        const startedAt = Date.now();
+        const session = await createInnertube(currentLanguage());
+        bindSession(session, id);
+        applyChannel(session, account.activeChannel?.pageId);
+        await session.session.signIn(toSessionCredentials(account.credentials));
+        const loaded = await verifyAccount(session).catch(reason => {
+          if (isRejectedSignIn(reason) || isNetworkError(reason)) {
+            throw reason;
+          }
+          LOGGER.warn("Loading the account's profile failed: ", reason);
+          return undefined;
+        });
+        if (overtaken()) {
+          return;
+        }
+        LOGGER.info(`Switched account in ${Date.now() - startedAt} ms`);
+        const wasSignedIn = !!getActiveAccount(readAccountData());
+        storeProfile(id, loaded);
+        const next = updateAccounts(current => setActiveAccount(current, id));
+        if (next.activeAccountId !== id) {
+          // Removed while its session was being prepared.
+          setSwitchingId(undefined);
+          return;
+        }
+        activateSession(session, loaded, wasSignedIn);
+      } catch (error) {
+        LOGGER.warn("Switching the account failed: ", error);
+        const rejected = isRejectedSignIn(error);
+        if (rejected) {
+          updateAccounts(current =>
+            markNeedsSignIn(current, id, account.credentials),
+          );
+        }
+        if (overtaken()) {
+          return;
+        }
+        setSwitchingId(undefined);
+        showMessage({
+          type: "warning",
+          duration: 4000,
+          message: translationRef.current(
+            rejected ? "accounts.switch.rejected" : "accounts.switch.failed",
+          ),
+        });
+      }
+    },
+    [activateSession, bindSession, cancelLogin, storeProfile, updateAccounts],
+  );
+
+  /** Ends the current session at once, whether or not Google can be reached. */
+  const leaveSession = useCallback(
+    (remaining: AccountData) => {
+      switchCountRef.current++;
+      setSwitchingId(undefined);
+      stopAutoLoginRetries();
+      if (youtubeRef.current) {
+        clearSession(youtubeRef.current);
+      }
+      setChannels(undefined);
+      setLoginSuccess(false);
+      notifyAccountSwitch({
+        resetScreens: true,
+        showAccounts: remaining.accounts.length > 0,
+      });
+    },
+    [stopAutoLoginRetries],
+  );
+
+  /**
+   * Signs the active account out. Nobody else takes its place: on a shared TV
+   * that would silently continue in another person's account.
+   */
+  const logout = useCallback(() => {
+    const account = getActiveAccount(readAccountData());
+    if (!account) {
       return;
     }
-    applyChannel(youtube, undefined);
-    setChannels(undefined);
-    setLoginSuccess(false);
-    youtube.session
-      .signOut()
-      .then(() => {
-        updateSettings({
-          accounts: [], // Adapt when using multiple accounts
-          activeChannel: undefined,
-        });
-        LOGGER.debug("Logout succeeded");
-      })
-      .catch(error => {
-        LOGGER.warn(error);
-        // TODO: Show error prompt?
-        // Delete to allow new login
-        updateSettings({
-          accounts: [], // Adapt when using multiple accounts
-          activeChannel: undefined,
-        });
-      });
+    leaveSession(updateAccounts(data => removeAccount(data, account.id)));
     LOGGER.debug("Logout triggered");
-  };
+    revokeCredentials(account.credentials)
+      .then(() => LOGGER.debug("Logout succeeded"))
+      .catch(error => LOGGER.warn("Revoking access failed: ", error));
+  }, [leaveSession, updateAccounts]);
 
-  /** Fetches the account's channels; the TV client accepts the TV token. */
+  /** Drops an account that is not in use, e.g. one Google no longer accepts. */
+  const forgetAccount = useCallback(
+    (id: string) => {
+      if (readAccountData().activeAccountId !== id) {
+        updateAccounts(data => removeAccount(data, id));
+      }
+    },
+    [updateAccounts],
+  );
+
+  const clearAllData = useCallback(() => {
+    cancelLogin();
+    leaveSession(updateAccounts(() => emptyAccountData));
+  }, [cancelLogin, leaveSession, updateAccounts]);
+
+  /** Leaves the launch question without switching. */
+  const finishLaunchChoice = useCallback(
+    () => setLaunchChoicePending(false),
+    [],
+  );
+
+  const activeId = activeAccount?.id;
+
   const loadChannels = useCallback(async () => {
-    if (!youtube?.session.logged_in) {
+    if (!youtube?.session.logged_in || !activeId) {
       setChannels(undefined);
       return;
     }
@@ -312,33 +558,51 @@ export default function useAccountData() {
     setChannelsError(false);
 
     try {
-      const response = await youtube.actions.execute("/account/accounts_list", {
-        client: "TV",
-        parse: false,
-        accountReadMask: {returnOwner: true, returnBrandAccounts: true},
-      });
-      setChannels(parseAccountChannels(response.data));
+      const loaded = await verifyAccount(youtube);
+      storeProfile(activeId, loaded);
+      // The account may have changed while the request was running.
+      if (youtubeRef.current === youtube && youtube.session.logged_in) {
+        setChannels(loaded);
+      }
     } catch (error) {
       LOGGER.warn("Loading the account's channels failed: ", error);
+      // The account may have changed while the request was running.
+      const account = getActiveAccount(readAccountData());
+      if (youtubeRef.current !== youtube || account?.id !== activeId) {
+        return;
+      }
+      if (isRejectedSignIn(error)) {
+        // Access was revoked while the app was in use.
+        leaveSession(
+          updateAccounts(data =>
+            markNeedsSignIn(data, activeId, account.credentials),
+          ),
+        );
+        return;
+      }
       setChannelsError(true);
     } finally {
       setChannelsLoading(false);
     }
-  }, [youtube]);
+  }, [activeId, leaveSession, storeProfile, updateAccounts, youtube]);
 
   /** Acts as `channel` from now on; the primary account has no `pageId`. */
   const selectChannel = useCallback(
     (channel: AccountChannel) => {
-      if (!youtube) {
+      if (!youtube || !activeId) {
         return;
       }
 
       applyChannel(youtube, channel.pageId);
-      updateSettings({
-        activeChannel: channel.pageId
-          ? {pageId: channel.pageId, name: channel.name}
-          : undefined,
-      });
+      updateAccounts(data =>
+        setActiveChannel(
+          data,
+          activeId,
+          channel.pageId
+            ? {pageId: channel.pageId, name: channel.name}
+            : undefined,
+        ),
+      );
       setChannels(current =>
         current?.map(entry => ({
           ...entry,
@@ -349,23 +613,35 @@ export default function useAccountData() {
         `Acting as ${channel.pageId ? "brand channel" : "primary account"}`,
       );
     },
-    [updateSettings, youtube],
+    [activeId, updateAccounts, youtube],
   );
 
   return {
     login,
+    retryLogin,
+    cancelLogin,
     logout,
+    switchAccount,
+    /** Account a switch is in progress to. */
+    switchingId,
+    forgetAccount,
+    launchChoicePending,
+    finishLaunchChoice,
     channels,
     channelsLoading,
     channelsError,
     loadChannels,
     selectChannel,
-    activeChannelName: settings.activeChannel?.name,
+    activeChannelName: activeAccount?.activeChannel?.name,
     qrCode,
     loginStatus,
     loginFailure,
-    loginData: settings,
-    clearAllData: clearAll,
+    accounts: accountData.accounts,
+    activeAccount,
+    /** Whose playlists the app works with, see `getActiveAccountKey`. */
+    accountKey: getActiveAccountKey(accountData),
+    signedIn: !!activeAccount,
+    clearAllData,
     loginSuccess,
     autoLoginFinished,
   };

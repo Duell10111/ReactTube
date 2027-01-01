@@ -19,14 +19,13 @@ type Problem = Exclude<NewVideoNotificationStatus, "ready"> | "signedOut";
 
 export default function useNewVideoNotificationSettings() {
   const {appSettings, updateSettings} = useAppData();
-  const {loginData} = useAccountContext();
+  const {signedIn} = useAccountContext();
   const {t} = useTranslation();
   const [status, setStatus] = useState<NewVideoNotificationStatus>("ready");
   // A refused request leaves the switch off, but still needs an explanation.
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const enabled = !!appSettings.newVideoNotificationsEnabled;
-  const signedIn = (loginData.accounts?.length ?? 0) > 0;
 
   useEffect(() => {
     const update = () => {
