@@ -82,6 +82,9 @@ export const de = {
   "settings.diagnostics.hint":
     "Prüft JavaScript-Engine, Player, Clients und den SABR-Segmentabruf mit einem Testvideo. Bitte im Release-Build ausführen, da Debug-Builds eine andere Engine verwenden können.",
   "settings.clearAll": "Alle Daten löschen",
+  "settings.clearAll.title": "Alle Konten entfernen?",
+  "settings.clearAll.message":
+    "Alle Konten werden abgemeldet und von diesem Gerät entfernt. Downloads und lokale Playlists bleiben erhalten.",
   "settings.logout": "Abmelden",
   "settings.channel": "Kanal",
   "settings.channel.title": "Kanäle",
@@ -145,6 +148,30 @@ export const de = {
   "subscriptions.channels.empty.title": "Noch keine Abos",
   "subscriptions.channels.empty.message":
     "Kanäle, die du abonnierst, erscheinen hier.",
+  "accounts.launch.title": "Wer schaut?",
+  "accounts.launch.manage": "Konten verwalten",
+  "settings.launchAccount": "Konto beim Start",
+  "settings.launchAccount.ask": "Fragen, wer schaut",
+  "settings.launchAccount.last": "Zuletzt verwendetes Konto",
+  "settings.launchAccount.always": "Immer {name}",
+  "settings.launchAccount.hint":
+    "Gilt ab dem nächsten Start der App. Das Konto kannst du jederzeit wechseln.",
+  "accounts.title": "Konten",
+  "accounts.add": "Konto hinzufügen",
+  "accounts.unnamed": "YouTube-Konto",
+  "accounts.switching": "Wird gewechselt…",
+  "accounts.needsSignIn": "Anmeldung abgelaufen",
+  "accounts.actingAs": "Verwendet den Kanal {channel}",
+  "accounts.choose.title": "Konto wählen",
+  "accounts.choose.message": "Du bist gerade abgemeldet.",
+  "accounts.choose.action": "Konto wählen",
+  "accounts.accessibility": "Konto, {name}",
+  "accounts.renew.message":
+    "Google akzeptiert diese Anmeldung nicht mehr. Melde dich erneut an oder entferne das Konto von diesem Gerät.",
+  "accounts.switch.failed":
+    "Das Konto konnte nicht gewechselt werden. Prüfe deine Verbindung und versuche es erneut.",
+  "accounts.switch.rejected":
+    "Google akzeptiert diese Anmeldung nicht mehr. Melde dich bei dem Konto erneut an.",
   "login.title": "Bei YouTube anmelden",
   "login.phone.message":
     "Öffne die Anmeldeseite, wähle dein Google-Konto und erlaube den Zugriff. Der Code ist bereits eingetragen.",
@@ -176,7 +203,6 @@ export const de = {
   "login.error.unknown":
     "Etwas ist schiefgelaufen. Fordere einen neuen Code an, um es erneut zu versuchen.",
   "login.success": "Erfolgreich angemeldet",
-  "login.signedIn.title": "Angemeldet als",
   "login.switchChannel": "Kanal wechseln",
   "login.logout.title": "Abmelden?",
   "login.logout.message":

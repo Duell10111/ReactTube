@@ -31,9 +31,8 @@ interface VideoMenuActionHandlers {
 export default function useVideoMenuActions(element: ElementData) {
   const {data, loading} = useElementData(element);
   const {executeNavEndpoint, saveVideoToPlaylist} = usePlaylistManager();
-  const {loginData} = useAccountContext();
+  const {signedIn} = useAccountContext();
   const {t} = useTranslation();
-  const signedIn = loginData.accounts.length > 0;
 
   const actions = useMemo(
     () => getVideoMenuActions(data, {signedIn}),

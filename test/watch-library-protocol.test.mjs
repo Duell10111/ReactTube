@@ -17,6 +17,7 @@ import {
   addWatchLibraryPendingCommand,
   applyWatchPlaylistChange,
   createLinkedPlaylist,
+  isLinkOfOtherAccount,
   createUpsertPlaylistArgs,
   getWatchCoverUrl,
   getLinkedPlaylistStatus,
@@ -1035,5 +1036,18 @@ test("reads the download date from the snapshot", () => {
   assert.equal(
     buildWatchLibraryViewModel(parsed).downloads[0].downloadedAt,
     1234,
+  );
+});
+
+test("a linked YouTube playlist only syncs while its account is active", () => {
+  const link = {...createLinkedPlaylist("LL", true), accountKey: "primary"};
+
+  assert.equal(isLinkOfOtherAccount(link, "primary"), false);
+  assert.equal(isLinkOfOtherAccount(link, "account-2"), true);
+  assert.equal(isLinkOfOtherAccount(link, undefined), true);
+  // Linked before several accounts could be signed in.
+  assert.equal(
+    isLinkOfOtherAccount(createLinkedPlaylist("LL", true), "account-2"),
+    false,
   );
 });

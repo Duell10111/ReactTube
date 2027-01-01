@@ -79,6 +79,9 @@ export const en = {
   "settings.diagnostics.hint":
     "Checks the JavaScript engine, player, clients, and SABR segment retrieval with a test video. Run this in a release build because debug builds can use a different engine.",
   "settings.clearAll": "Clear all",
+  "settings.clearAll.title": "Remove all accounts?",
+  "settings.clearAll.message":
+    "Every account is signed out and removed from this device. Downloads and local playlists stay.",
   "settings.logout": "Sign out",
   "settings.channel": "Channel",
   "settings.channel.title": "Channels",
@@ -141,6 +144,30 @@ export const en = {
   "subscriptions.channels.empty.title": "No subscriptions yet",
   "subscriptions.channels.empty.message":
     "Channels you subscribe to appear here.",
+  "accounts.launch.title": "Who's watching?",
+  "accounts.launch.manage": "Manage accounts",
+  "settings.launchAccount": "Account at launch",
+  "settings.launchAccount.ask": "Ask who's watching",
+  "settings.launchAccount.last": "Last used account",
+  "settings.launchAccount.always": "Always {name}",
+  "settings.launchAccount.hint":
+    "Applies the next time the app starts. You can switch accounts at any time.",
+  "accounts.title": "Accounts",
+  "accounts.add": "Add account",
+  "accounts.unnamed": "YouTube account",
+  "accounts.switching": "Switching…",
+  "accounts.needsSignIn": "Sign-in expired",
+  "accounts.actingAs": "Using channel {channel}",
+  "accounts.choose.title": "Choose an account",
+  "accounts.choose.message": "You are signed out at the moment.",
+  "accounts.choose.action": "Choose account",
+  "accounts.accessibility": "Account, {name}",
+  "accounts.renew.message":
+    "Google no longer accepts this sign-in. Sign in again or remove the account from this device.",
+  "accounts.switch.failed":
+    "The account could not be switched. Check your connection and try again.",
+  "accounts.switch.rejected":
+    "Google no longer accepts this sign-in. Sign in to the account again.",
   "login.title": "Sign in to YouTube",
   "login.phone.message":
     "Open the sign-in page, choose your Google account and allow access. The code is already filled in.",
@@ -170,7 +197,6 @@ export const en = {
     "YouTube could not be reached. Check your connection and try again.",
   "login.error.unknown": "Something went wrong. Get a new code to try again.",
   "login.success": "Signed in successfully",
-  "login.signedIn.title": "Signed in as",
   "login.switchChannel": "Switch channel",
   "login.logout.title": "Sign out?",
   "login.logout.message":

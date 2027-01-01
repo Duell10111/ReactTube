@@ -124,6 +124,7 @@ export type TVRailDestinationKey =
   | "history"
   | "library"
   | "myYoutube"
+  | "account"
   | "login"
   | "settings";
 
@@ -181,6 +182,14 @@ const tvRailDestinations: readonly TVRailDestination[] = [
     key: "myYoutube",
     labelKey: "navigation.myYoutube",
     icon: "account-circle",
+    placement: "top",
+    availability: "account",
+  },
+  {
+    // Shows the picture and name of the active account.
+    key: "account",
+    labelKey: "navigation.account",
+    icon: "switch-account",
     placement: "top",
     availability: "account",
   },

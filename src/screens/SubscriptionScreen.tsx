@@ -11,8 +11,7 @@ import {EmptyState} from "@/ui/components";
 import {MediaFeed, SubscribedChannelRow} from "@/ui/patterns";
 
 export default function SubscriptionScreen() {
-  const {loginData} = useAccountContext();
-  const signedIn = loginData.accounts.length > 0;
+  const {signedIn} = useAccountContext();
 
   if (!signedIn) {
     return <SubscriptionSignInState />;

@@ -7,6 +7,7 @@ import {
   createLinkedPlaylist,
   createUpsertPlaylistArgs,
   getStoredDurationMillis,
+  isLinkOfOtherAccount,
   planLinkedPlaylistSync,
   removeLinkedPlaylist,
   setLinkedPlaylist,
@@ -19,6 +20,7 @@ import {
 } from "./WatchLibraryProtocol";
 import {planPlaylistMoves} from "./watchPlaylistMerge";
 
+import {useAccountContext} from "@/context/AccountContext";
 import {useYoutubeContext, useYoutubeTVContext} from "@/context/YoutubeContext";
 import {isLocalPlaylist} from "@/downloader/DBData";
 import {
@@ -135,8 +137,9 @@ export default function useLinkedPlaylists({
   const youtube = useYoutubeContext();
   const youtubeTV = useYoutubeTVContext();
   const playlistManager = usePlaylistManager();
-  const depsRef = useRef({youtube, youtubeTV, playlistManager});
-  depsRef.current = {youtube, youtubeTV, playlistManager};
+  const {accountKey} = useAccountContext();
+  const depsRef = useRef({youtube, youtubeTV, playlistManager, accountKey});
+  depsRef.current = {youtube, youtubeTV, playlistManager, accountKey};
   // Syncs of the same playlist run one after another.
   const queuesRef = useRef(new Map<string, Promise<void>>());
 
@@ -198,7 +201,21 @@ export default function useLinkedPlaylists({
       if (!link) {
         return;
       }
-      const {youtube: innertube, youtubeTV: innertubeTV} = depsRef.current;
+      const {
+        youtube: innertube,
+        youtubeTV: innertubeTV,
+        accountKey: syncedKey,
+      } = depsRef.current;
+      if (!isLocalPlaylist(id)) {
+        if (isLinkOfOtherAccount(link, syncedKey)) {
+          LOGGER.debug(`Linked playlist ${id} belongs to another account`);
+          return;
+        }
+        if (!link.accountKey && syncedKey) {
+          // Linked before several accounts could be signed in.
+          updateLink(id, current => ({...current, accountKey: syncedKey}));
+        }
+      }
 
       let phone: PhonePlaylist | null;
       try {
@@ -206,6 +223,11 @@ export default function useLinkedPlaylists({
       } catch (error) {
         LOGGER.warn(`Loading linked playlist ${id} failed`, error);
         updateLink(id, current => ({...current, lastError: String(error)}));
+        return;
+      }
+      if (depsRef.current.accountKey !== syncedKey) {
+        // Switched while loading; the edits below would reach the new account.
+        // The switch itself triggers the next sync.
         return;
       }
       if (!phone) {
@@ -345,7 +367,8 @@ export default function useLinkedPlaylists({
       }
     });
     return () => subscription.remove();
-  }, [available, syncLinkedPlaylists]);
+    // A switch resumes the links of the account that is active now.
+  }, [accountKey, available, syncLinkedPlaylists]);
 
   // Edits made through the app's playlist managers.
   useEffect(() => {

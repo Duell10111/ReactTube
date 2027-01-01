@@ -9,6 +9,7 @@ import SettingsScreen from "../screens/SettingsScreen";
 
 import ChannelSelectorScreen from "@/components/settings/screens/ChannelSelector";
 import DownloadSettingsScreen from "@/components/settings/screens/DownloadSettings";
+import LaunchAccountSelectorScreen from "@/components/settings/screens/LaunchAccountSelector";
 import LoudnessNormalizationSelectorScreen from "@/components/settings/screens/LoudnessNormalizationSelector";
 import NewVideoNotificationSettingsScreen from "@/components/settings/screens/NewVideoNotificationSettings";
 import SiriSettingsScreen from "@/components/settings/screens/SiriSettings";
@@ -31,6 +32,7 @@ export type SettingsStackParamList = {
   LoudnessNormalizationSelector: undefined;
   PlaybackDiagnostics: undefined;
   ChannelSelector: undefined;
+  LaunchAccountSelector: undefined;
   SiriSettings: undefined;
   DownloadSettings: undefined;
   NewVideoNotificationSettings: undefined;
@@ -102,6 +104,13 @@ export default function SettingsNavigator() {
         component={ChannelSelectorScreen}
         options={{title: t("settings.channel")}}
       />
+      {Platform.isTV ? (
+        <Stack.Screen
+          name={"LaunchAccountSelector"}
+          component={LaunchAccountSelectorScreen}
+          options={{title: t("settings.launchAccount")}}
+        />
+      ) : null}
       {!Platform.isTV ? (
         <Stack.Screen
           name={"DownloadSettings"}

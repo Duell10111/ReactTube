@@ -1,10 +1,8 @@
 import {MaterialIcons} from "@expo/vector-icons";
 import {useNavigation} from "@react-navigation/native";
-import {Image} from "expo-image";
 import React, {useLayoutEffect} from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Platform,
   StyleSheet,
@@ -12,13 +10,13 @@ import {
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 
+import {AccountList} from "@/components/account/AccountList";
 import useLoginScreen from "@/hooks/account/useLoginScreen";
 import {useTranslation, type TranslationKey} from "@/localization";
 import type {RootNavProp} from "@/navigation/RootStackNavigator";
 import {AppButton, AppText, Screen} from "@/ui/components";
 import {useAppTheme} from "@/ui/theme";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
-import {hasChannelChoice} from "@/utils/accountChannels";
 import {
   formatCountdown,
   formatUserCode,
@@ -40,17 +38,19 @@ export default function LoginScreen() {
   const {theme} = useAppTheme();
   const {t} = useTranslation();
   const navigation = useNavigation<RootNavProp>();
-  const showsAccount = login.signedIn && login.loginStatus !== "pending";
+  // Signing in to a further account happens on top of the list.
+  const hasAccounts = login.accounts.length > 0;
+  const showsAccounts = hasAccounts && login.loginStatus === "idle";
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: t(showsAccount ? "you.account" : "navigation.login"),
+      title: t(showsAccounts ? "accounts.title" : "navigation.login"),
     });
-  }, [navigation, showsAccount, t]);
+  }, [navigation, showsAccounts, t]);
 
   const content = () => {
-    if (showsAccount) {
-      return <SignedInPanel login={login} />;
+    if (showsAccounts) {
+      return <AccountList />;
     }
     if (login.loginStatus === "pending" && login.qrCode) {
       return (
@@ -61,7 +61,7 @@ export default function LoginScreen() {
       return (
         <FailurePanel
           failure={login.loginFailure ?? "unknown"}
-          onRetry={login.login}
+          onRetry={login.retryLogin}
         />
       );
     }
@@ -77,11 +77,20 @@ export default function LoginScreen() {
       edges={["left", "right", "bottom"]}
       scroll>
       {content()}
+      {hasAccounts && !showsAccounts ? (
+        <View style={styles.actions}>
+          <AppButton
+            fullWidth
+            hasTVPreferredFocus={login.loginStatus !== "error"}
+            label={t("common.cancel")}
+            onPress={login.cancelLogin}
+            variant={"secondary"}
+          />
+        </View>
+      ) : null}
     </Screen>
   );
 }
-
-type LoginState = ReturnType<typeof useLoginScreen>;
 
 function RequestingPanel({sessionReady}: {sessionReady: boolean}) {
   const {t} = useTranslation();
@@ -294,79 +303,6 @@ function FailurePanel({
         label={t("login.newCode")}
         onPress={onRetry}
       />
-    </View>
-  );
-}
-
-function SignedInPanel({login}: {login: LoginState}) {
-  const {t} = useTranslation();
-  const {theme} = useAppTheme();
-  const navigation = useNavigation<RootNavProp>();
-  const channel = login.activeChannel;
-  const avatarSize = Platform.isTV ? 120 : 80;
-
-  const confirmLogout = () => {
-    Alert.alert(t("login.logout.title"), t("login.logout.message"), [
-      {text: t("common.cancel"), style: "cancel"},
-      {
-        text: t("settings.logout"),
-        style: "destructive",
-        onPress: () => login.logout(),
-      },
-    ]);
-  };
-
-  return (
-    <View style={[styles.centered, {gap: theme.spacing.lg}]}>
-      {channel?.photoUrl ? (
-        <Image
-          accessibilityIgnoresInvertColors
-          source={{uri: channel.photoUrl}}
-          style={{
-            borderRadius: avatarSize / 2,
-            height: avatarSize,
-            width: avatarSize,
-          }}
-        />
-      ) : (
-        <MaterialIcons
-          color={theme.colors.textSecondary}
-          name={"account-circle"}
-          size={avatarSize}
-        />
-      )}
-      <View style={[styles.centered, {gap: theme.spacing.xs}]}>
-        <AppText color={"textSecondary"} variant={"labelSmall"}>
-          {t("login.signedIn.title")}
-        </AppText>
-        <AppText align={"center"} variant={"titleLarge"}>
-          {channel?.name ?? login.activeChannelName ?? t("you.signedIn")}
-        </AppText>
-        {channel?.handle ? (
-          <AppText color={"textSecondary"}>{channel.handle}</AppText>
-        ) : null}
-      </View>
-      <View style={[styles.actions, {gap: theme.spacing.md}]}>
-        {login.channels && hasChannelChoice(login.channels) ? (
-          <AppButton
-            fullWidth
-            label={t("login.switchChannel")}
-            onPress={() =>
-              navigation.navigate("SettingsScreen", {
-                screen: "ChannelSelector",
-              })
-            }
-            variant={"secondary"}
-          />
-        ) : null}
-        <AppButton
-          fullWidth
-          hasTVPreferredFocus
-          label={t("settings.logout")}
-          onPress={confirmLogout}
-          variant={"danger"}
-        />
-      </View>
     </View>
   );
 }
