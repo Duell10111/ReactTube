@@ -6,6 +6,7 @@ import {StyleSheet, TVFocusGuideView, View} from "react-native";
 
 import {VideoMenuContainer} from "@/components/general/VideoMenuContainer";
 import {ElementData} from "@/extraction/Types";
+import useFeedbackEntries from "@/hooks/general/useFeedbackEntries";
 import useVideoMenuActions from "@/hooks/general/useVideoMenuActions";
 import {useTranslation} from "@/localization";
 import {RootStackParamList} from "@/navigation/RootStackNavigator";
@@ -27,6 +28,8 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
   const navigation = useNavigation<NativeStackProp>();
   const {data, actions, showChannel, openChannel, actionTitle, runAction} =
     useVideoMenuActions(orgData);
+  // The original element: the feed finds its entry by it.
+  const {feedbackEntries, sendFeedback} = useFeedbackEntries(orgData);
   const {t} = useTranslation();
   const {theme} = useAppTheme();
 
@@ -75,6 +78,13 @@ function VideoMenuContent({data: orgData}: {data: ElementData}) {
                   navigation.replace("PlaylistManagerContextMenu", {videoId}),
               })
             }
+          />
+        ))}
+        {feedbackEntries.map(entry => (
+          <VideoMenuItem
+            key={entry.text}
+            title={entry.text}
+            onPress={() => sendFeedback(entry, () => navigation.goBack())}
           />
         ))}
       </TVFocusGuideView>
