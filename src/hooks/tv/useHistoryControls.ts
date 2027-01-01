@@ -27,9 +27,11 @@ const successKeys = {
  */
 export default function useHistoryControls(onCleared: () => void) {
   const youtube = useYoutubeTVContext();
-  const {loginData} = useAccountContext();
+  // Read from the session, so only a usable sign-in counts. `logged_in` is a
+  // plain property and does not re-render; the account context does.
+  useAccountContext();
+  const signedIn = Boolean(youtube?.session.logged_in);
   const {t} = useTranslation();
-  const signedIn = loginData.accounts.length > 0;
   const [paused, setPaused] = useState<boolean>();
   const [busy, setBusy] = useState(false);
 
