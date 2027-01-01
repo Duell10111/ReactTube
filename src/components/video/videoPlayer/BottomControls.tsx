@@ -185,14 +185,15 @@ export default function BottomControls({
           style={[styles.column]}
           imageStyle={[styles.vignette]}>
           <SafeAreaView style={styles.seekBarContainer}>
-            <View style={styles.row}>
+            {/* The guide spans the whole row: only the handle of the seek bar
+             * has the focus, and near the start it sits below the timer. Up
+             * has to meet the guide there too to land on the skip button. */}
+            <TVFocusGuideView
+              autoFocus={skipPrompt !== undefined}
+              style={styles.row}>
               {timerControl}
               {skipPrompt ? (
-                // Fills the rest of the row, so Up from the seek bar meets
-                // this guide before the buttons further up and lands on skip.
-                <TVFocusGuideView
-                  autoFocus
-                  style={[styles.skipGuide, {paddingEnd: overscan.right}]}>
+                <View style={{paddingEnd: overscan.right}}>
                   <SponsorBlockSkipButton
                     prompt={skipPrompt}
                     onFocus={() => {
@@ -203,9 +204,9 @@ export default function BottomControls({
                       seekbarHandleRef.current?.requestTVFocus()
                     }
                   />
-                </TVFocusGuideView>
+                </View>
               ) : null}
-            </View>
+            </TVFocusGuideView>
             {/* While the controls are hidden, focus stays on the seek bar, so
              * the first press only reveals them instead of moving through
              * controls nobody can see. Left and right always seek here, so
@@ -285,9 +286,5 @@ const styles = StyleSheet.create({
   },
   seekBarContainer: {
     width: "100%",
-  },
-  skipGuide: {
-    flex: 1,
-    alignItems: "flex-end",
   },
 });
