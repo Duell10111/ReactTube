@@ -12,6 +12,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import {AccountAvatar} from "@/components/account/AccountAvatar";
 import {useTranslation} from "@/localization";
 import {AppText} from "@/ui/components";
 import {tvRailMetrics} from "@/ui/layout";
@@ -22,6 +23,8 @@ interface TVRailItemProps {
   destination: TVRailDestination;
   selected: boolean;
   focused: boolean;
+  /** Shown instead of the destination's own label and icon. */
+  account?: {name?: string; photoUrl?: string};
   railWidth: SharedValue<number>;
   onFocus: () => void;
   onBlur: () => void;
@@ -36,12 +39,21 @@ interface TVRailItemProps {
  */
 export const TVRailItem = forwardRef<PressableInstance, TVRailItemProps>(
   (
-    {destination, selected, focused, railWidth, onFocus, onBlur, onPress},
+    {
+      destination,
+      selected,
+      focused,
+      account,
+      railWidth,
+      onFocus,
+      onBlur,
+      onPress,
+    },
     ref,
   ) => {
     const {theme} = useAppTheme();
     const {t} = useTranslation();
-    const label = t(destination.labelKey);
+    const label = account?.name ?? t(destination.labelKey);
 
     const labelStyle = useAnimatedStyle(() => ({
       opacity: interpolate(
@@ -54,7 +66,11 @@ export const TVRailItem = forwardRef<PressableInstance, TVRailItemProps>(
 
     return (
       <Pressable
-        accessibilityLabel={label}
+        accessibilityLabel={
+          account?.name
+            ? t("accounts.accessibility", {name: account.name})
+            : label
+        }
         accessibilityRole={"tab"}
         accessibilityState={{selected}}
         onBlur={onBlur}
@@ -88,15 +104,22 @@ export const TVRailItem = forwardRef<PressableInstance, TVRailItemProps>(
             },
           ]}
         />
-        <MaterialIcons
-          color={
-            selected || focused
-              ? theme.colors.textPrimary
-              : theme.colors.textSecondary
-          }
-          name={destination.icon}
-          size={theme.controls.iconSize}
-        />
+        {account?.photoUrl ? (
+          <AccountAvatar
+            photoUrl={account.photoUrl}
+            size={theme.controls.iconSize}
+          />
+        ) : (
+          <MaterialIcons
+            color={
+              selected || focused
+                ? theme.colors.textPrimary
+                : theme.colors.textSecondary
+            }
+            name={destination.icon}
+            size={theme.controls.iconSize}
+          />
+        )}
         <Animated.View style={[styles.labelContainer, labelStyle]}>
           <AppText
             color={selected || focused ? "textPrimary" : "textSecondary"}

@@ -47,6 +47,7 @@ const railRouteNames: Record<TVRailDestinationKey, string> = {
   history: "HistoryScreen",
   library: "LibraryScreen",
   myYoutube: "MyYoutubeScreen",
+  account: "LoginScreen",
   login: "LoginScreen",
   settings: "SettingsScreen",
 };
@@ -65,7 +66,7 @@ export function TVNavigationRailShell({children}: TVNavigationRailShellProps) {
   const {width, height} = useWindowDimensions();
   const {theme, reduceMotion} = useAppTheme();
   const navigation = useNavigation<NativeStackProp>();
-  const {signedIn} = useAccountContext();
+  const {activeAccount, signedIn} = useAccountContext();
 
   const [expanded, setExpanded] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -179,6 +180,7 @@ export function TVNavigationRailShell({children}: TVNavigationRailShellProps) {
         case "search":
           navigation.navigate("Search");
           return;
+        case "account":
         case "login":
           navigation.navigate("LoginScreen");
           return;
@@ -214,6 +216,7 @@ export function TVNavigationRailShell({children}: TVNavigationRailShellProps) {
 
     return (
       <TVRailItem
+        account={key === "account" ? activeAccount : undefined}
         destination={destination}
         focused={focusedKey === key}
         key={key}

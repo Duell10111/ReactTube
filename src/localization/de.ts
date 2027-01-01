@@ -195,7 +195,6 @@ export const de = {
   "login.error.unknown":
     "Etwas ist schiefgelaufen. Fordere einen neuen Code an, um es erneut zu versuchen.",
   "login.success": "Erfolgreich angemeldet",
-  "login.signedIn.title": "Angemeldet als",
   "login.switchChannel": "Kanal wechseln",
   "login.logout.title": "Abmelden?",
   "login.logout.message":

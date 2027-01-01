@@ -189,7 +189,6 @@ export const en = {
     "YouTube could not be reached. Check your connection and try again.",
   "login.error.unknown": "Something went wrong. Get a new code to try again.",
   "login.success": "Signed in successfully",
-  "login.signedIn.title": "Signed in as",
   "login.switchChannel": "Switch channel",
   "login.logout.title": "Sign out?",
   "login.logout.message":

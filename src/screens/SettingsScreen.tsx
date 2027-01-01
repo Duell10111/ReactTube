@@ -1,7 +1,7 @@
 import {CompositeScreenProps} from "@react-navigation/native";
 import {NativeStackScreenProps} from "@react-navigation/native-stack";
 import React, {useCallback} from "react";
-import {Platform, ScrollView, StyleSheet} from "react-native";
+import {Alert, Platform, ScrollView, StyleSheet} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 
 import SettingsItem, {
@@ -17,7 +17,6 @@ import {SettingsStackParamList} from "../navigation/SettingsNavigator";
 import {parseLanguage} from "../utils/YTLanguages";
 
 import {useAccountContext} from "@/context/AccountContext";
-import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {siriSupported} from "@/hooks/siri/useSiriSettings";
 import {useTranslation} from "@/localization";
 import {newVideoNotificationsSupported} from "@/notifications/newVideoNotifications";
@@ -31,8 +30,8 @@ type Props = CompositeScreenProps<
 
 export default function SettingsScreen({navigation}: Props) {
   const {appSettings} = useAppData();
-  const {logout, clearAllData, activeChannelName} = useAccountContext();
-  const signedIn = !!useYoutubeTVContext()?.session.logged_in;
+  const {activeAccount, activeChannelName, clearAllData, signedIn} =
+    useAccountContext();
   const {language, t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -51,6 +50,13 @@ export default function SettingsScreen({navigation}: Props) {
     },
     [navigation],
   );
+
+  const confirmClearAll = () => {
+    Alert.alert(t("settings.clearAll.title"), t("settings.clearAll.message"), [
+      {text: t("common.cancel"), style: "cancel"},
+      {text: t("common.remove"), style: "destructive", onPress: clearAllData},
+    ]);
+  };
 
   return (
     // The list outgrew small phones, so it scrolls; the bottom inset keeps
@@ -157,6 +163,17 @@ export default function SettingsScreen({navigation}: Props) {
             onPress={() => navigate("SiriSettings")}
           />
         ) : null}
+        <SettingsItem
+          icon={"users"}
+          iconBackground={theme.colors.success}
+          label={t("accounts.title")}
+          value={
+            signedIn
+              ? (activeAccount?.name ?? t("accounts.unnamed"))
+              : t("you.signedOut.title")
+          }
+          onPress={() => navigation.getParent()?.navigate("LoginScreen")}
+        />
         {signedIn ? (
           <SettingsItem
             icon={"user"}
@@ -175,9 +192,8 @@ export default function SettingsScreen({navigation}: Props) {
         />
         <SettingsButton
           label={t("settings.clearAll")}
-          onPress={() => clearAllData()}
+          onPress={confirmClearAll}
         />
-        <SettingsButton label={t("settings.logout")} onPress={() => logout()} />
       </SettingsSection>
     </ScrollView>
   );

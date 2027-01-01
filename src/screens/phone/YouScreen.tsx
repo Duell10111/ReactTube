@@ -3,6 +3,7 @@ import {useNavigation} from "@react-navigation/native";
 import React from "react";
 import {Pressable, StyleSheet, View} from "react-native";
 
+import {AccountAvatar} from "@/components/account/AccountAvatar";
 import {useAccountContext} from "@/context/AccountContext";
 import {useWatchLibrary} from "@/context/WatchLibraryContext";
 import {useTranslation} from "@/localization";
@@ -12,12 +13,14 @@ import type {AppIconName} from "@/ui/navigation";
 import {useAppTheme} from "@/ui/theme";
 
 interface YouRowProps {
-  icon: AppIconName;
+  icon?: AppIconName;
+  /** Replaces the icon. */
+  leading?: React.ReactNode;
   label: string;
   onPress: () => void;
 }
 
-function YouRow({icon, label, onPress}: YouRowProps) {
+function YouRow({icon, leading, label, onPress}: YouRowProps) {
   const {theme} = useAppTheme();
 
   return (
@@ -35,7 +38,10 @@ function YouRow({icon, label, onPress}: YouRowProps) {
           gap: theme.spacing.lg,
         },
       ]}>
-      <MaterialIcons color={theme.colors.textPrimary} name={icon} size={24} />
+      {leading}
+      {icon ? (
+        <MaterialIcons color={theme.colors.textPrimary} name={icon} size={24} />
+      ) : null}
       <AppText numberOfLines={1} style={styles.rowLabel} variant={"body"}>
         {label}
       </AppText>
@@ -80,7 +86,7 @@ function YouSection({title, children}: YouSectionProps) {
 export default function YouScreen() {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
-  const {signedIn} = useAccountContext();
+  const {accounts, activeAccount, signedIn} = useAccountContext();
   const navigation = useNavigation<RootNavProp>();
   const watchLibrary = useWatchLibrary();
 
@@ -89,8 +95,14 @@ export default function YouScreen() {
       <YouSection title={t("you.account")}>
         {signedIn ? (
           <YouRow
-            icon={"account-circle"}
-            label={t("you.signedIn")}
+            label={activeAccount?.name ?? t("you.signedIn")}
+            leading={
+              <AccountAvatar
+                color={theme.colors.textPrimary}
+                photoUrl={activeAccount?.photoUrl}
+                size={24}
+              />
+            }
             onPress={() => navigation.navigate("LoginScreen")}
           />
         ) : (
@@ -105,7 +117,11 @@ export default function YouScreen() {
               {t("you.signedOut.message")}
             </AppText>
             <AppButton
-              label={t("navigation.login")}
+              label={t(
+                accounts.length > 0
+                  ? "accounts.choose.action"
+                  : "navigation.login",
+              )}
               onPress={() => navigation.navigate("LoginScreen")}
             />
           </View>
