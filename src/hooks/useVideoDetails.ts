@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Platform} from "react-native";
+import {AppState, Platform} from "react-native";
 // @ts-ignore
 import {InnerTubeClient} from "youtubei.js/dist/src/types";
 
@@ -57,7 +57,9 @@ import {
   type PlaybackStep,
 } from "@/utils/PlaybackLadder";
 import {
+  STREAM_EXPIRY_LEAD_MS,
   clampPlaybackResumePosition,
+  isStreamExpired,
   playbackStartAfterReload,
   playbackStartAt,
   type PlaybackStart,
@@ -348,7 +350,7 @@ function automaticPlaybackFailureKey(
 type AutomaticVideoState = AutomaticPlaybackState<AutomaticVideoSource> & {
   session: AutomaticPlaybackSession<AutomaticVideoSource>;
   target: string | YTNodes.NavigationEndpoint;
-  refresh: boolean;
+  refresh: number;
   runId: number;
   sessionOrderSize: number;
 };
@@ -475,7 +477,7 @@ export default function useVideoDetails(
   const startVideoRef = useRef(videoId);
 
   // TODO: Consider replacing this with a function.
-  const [refresh, setRefresh] = useState<boolean>(false);
+  const [refresh, setRefresh] = useState(0);
 
   /**
    * A downloaded video always plays from its files, also when online
@@ -1119,7 +1121,7 @@ export default function useVideoDetails(
   const reload = useCallback((continueAtSeconds?: number) => {
     positionRef.current = continueAtSeconds ?? positionRef.current;
     setStartTime(playbackStartAt(positionRef.current));
-    setRefresh(previous => !previous);
+    setRefresh(previous => previous + 1);
   }, []);
 
   /**
@@ -1150,6 +1152,45 @@ export default function useVideoDetails(
   }, [automaticSourceNeedsAirPlaySwitch, reload, videoId]);
 
   /**
+   * Refreshes the streaming data before it expires — plan phase 4.2.
+   *
+   * The stream URLs are only valid for a few hours. That is enough for most
+   * videos, but not for a paused one, a long one, or one that returns from the
+   * background: googlevideo then answers with 403 and the picture stays black.
+   *
+   * The timer alone does not cover this: a suspended app runs no timers, and
+   * Android's do not count the time the device sleeps. So returning to the app
+   * and a failing player check the expiry as well.
+   */
+  const expiresAt = videoInfo?.expires?.getTime();
+  /** One reload per set of URLs, however many of those triggers see it. */
+  const reloadedExpiryRef = useRef<number>(undefined);
+  const reloadForExpiry = useCallback(() => {
+    if (expiresAt === undefined || reloadedExpiryRef.current === expiresAt) {
+      return false;
+    }
+    reloadedExpiryRef.current = expiresAt;
+    LOGGER.info(
+      `Stream URLs expired — reloading at ${Math.floor(positionRef.current ?? 0)} s.`,
+    );
+    reload();
+    return true;
+  }, [expiresAt, reload]);
+
+  useEffect(() => {
+    if (!expiresAt) {
+      return;
+    }
+    const delay = expiresAt - Date.now() - STREAM_EXPIRY_LEAD_MS;
+    // URLs that arrive already expired would reload forever.
+    if (delay <= 0) {
+      return;
+    }
+    const timer = setTimeout(reloadForExpiry, delay);
+    return () => clearTimeout(timer);
+  }, [expiresAt, reloadForExpiry]);
+
+  /**
    * A player that stalls or errors because the connection dropped says
    * nothing about the source. Reporting it would move on to the next source
    * type for every drop, and a longer outage would end in "unavailable".
@@ -1172,10 +1213,34 @@ export default function useVideoDetails(
         waitingForNetworkRef.current = true;
         return;
       }
+      // Every other source of this response is just as expired, so stepping
+      // down to the next one cannot help.
+      if (isStreamExpired(expiresAt, Date.now()) && reloadForExpiry()) {
+        return;
+      }
       sourceFailure(reason);
     },
-    [sourceFailure],
+    [expiresAt, reloadForExpiry, sourceFailure],
   );
+
+  // Replace expired URLs on return, before the user presses play. The TV
+  // player has its own reload button and is left alone here.
+  useEffect(() => {
+    if (Platform.isTV) {
+      return;
+    }
+    const subscription = AppState.addEventListener("change", state => {
+      if (state !== "active" || !isStreamExpired(expiresAt, Date.now())) {
+        return;
+      }
+      if (connectionLostRef.current) {
+        waitingForNetworkRef.current = true;
+        return;
+      }
+      reloadForExpiry();
+    });
+    return () => subscription.remove();
+  }, [expiresAt, reloadForExpiry]);
   // Follows the undebounced state too: a drop shorter than the debounce
   // never counts as a reconnect, yet the player may already be waiting.
   const networkDown = offline || connectionLost;
@@ -1208,46 +1273,6 @@ export default function useVideoDetails(
         .catch(LOGGER.warn);
     }
   }, []);
-
-  /**
-   * Refreshes the streaming data before it expires — plan phase 4.2.
-   *
-   * The segment URLs carry an `expire` of about four hours. That is enough for
-   * most videos, but not for a paused one, a long one, or one that returns
-   * from the background: googlevideo then answers with 403, and because a
-   * stalled player reports no error, it looks like a freeze. The self-built
-   * manifest is affected most — it bakes the URLs into the playlists.
-   *
-   * Replaces the commented-out block that used to be here: it refreshed
-   * without lead time and without the position.
-   */
-  const expiresAt = videoInfo?.expires?.getTime();
-
-  useEffect(() => {
-    if (!expiresAt) {
-      return;
-    }
-
-    // One minute of lead time, so the swap is done before the old URLs become
-    // invalid.
-    const delay = expiresAt - Date.now() - 60_000;
-
-    if (delay <= 0) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      LOGGER.info(
-        `Streaming-Daten laufen ab — Auffrischung bei ${Math.floor(
-          positionRef.current ?? 0,
-        )} s.`,
-      );
-      setStartTime(playbackStartAt(positionRef.current));
-      setRefresh(previous => !previous);
-    }, delay);
-
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
 
   // Actions:
 

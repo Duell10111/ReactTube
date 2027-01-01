@@ -46,3 +46,14 @@ export function clampPlaybackResumePosition(
   const limit = fromCurrentPlayback ? durationSeconds : durationSeconds - 5;
   return seconds < limit ? seconds : undefined;
 }
+
+/** Lead time, so a swap is done before the old stream URLs become invalid. */
+export const STREAM_EXPIRY_LEAD_MS = 60_000;
+
+/** Whether the stream URLs are (about to be) rejected by the CDN. */
+export function isStreamExpired(
+  expiresAt: number | undefined,
+  now: number,
+): boolean {
+  return expiresAt !== undefined && now >= expiresAt - STREAM_EXPIRY_LEAD_MS;
+}

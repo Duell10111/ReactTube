@@ -284,7 +284,19 @@ export default function PhoneWatchView({
   const [panel, setPanel] = useState<PanelId>();
   const [subscribed, setSubscribed] = useState(false);
   const [paused, setPaused] = useState(false);
+  // A source reload mounts the player again; `paused` survives it, but only
+  // for the video it belongs to.
+  const pausedVideoId = useRef<string>(undefined);
   const playerRef = useRef<PhoneOverlayPlayerRef>(null);
+
+  const shownVideoId = YTVideoInfo?.id;
+  const onPausedChange = useCallback(
+    (next: boolean) => {
+      pausedVideoId.current = shownVideoId;
+      setPaused(next);
+    },
+    [shownVideoId],
+  );
 
   // VLC cannot open the offline manifest (a `data:` master or loopback
   // playlists), so a download always plays in the native player.
@@ -933,7 +945,8 @@ export default function PhoneWatchView({
           onToggleAutoplay={() => updateSettings({autoplayEnabled: !autoplay})}
           onPlayNext={onPlayNext}
           minimized={!expanded}
-          onPausedChange={setPaused}
+          initialPaused={pausedVideoId.current === YTVideoInfo.id && paused}
+          onPausedChange={onPausedChange}
           onDragDown={minimizable ? onDragDown : undefined}
           onDragDownEnd={minimizable ? onDragDownEnd : undefined}
           airPlay={

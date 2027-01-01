@@ -124,6 +124,8 @@ interface PhoneOverlayPlayerProps<T> {
    * controls, gestures, captions, or end cards.
    */
   minimized?: boolean;
+  /** Keeps a paused video paused when its player is mounted again. */
+  initialPaused?: boolean;
   /** Reports play and pause, for the controls of the mini player. */
   onPausedChange?: (paused: boolean) => void;
   /**
@@ -186,6 +188,7 @@ const PhoneOverlayPlayer = forwardRef<
       onToggleAutoplay,
       onPlayNext,
       minimized = false,
+      initialPaused = false,
       onPausedChange,
       onDragDown,
       onDragDownEnd,
@@ -198,12 +201,16 @@ const PhoneOverlayPlayer = forwardRef<
     const insets = useSafeAreaInsets();
     const videoRef = useRef<VideoComponentRefType>(null);
 
-    const [paused, setPaused] = useState(false);
+    const [paused, setPaused] = useState(initialPaused);
     const [ended, setEnded] = useState(false);
     const [loading, setLoading] = useState(true);
     const [buffering, setBuffering] = useState(false);
     const [duration, setDuration] = useState(0);
-    const [currentTime, setCurrentTime] = useState(0);
+    // A paused player reports no progress, so the seek bar starts at the
+    // position the video resumes from.
+    const [currentTime, setCurrentTime] = useState<number>(
+      () => (VideoComponentProps?.startPosition ?? 0) / 1000,
+    );
     const [bufferedTime, setBufferedTime] = useState(0);
     const [showControls, setShowControls] = useState(false);
     const [holding, setHolding] = useState(false);
