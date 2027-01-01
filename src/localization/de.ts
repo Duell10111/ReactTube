@@ -361,6 +361,12 @@ export const de = {
   "music.video.unavailable":
     "Das Video konnte nicht geladen werden. Stattdessen läuft der Song.",
   "music.author": "Interpret",
+  "sleepTimer.title": "Sleep-Timer",
+  "sleepTimer.off": "Aus",
+  "sleepTimer.minutes": "{minutes} Min.",
+  "sleepTimer.remaining": "noch {time}",
+  "sleepTimer.endOfSong": "Ende des Songs",
+  "sleepTimer.endOfVideo": "Ende des Videos",
   "music.queue": "Als Nächstes",
   "music.queue.remove": "Aus Warteschlange entfernen",
   "music.queue.moveUp": "Nach oben verschieben",
