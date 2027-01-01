@@ -90,14 +90,15 @@ Download the files from the [latest release](https://github.com/Duell10111/React
 
 ### Account and library
 
-| Feature                                          | Status                                                      |
-| ------------------------------------------------ | ----------------------------------------------------------- |
-| Basic UI (including channel and playlist views)  | ✅                                                          |
-| YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in |
-| History and subscriptions                        | ✅                                                          |
-| Notifications about new videos                   | ⚠️ Phones and tablets; the system decides when it checks    |
-| Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                          |
-| Local database storage without login             | ✅                                                          |
+| Feature                                          | Status                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Basic UI (including channel and playlist views)  | ✅                                                                                                        |
+| YouTube login via QR code                        | ⚠️ Available; account features require a successful sign-in                                               |
+| History and subscriptions                        | ✅                                                                                                        |
+| Notifications about new videos                   | ⚠️ Phones and tablets; the system decides when it checks                                                  |
+| Social interactions (likes, subscriptions, etc.) | ⏳ Partial support                                                                                        |
+| Local database storage without login             | ✅                                                                                                        |
+| Opening YouTube links                            | ✅ From the share sheet, Safari, and on Android directly; see [Opening YouTube links](docs/DEEP_LINKS.md) |
 
 ### YouTube Music
 

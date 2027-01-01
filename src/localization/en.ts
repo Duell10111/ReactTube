@@ -132,6 +132,12 @@ export const en = {
     "Tells Siri which songs you play, so it recognizes ReactTube more reliably and can suggest them. This stays on your device.",
   "settings.siri.denied":
     "Siri access is turned off for ReactTube. You can allow it in the iOS Settings.",
+  "settings.openLinks": "Open YouTube links in ReactTube",
+  "settings.openLinks.value": "Android settings",
+  "deepLink.unsupported": "This link can't be opened in ReactTube",
+  "deepLink.unsupported.hint":
+    "Videos, Shorts, playlists, channels, and searches on YouTube are supported.",
+  "deepLink.failed": "The link could not be opened",
   "you.account": "Account",
   "you.signedIn": "You are signed in",
   "you.signedOut.title": "Not signed in",

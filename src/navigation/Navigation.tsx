@@ -4,6 +4,7 @@ import {StyleSheet, View} from "react-native";
 
 import AccountSwitchHost from "./AccountSwitchHost";
 import NotificationHost from "./NotificationHost";
+import DeepLinkHost from "./DeepLinkHost";
 import RootStackNavigator from "./RootStackNavigator";
 import {navigationRef} from "./navigationRef";
 
@@ -45,6 +46,7 @@ export default function Navigation() {
             <PhoneWatchHost />
             <NotificationHost />
             <AccountSwitchHost />
+            <DeepLinkHost />
           </VideoMenuProvider>
         </VideoDownloadSheetProvider>
       </PlaylistManagerContext>

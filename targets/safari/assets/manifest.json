@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "ReactTube",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "version": "1.0",
+  "icons": {
+    "512": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://music.youtube.com/*",
+        "*://youtu.be/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

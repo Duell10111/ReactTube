@@ -205,7 +205,7 @@ export function parseStartTime(value: string | null): number | undefined {
   );
 }
 
-const youTubeHosts = new Set([
+export const youTubeHosts: ReadonlySet<string> = new Set([
   "youtube.com",
   "www.youtube.com",
   "m.youtube.com",
