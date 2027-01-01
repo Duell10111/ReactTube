@@ -17,6 +17,23 @@
 * create LICENSE ([329576f](https://github.com/Duell10111/ReactTube/commit/329576fd7f60aca592a588d4558488bf7fa58f97))
 * update release upload step to run on tag refs ([c1be27d](https://github.com/Duell10111/ReactTube/commit/c1be27d6129a51d9e2c5384e3894ba3dba7a65a3))
 
+## [0.8.0](https://github.com/Duell10111/ReactTube/compare/v0.7.0...v0.8.0) (2027-01-01)
+
+
+### ✨ Features
+
+* **history:** pause, resume and clear the watch history ([#181](https://github.com/Duell10111/ReactTube/issues/181)) ([3209daa](https://github.com/Duell10111/ReactTube/commit/3209daaf789e762ed7142875dfc9e9d0ee2a10a2))
+* **menu:** add Not interested, Don't recommend channel and removing from history ([#180](https://github.com/Duell10111/ReactTube/issues/180)) ([cefacfe](https://github.com/Duell10111/ReactTube/commit/cefacfe532f38ecae7e12b606ed7917f7559a2d1))
+* **music:** edit the queue by dragging, removing and playing entries next ([#163](https://github.com/Duell10111/ReactTube/issues/163)) ([3dec537](https://github.com/Duell10111/ReactTube/commit/3dec537db922c64da4e92f337c5e27dc7e0cdb96))
+* **player:** choose which segments SponsorBlock skips ([#187](https://github.com/Duell10111/ReactTube/issues/187)) ([4b60336](https://github.com/Duell10111/ReactTube/commit/4b603366749dfc6bb8f9958200113388570278be))
+* **video:** continue phone videos in picture in picture on Android ([#183](https://github.com/Duell10111/ReactTube/issues/183)) ([a8c94e7](https://github.com/Duell10111/ReactTube/commit/a8c94e7b3538f24388232087758d0d76ae26260f))
+
+
+### 🐛 Bugfixes
+
+* **music:** download songs through HLS when YouTube caps the direct file ([#160](https://github.com/Duell10111/ReactTube/issues/160)) ([8d2c64c](https://github.com/Duell10111/ReactTube/commit/8d2c64c793a7f83d73f47c1f9c688576391b6dab))
+* **music:** show the next button in the Android media notification ([#161](https://github.com/Duell10111/ReactTube/issues/161)) ([930235e](https://github.com/Duell10111/ReactTube/commit/930235ef947475805ad27dbf3edf725e2ba553fe))
+
 ## [0.7.0](https://github.com/Duell10111/ReactTube/compare/v0.6.0...v0.7.0) (2026-12-29)
 
 
