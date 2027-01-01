@@ -86,6 +86,11 @@ export interface VideoComponentType<T> {
 }
 
 export interface VideoComponentRefType {
+  /**
+   * Pauses the native player directly. Android does not apply changed props
+   * in the background. Missing where the backend cannot do it.
+   */
+  pause?: () => void;
   seek: (seconds: number) => void;
   getCurrentPositionSeconds: () => Promise<number>;
 }

@@ -56,6 +56,7 @@ import {useMirroringHint} from "@/hooks/airplay/useMirroringHint";
 import useChannelManager from "@/hooks/channel/useChannelManager";
 import useVideoComments from "@/hooks/comments/useVideoComments";
 import {useVideoDownloadState} from "@/hooks/downloader/useVideoDownloadState";
+import {useSleepTimerFired} from "@/hooks/general/useSleepTimer";
 import useLiveChat from "@/hooks/liveChat/useLiveChat";
 import useOrientationChange from "@/hooks/ui/useOrientationChange";
 import useVideoDetails from "@/hooks/useVideoDetails";
@@ -88,6 +89,7 @@ import {
 } from "@/ui/patterns";
 import {useAppTheme} from "@/ui/theme";
 import Logger from "@/utils/Logger";
+import {sleepTimer} from "@/utils/SleepTimer";
 import {isNetworkError} from "@/utils/network/connectivity";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
@@ -505,6 +507,7 @@ export default function PhoneWatchView({
       reportProgress(data.currentTime);
       reportAirPlayProgress(data.currentTime);
       trackWatchProgress(data.currentTime);
+      sleepTimer.check();
       playFraction.value = getPlaybackFraction(
         data.currentTime,
         data.seekableDuration > 0
@@ -604,10 +607,15 @@ export default function PhoneWatchView({
   // locked, where a countdown could outlast the app's background time.
   const onNativePlayerEnd = useCallback(() => {
     trackWatchEnded();
-    if (autoplay && upNext) {
+    if (!sleepTimer.consumeEnd() && autoplay && upNext) {
       onPlayNext(upNext);
     }
   }, [autoplay, onPlayNext, trackWatchEnded, upNext]);
+
+  useSleepTimerFired(() => {
+    playerRef.current?.pause();
+    nativePlayerRef.current?.pause();
+  });
 
   // Back to the start without changing play/pause: a paused video stays
   // paused, as in music players.

@@ -4,9 +4,11 @@ import {StyleProp, StyleSheet, ViewStyle} from "react-native";
 
 import {isAutoplayEnabled} from "./phoneAutoplayModel";
 
+import {SleepTimerOptions} from "@/components/general/SleepTimerOptions";
 import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {PLAYBACK_SPEEDS} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
 import {useAppData} from "@/context/AppDataContext";
+import {useSleepTimer} from "@/hooks/general/useSleepTimer";
 import {useSubtitleOptions} from "@/hooks/video/useSubtitleOptions";
 import {useTranslation} from "@/localization";
 import {AppListItem, AppText} from "@/ui/components";
@@ -29,7 +31,8 @@ type Page =
   | "quality"
   | "speed"
   | "language"
-  | "subtitles";
+  | "subtitles"
+  | "sleepTimer";
 
 interface PhoneVideoSettingsSheetProps {
   open: boolean;
@@ -64,6 +67,7 @@ export function PhoneVideoSettingsSheet({
     qualityTiers,
   } = useVideoPlayerSettings();
   const subtitleOptions = useSubtitleOptions();
+  const {label: sleepTimerLabel} = useSleepTimer("video");
   const {appSettings, updateSettings} = useAppData();
   const autoplay = isAutoplayEnabled(appSettings);
   const resolution = parsePlayerResolution(appSettings);
@@ -106,6 +110,7 @@ export function PhoneVideoSettingsSheet({
     speed: t("video.player.speed"),
     language: t("video.player.language"),
     subtitles: t("video.player.subtitles"),
+    sleepTimer: t("sleepTimer.title"),
   };
 
   const back =
@@ -167,6 +172,12 @@ export function PhoneVideoSettingsSheet({
               onPress={() => setPage("subtitles")}
               title={t("video.player.subtitles")}
               trailingText={subtitleLabel}
+            />
+            <AppListItem
+              icon={"bedtime"}
+              onPress={() => setPage("sleepTimer")}
+              title={t("sleepTimer.title")}
+              trailingText={sleepTimerLabel ?? t("sleepTimer.off")}
             />
             <AppListItem
               icon={"play-circle-outline"}
@@ -237,6 +248,9 @@ export function PhoneVideoSettingsSheet({
               {t("video.player.subtitles.none")}
             </AppText>
           )
+        ) : null}
+        {page === "sleepTimer" ? (
+          <SleepTimerOptions itemKind={"video"} onChosen={onClose} />
         ) : null}
       </BottomSheetScrollView>
     </SheetPanel>
