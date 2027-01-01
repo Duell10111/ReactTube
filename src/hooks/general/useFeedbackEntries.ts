@@ -26,9 +26,11 @@ const LOGGER = Logger.extend("FEEDBACK");
  */
 export default function useFeedbackEntries(element: ElementData) {
   const youtube = useYoutubeTVContext();
-  const {loginData} = useAccountContext();
+  // Read from the session, so only a usable sign-in counts. `logged_in` is a
+  // plain property and does not re-render; the account context does.
+  useAccountContext();
+  const signedIn = Boolean(youtube?.session.logged_in);
   const {t} = useTranslation();
-  const signedIn = loginData.accounts.length > 0;
   const inlineEntries = useMemo(
     () => (signedIn ? getInlineFeedbackEntries(element) : []),
     [element, signedIn],
