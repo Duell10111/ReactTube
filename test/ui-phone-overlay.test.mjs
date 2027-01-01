@@ -10,6 +10,7 @@ import {
   getChainSeekTarget,
   getFullscreenSwipe,
   getProgressFraction,
+  getRebasedChainOrigin,
   getTapZone,
   getTimeForBarPosition,
   initialTapState,
@@ -155,6 +156,17 @@ test("a chain target stays inside the video", () => {
   assert.equal(getChainSeekTarget(595, 1, 10, 600), 599);
   // Unknown duration: nothing to clamp against yet.
   assert.equal(getChainSeekTarget(5, 1, 10, 0), 15);
+});
+
+test("a chain continues behind a segment that was skipped meanwhile", () => {
+  const forward = {direction: 1, totalSeconds: 20, lastTapAt: 0};
+  const backward = {direction: -1, totalSeconds: 20, lastTapAt: 0};
+
+  // The third tap moves 10 seconds from the skip target, not from the origin.
+  const ahead = getRebasedChainOrigin(forward, 120);
+  assert.equal(getChainSeekTarget(ahead, 1, 30, 600), 130);
+  const behind = getRebasedChainOrigin(backward, 120);
+  assert.equal(getChainSeekTarget(behind, -1, 30, 600), 110);
 });
 
 test("the seek bar maps touches to times and clamps them", () => {

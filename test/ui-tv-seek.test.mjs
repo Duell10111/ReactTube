@@ -5,6 +5,7 @@ import {
   clampSeekTime,
   createRemoteSeekInterpreter,
   getScrubStepSeconds,
+  getSeekBaseSeconds,
   getSeekerPositionForTime,
 } from "../src/components/video/videoPlayer/tvRemoteSeek.ts";
 
@@ -149,4 +150,13 @@ test("maps a time onto the seek bar and keeps it on the bar", () => {
   assert.equal(getSeekerPositionForTime(500, 120, 400), 400);
   assert.equal(getSeekerPositionForTime(-1, 120, 400), 0);
   assert.equal(getSeekerPositionForTime(30, 0, 400), 0);
+});
+
+test("quick presses build on the last target, later ones on the player", () => {
+  const target = {time: 281, at: 1000};
+
+  // The player still reports the old position right after a seek or a skip.
+  assert.equal(getSeekBaseSeconds(target, 260, 1200), 281);
+  assert.equal(getSeekBaseSeconds(target, 290, 9000), 290);
+  assert.equal(getSeekBaseSeconds(undefined, 42, 1200), 42);
 });

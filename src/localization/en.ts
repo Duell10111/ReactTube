@@ -91,6 +91,14 @@ export const en = {
     "This sign-in belongs to {name} only. To watch age-restricted videos and switch between your channels, sign out and sign in again with your primary Google account.",
   "settings.channel.hint":
     "The app acts as the selected channel, as in the browser. Age-restricted videos keep working because the primary account stays signed in.",
+  "settings.sponsorBlock": "SponsorBlock",
+  "settings.sponsorBlock.enabled": "Skip segments",
+  "settings.sponsorBlock.categories": "Segment types",
+  "settings.sponsorBlock.activeCount": "{count} active",
+  "settings.sponsorBlock.nativePlayer":
+    "The “Native” video player does not support SponsorBlock. Choose “Native overlay” or “VLC” under “Video player” to skip segments.",
+  "settings.sponsorBlock.hint":
+    "The segments are submitted by the SponsorBlock community, so not every video has them. Press a type to switch between off, automatic and ask. Seek back to watch a skipped segment.",
   "settings.loudnessNormalization": "Normalize music volume",
   "settings.loudness.off": "Off",
   "settings.loudness.standard": "Standard (default)",
@@ -581,6 +589,35 @@ export const en = {
   "watchLibrary.swipe.delete": "Delete",
   "watchLibrary.swipe.stop": "Stop",
   "sponsorBlock.skipping": "Skipping {category}",
+  "sponsorBlock.skip": "Skip: {category}",
+  "sponsorBlock.undo": "Undo skip",
+  "sponsorBlock.mode.off": "Off",
+  "sponsorBlock.mode.auto": "Automatic",
+  "sponsorBlock.mode.ask": "Ask",
+  "sponsorBlock.category.sponsor": "Sponsor",
+  "sponsorBlock.category.sponsor.description": "Paid promotion and advertising",
+  "sponsorBlock.category.selfpromo": "Self-promotion",
+  "sponsorBlock.category.selfpromo.description":
+    "Unpaid promotion, merchandise and donations",
+  "sponsorBlock.category.interaction": "Interaction reminder",
+  "sponsorBlock.category.interaction.description":
+    "Requests to like, subscribe or follow",
+  "sponsorBlock.category.intro": "Intro",
+  "sponsorBlock.category.intro.description":
+    "Opening animation or pause without content",
+  "sponsorBlock.category.outro": "Outro",
+  "sponsorBlock.category.outro.description": "Credits and end cards",
+  "sponsorBlock.category.preview": "Preview or recap",
+  "sponsorBlock.category.preview.description":
+    "Shows what is coming up or what happened before",
+  "sponsorBlock.category.hook": "Hook",
+  "sponsorBlock.category.hook.description": "Teaser or greeting at the start",
+  "sponsorBlock.category.filler": "Filler",
+  "sponsorBlock.category.filler.description":
+    "Tangents and jokes the video does not need",
+  "sponsorBlock.category.music_offtopic": "Non-music section",
+  "sponsorBlock.category.music_offtopic.description":
+    "Parts of music videos without music",
   "menu.channel": "Open channel",
   "menu.addToPlaylist": "Save to playlist",
   "menu.addToWatchLater": "Save to Watch later",

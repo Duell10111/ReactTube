@@ -7,7 +7,9 @@ import {
   type PressableInstance,
 } from "react-native";
 
+import SegmentMarks from "@/components/video/SegmentMarks";
 import {useAppTheme} from "@/ui/theme";
+import type {SegmentMark} from "@/utils/sponsorBlockModel";
 
 interface SeekbarProps {
   seekerFillWidth: number;
@@ -21,6 +23,8 @@ interface SeekbarProps {
   onPress?: () => void;
   /** The focusable handle, so the overlay can move focus back onto it. */
   handleRef?: Ref<PressableInstance>;
+  /** SponsorBlock segments of the video. */
+  marks: SegmentMark[];
 }
 
 const handleSize = 32;
@@ -40,6 +44,7 @@ export default function Seekbar({
   onBlur,
   onPress,
   handleRef,
+  marks,
 }: SeekbarProps) {
   const {theme, reduceMotion} = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -61,6 +66,7 @@ export default function Seekbar({
             {width: seekerFillWidth, backgroundColor: fillColor},
           ]}
         />
+        <SegmentMarks marks={marks} />
       </View>
       <View
         pointerEvents={"none"}
