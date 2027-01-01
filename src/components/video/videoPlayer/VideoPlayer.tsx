@@ -19,6 +19,7 @@ import {
 import BottomControls from "./BottomControls";
 import EndCardContainer from "./EndCardContainer";
 import {PlaybackTimeContext} from "./PlaybackTimeContext";
+import SponsorBlockHint from "./SponsorBlockHint";
 import SubtitleOverlay from "./SubtitleOverlay";
 import {useAnimations} from "./hooks/useAnimations";
 import {useControlTimeout} from "./hooks/useControlTimeout";
@@ -30,7 +31,10 @@ import {isEndscreenShown} from "@/components/video/endcard/endscreenModel";
 import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {useTVRemoteEvent} from "@/ui/tv";
 import {formatResolutionLabel, PlaybackSize} from "@/utils/PlaybackSize";
-import {useSponsorBlock} from "@/utils/SponsorBlockProvider";
+import {
+  useSponsorBlock,
+  type SponsorBlockPrompt,
+} from "@/utils/SponsorBlockProvider";
 import {SubtitleTrackList} from "@/utils/Subtitles";
 
 export const PausePlayerEvent = "PlayerPauseVideo";
@@ -126,11 +130,8 @@ interface VideoPlayerProps<T> {
   videoID: string;
 }
 
-const sponsorSeekReplacement = (seconds: number) => {
-  console.warn(
-    "Provided VideoPlayer ref does not contain seek function. Providing NOOP",
-  );
-};
+/** Select events this soon after running a prompt belong to the same press. */
+const PROMPT_PRESS_GUARD_MS = 500;
 
 const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
   (
@@ -331,6 +332,9 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
     }, []);
 
     const longButtonPressed = useRef<string>(undefined);
+    // Filled further down, where the seek functions it needs exist.
+    const shownPromptRef = useRef<SponsorBlockPrompt>(undefined);
+    const promptRunAt = useRef(0);
 
     // Settings, details and the playlist picker are transparent modals above
     // this screen. The player kept reacting to the remote behind them, so
@@ -353,6 +357,19 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
     }, [endscreenBrowsing, remoteActive, stopBrowsingEndscreen]);
 
     useTVRemoteEvent(event => {
+      // Handled here because the hidden seek bar gets no press. The platforms
+      // report one press as up to two events; the later ones are dropped, so
+      // they neither run the next button nor reveal the controls.
+      if (event.eventType === "select") {
+        if (Date.now() - promptRunAt.current < PROMPT_PRESS_GUARD_MS) {
+          return;
+        }
+        if (shownPromptRef.current) {
+          promptRunAt.current = Date.now();
+          shownPromptRef.current.run();
+          return;
+        }
+      }
       switch (event.eventType) {
         case "select":
         case "up":
@@ -438,7 +455,7 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       [],
     );
 
-    const {scrubTime} = useTVSeekControl({
+    const {scrubTime, noteSeek} = useTVSeekControl({
       seekerFocused: seekerFocus,
       active: remoteActive,
       duration,
@@ -516,11 +533,32 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
       };
     }, []);
 
-    useSponsorBlock(
+    const skipSegment = useCallback(
+      (seconds: number) => {
+        noteSeek(seconds);
+        seekVideo(seconds);
+      },
+      [noteSeek, seekVideo],
+    );
+
+    const {prompt, marks} = useSponsorBlock(
       props.videoID,
       currentTime,
-      _videoRef.current?.seek ?? sponsorSeekReplacement,
+      duration,
+      skipSegment,
+      showControls,
     );
+    // Select runs the prompt only while the controls are hidden; it has other
+    // jobs otherwise. Open controls offer the skip as a focusable button.
+    const shownPrompt =
+      showControls || endscreenBrowsing || playbackEnded || !remoteActive
+        ? undefined
+        : prompt;
+    shownPromptRef.current = shownPrompt;
+    const controlsSkipPrompt =
+      showControls && !playbackEnded && prompt?.kind === "skip"
+        ? prompt
+        : undefined;
 
     const {
       speed,
@@ -601,6 +639,8 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
             panHandlers={seekPanResponder}
             showTimeRemaining={false}
             duration={duration}
+            segmentMarks={marks}
+            skipPrompt={controlsSkipPrompt}
             currentTime={displayedTime}
             showDuration
             bottomContainer={bottomContainer}
@@ -608,11 +648,20 @@ const VideoPlayer = forwardRef<VideoPlayerRefs, VideoPlayerProps<any>>(
             resolution={resolution}
             showControls={showControls}
             setPaused={setPaused}
-            onSeekbarPress={() => setPaused(paused => !paused)}
+            onSeekbarPress={() => {
+              // The press may already have run the SponsorBlock button.
+              const promptPress =
+                shownPrompt !== undefined ||
+                Date.now() - promptRunAt.current < PROMPT_PRESS_GUARD_MS;
+              if (!promptPress) {
+                setPaused(paused => !paused);
+              }
+            }}
             restoreFocusOnHide={remoteActive && !endscreenBrowsing}
             onJumpToStart={() => _videoRef.current?.seek(0)}
           />
         </PlaybackTimeContext.Provider>
+        {shownPrompt ? <SponsorBlockHint prompt={shownPrompt} /> : null}
       </View>
     );
   },

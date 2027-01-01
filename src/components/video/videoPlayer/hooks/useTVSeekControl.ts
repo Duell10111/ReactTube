@@ -12,10 +12,11 @@ import {
   clampSeekTime,
   createRemoteSeekInterpreter,
   getScrubStepSeconds,
+  getSeekBaseSeconds,
   SeekDirection,
   SeekSource,
+  SeekTarget,
   TV_SCRUB_TICK_MS,
-  TV_SEEK_CHAIN_WINDOW_MS,
   TV_SEEK_STEP_SECONDS,
 } from "../tvRemoteSeek";
 
@@ -58,7 +59,7 @@ export default function useTVSeekControl({
   );
 
   const scrubRef = useRef<Scrub>(undefined);
-  const lastTargetRef = useRef<{time: number; at: number}>(undefined);
+  const lastTargetRef = useRef<SeekTarget>(undefined);
 
   // The scrub timer outlives the render that started it.
   const durationRef = useRef(duration);
@@ -68,20 +69,33 @@ export default function useTVSeekControl({
   const seekRef = useRef(seek);
   seekRef.current = seek;
 
-  /** Where the next seek starts: a just-requested target, else the player. */
-  const getSeekBase = useCallback(() => {
-    const lastTarget = lastTargetRef.current;
-    if (lastTarget && Date.now() - lastTarget.at < TV_SEEK_CHAIN_WINDOW_MS) {
-      return lastTarget.time;
-    }
-    return currentTimeRef.current;
+  const getSeekBase = useCallback(
+    () =>
+      getSeekBaseSeconds(
+        lastTargetRef.current,
+        currentTimeRef.current,
+        Date.now(),
+      ),
+    [],
+  );
+
+  /**
+   * Reports a seek that did not come from the remote, such as a SponsorBlock
+   * skip. Otherwise the next press of a fast chain would continue from the
+   * older target and land inside the segment that was just skipped.
+   */
+  const noteSeek = useCallback((seconds: number) => {
+    lastTargetRef.current = {time: seconds, at: Date.now()};
   }, []);
 
-  const seekTo = useCallback((seconds: number) => {
-    const target = clampSeekTime(seconds, durationRef.current);
-    lastTargetRef.current = {time: target, at: Date.now()};
-    seekRef.current(target);
-  }, []);
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const target = clampSeekTime(seconds, durationRef.current);
+      noteSeek(target);
+      seekRef.current(target);
+    },
+    [noteSeek],
+  );
 
   const stopScrub = useCallback(
     (commit: boolean) => {
@@ -167,5 +181,5 @@ export default function useTVSeekControl({
     }
   });
 
-  return {scrubTime, scrubbing: scrubTime !== undefined};
+  return {scrubTime, scrubbing: scrubTime !== undefined, noteSeek};
 }

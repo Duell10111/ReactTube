@@ -18,6 +18,7 @@ import {VideoPlayerQuality} from "@/components/video/videoPlayer/settings/VideoP
 import {VideoPlayerResolution} from "@/components/video/videoPlayer/settings/VideoPlayerResolution";
 import {VideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettings";
 import {VideoPlayerSpeed} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
+import {VideoPlayerSponsorBlock} from "@/components/video/videoPlayer/settings/VideoPlayerSponsorBlock";
 import {VideoPlayerSubtitles} from "@/components/video/videoPlayer/settings/VideoPlayerSubtitles";
 import {useAccountContext} from "@/context/AccountContext";
 import {opensInVideoSession} from "@/context/videoSessionModel";
@@ -82,6 +83,7 @@ export type RootStackParamList = {
   VideoPlayerResolution: undefined;
   VideoPlayerQuality: undefined;
   VideoPlayerSubtitles: undefined;
+  VideoPlayerSponsorBlock: undefined;
   // Downloads
   ActiveDownloadScreen: undefined;
   WatchLibraryScreen:
@@ -228,6 +230,11 @@ export default function RootStackNavigator() {
               <Stack.Screen
                 name={"VideoPlayerSubtitles"}
                 component={VideoPlayerSubtitles}
+                options={{presentation: "transparentModal"}}
+              />
+              <Stack.Screen
+                name={"VideoPlayerSponsorBlock"}
+                component={VideoPlayerSponsorBlock}
                 options={{presentation: "transparentModal"}}
               />
             </>

@@ -97,6 +97,14 @@ export const de = {
     "Diese Anmeldung gehört nur zu {name}. Um altersbeschränkte Videos zu sehen und zwischen deinen Kanälen zu wechseln, melde dich ab und mit deinem Google-Hauptkonto neu an.",
   "settings.channel.hint":
     "Die App tritt als der gewählte Kanal auf, wie im Browser. Altersbeschränkte Videos funktionieren weiter, weil das Hauptkonto angemeldet bleibt.",
+  "settings.sponsorBlock": "SponsorBlock",
+  "settings.sponsorBlock.enabled": "Segmente überspringen",
+  "settings.sponsorBlock.categories": "Segmenttypen",
+  "settings.sponsorBlock.activeCount": "{count} aktiv",
+  "settings.sponsorBlock.nativePlayer":
+    "Der Videoplayer „Nativ“ unterstützt SponsorBlock nicht. Wähle unter „Videoplayer“ „Natives Overlay“ oder „VLC“, um Segmente zu überspringen.",
+  "settings.sponsorBlock.hint":
+    "Die Segmente stammen von der SponsorBlock-Community, daher gibt es sie nicht für jedes Video. Drücke auf einen Typ, um zwischen Aus, Automatisch und Fragen zu wechseln. Spule zurück, um ein übersprungenes Segment anzusehen.",
   "settings.loudnessNormalization": "Musiklautstärke angleichen",
   "settings.loudness.off": "Aus",
   "settings.loudness.standard": "Standard (Voreinstellung)",
@@ -635,6 +643,36 @@ export const de = {
   "watchLibrary.swipe.delete": "Löschen",
   "watchLibrary.swipe.stop": "Stoppen",
   "sponsorBlock.skipping": "{category} wird übersprungen",
+  "sponsorBlock.skip": "Überspringen: {category}",
+  "sponsorBlock.undo": "Sprung rückgängig machen",
+  "sponsorBlock.mode.off": "Aus",
+  "sponsorBlock.mode.auto": "Automatisch",
+  "sponsorBlock.mode.ask": "Fragen",
+  "sponsorBlock.category.sponsor": "Sponsor",
+  "sponsorBlock.category.sponsor.description":
+    "Bezahlte Werbung und Produktplatzierung",
+  "sponsorBlock.category.selfpromo": "Eigenwerbung",
+  "sponsorBlock.category.selfpromo.description":
+    "Unbezahlte Werbung, Merchandise und Spenden",
+  "sponsorBlock.category.interaction": "Interaktionsaufruf",
+  "sponsorBlock.category.interaction.description":
+    "Bitten um Likes, Abos oder Follows",
+  "sponsorBlock.category.intro": "Intro",
+  "sponsorBlock.category.intro.description":
+    "Eröffnungsanimation oder Pause ohne Inhalt",
+  "sponsorBlock.category.outro": "Abspann",
+  "sponsorBlock.category.outro.description": "Credits und Endkarten",
+  "sponsorBlock.category.preview": "Vorschau oder Rückblick",
+  "sponsorBlock.category.preview.description":
+    "Zeigt, was noch kommt oder zuvor geschah",
+  "sponsorBlock.category.hook": "Aufhänger",
+  "sponsorBlock.category.hook.description": "Teaser oder Begrüßung am Anfang",
+  "sponsorBlock.category.filler": "Abschweifung",
+  "sponsorBlock.category.filler.description":
+    "Exkurse und Witze, die das Video nicht braucht",
+  "sponsorBlock.category.music_offtopic": "Abschnitt ohne Musik",
+  "sponsorBlock.category.music_offtopic.description":
+    "Teile von Musikvideos ohne Musik",
   "menu.channel": "Kanal öffnen",
   "menu.addToPlaylist": "In Playlist speichern",
   "menu.addToWatchLater": "In „Später ansehen“ speichern",

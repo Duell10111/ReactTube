@@ -79,6 +79,50 @@ export function SettingsSelectorItem({
   );
 }
 
+interface PropsToggleItem extends PropsSelectorItem {
+  /** Names the state, for a row with more states than on and off. */
+  value?: string;
+  /** Feather icon for the state; a checkbox when left out. */
+  iconName?: React.ComponentProps<typeof Feather>["name"];
+  leading?: React.ReactNode;
+}
+
+/**
+ * A row that is switched on and off on its own. The empty box tells it apart
+ * from rows that open another screen, and the whole row keeps the TV focus.
+ */
+export function SettingsToggleItem({
+  onPress,
+  label,
+  subtitle,
+  selected,
+  value,
+  iconName = selected ? "check-square" : "square",
+  leading,
+}: PropsToggleItem) {
+  const {theme} = useAppTheme();
+
+  return (
+    <RowWrapper>
+      <AppListItem
+        onPress={onPress}
+        selected={selected}
+        subtitle={subtitle}
+        title={label}
+        leading={leading}
+        trailingText={value}
+        trailing={
+          <Feather
+            color={theme.colors.textSecondary}
+            name={iconName}
+            size={20}
+          />
+        }
+      />
+    </RowWrapper>
+  );
+}
+
 interface PropsStandaloneSelectorItem {
   onPress?: () => void;
   icon: string;

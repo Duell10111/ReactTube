@@ -14,10 +14,12 @@ import {
   getSegmentFill,
 } from "./phoneSeekBarModel";
 
+import SegmentMarks from "@/components/video/SegmentMarks";
 import {findActiveChapterIndex} from "@/components/video/tv/chapterModel";
 import type {YTChapter} from "@/extraction/Types";
 import {getStoryboardFrame, YTStoryboard} from "@/extraction/storyboard";
 import {useTranslation} from "@/localization";
+import type {SegmentMark} from "@/utils/sponsorBlockModel";
 
 const PROGRESS_COLOR = "#FF0000";
 const CONTROL_COLOR = "#FFFFFF";
@@ -36,6 +38,8 @@ interface PhoneSeekBarProps {
   bufferedTime: number;
   chapters?: YTChapter[];
   storyboard?: YTStoryboard;
+  /** SponsorBlock segments, coloured while the controls are visible. */
+  marks: SegmentMark[];
   /** The time under the finger while scrubbing, otherwise `undefined`. */
   scrubTime?: number;
   onScrub: (seconds: number | undefined) => void;
@@ -59,6 +63,7 @@ export default function PhoneSeekBar({
   bufferedTime,
   chapters,
   storyboard,
+  marks,
   scrubTime,
   onScrub,
   onSeek,
@@ -178,6 +183,7 @@ export default function PhoneSeekBar({
                 </View>
               </View>
             ))}
+            {active ? <SegmentMarks marks={marks} /> : null}
           </View>
           {active ? (
             <View

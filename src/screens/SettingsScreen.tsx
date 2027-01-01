@@ -23,6 +23,7 @@ import {useTranslation} from "@/localization";
 import {newVideoNotificationsSupported} from "@/notifications/newVideoNotifications";
 import {useAppTheme} from "@/ui/theme";
 import {parseVideoQuality, videoQualityLabel} from "@/utils/VideoQuality";
+import {activeSponsorBlockCategories} from "@/utils/sponsorBlockModel";
 
 type Props = CompositeScreenProps<
   NativeStackScreenProps<SettingsStackParamList, "Root">,
@@ -40,6 +41,8 @@ export default function SettingsScreen({navigation}: Props) {
   const qualityLabel = videoQualityLabel(parseVideoQuality(appSettings), {
     short: true,
   });
+
+  const sponsorBlockCount = activeSponsorBlockCategories(appSettings).length;
 
   const navigate = useCallback<(typeof navigation)["navigate"]>(
     (args: any) => {
@@ -116,6 +119,19 @@ export default function SettingsScreen({navigation}: Props) {
               : "settings.value.false",
           )}
           onPress={() => navigate("TrackingSelector")}
+        />
+        <SettingsItem
+          icon={"skip-forward"}
+          iconBackground={theme.colors.success}
+          label={t("settings.sponsorBlock")}
+          value={
+            sponsorBlockCount > 0
+              ? t("settings.sponsorBlock.activeCount", {
+                  count: sponsorBlockCount,
+                })
+              : t("settings.value.false")
+          }
+          onPress={() => navigate("SponsorBlockSettings")}
         />
         {!Platform.isTV ? (
           <SettingsItem

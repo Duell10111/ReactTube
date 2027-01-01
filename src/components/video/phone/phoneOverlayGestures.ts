@@ -179,6 +179,18 @@ export function getChainSeekTarget(
   return Math.min(target, Math.max(0, durationSeconds - 1));
 }
 
+/**
+ * The origin that lets a running chain continue from `positionSeconds` after
+ * the player moved on its own, such as a SponsorBlock skip. Otherwise the next
+ * tap would land inside the segment that was just skipped.
+ */
+export function getRebasedChainOrigin(
+  chain: SeekChain,
+  positionSeconds: number,
+): number {
+  return positionSeconds - chain.direction * chain.totalSeconds;
+}
+
 /** Seek bar position as a fraction between 0 and 1. */
 export function getProgressFraction(
   currentSeconds: number,

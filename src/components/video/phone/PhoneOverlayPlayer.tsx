@@ -35,6 +35,7 @@ import {
   SeekDirection,
   formatPlaybackTime,
   getChainSeekTarget,
+  getRebasedChainOrigin,
   getFullscreenSwipe,
   getTapZone,
   initialTapState,
@@ -307,7 +308,24 @@ const PhoneOverlayPlayer = forwardRef<
       }
     }, [minimized]);
 
-    useSponsorBlock(videoID, currentTime, seek);
+    const skipSegment = useCallback(
+      (seconds: number) => {
+        const {chain} = tapState.current;
+        if (chain) {
+          chainOrigin.current = getRebasedChainOrigin(chain, seconds);
+        }
+        seek(seconds);
+      },
+      [seek],
+    );
+
+    const {prompt, marks} = useSponsorBlock(
+      videoID,
+      currentTime,
+      duration,
+      skipSegment,
+      showControls,
+    );
 
     // An end card that opens a channel pushes it above the still mounted
     // player, which has to stop then, as on TV.
@@ -875,6 +893,30 @@ const PhoneOverlayPlayer = forwardRef<
                 </View>
               </Animated.View>
 
+              {prompt && !ended && scrubTime === undefined ? (
+                <Pressable
+                  accessibilityLabel={prompt.label}
+                  accessibilityRole={"button"}
+                  hitSlop={8}
+                  onPress={prompt.run}
+                  style={[
+                    styles.segmentButton,
+                    fullscreen && {
+                      bottom: 84,
+                      right: insets.right + 16,
+                    },
+                  ]}>
+                  <MaterialIcons
+                    color={CONTROL_COLOR}
+                    name={prompt.kind === "undo" ? "undo" : "skip-next"}
+                    size={20}
+                  />
+                  <Text numberOfLines={1} style={styles.holdText}>
+                    {prompt.label}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {loading || buffering ? (
                 <View pointerEvents={"none"} style={styles.center}>
                   <ActivityIndicator color={CONTROL_COLOR} size={"large"} />
@@ -899,6 +941,7 @@ const PhoneOverlayPlayer = forwardRef<
             fullscreen={fullscreen}
             insetLeft={insets.left}
             insetRight={insets.right}
+            marks={marks}
             onScrub={setScrubTime}
             onSeek={seekFromBar}
             scrubTime={scrubTime}
@@ -1172,6 +1215,20 @@ const styles = StyleSheet.create({
     color: CONTROL_COLOR,
     fontSize: 13,
     fontWeight: "600",
+  },
+  // Above the bottom bar, so it never covers the full screen button.
+  segmentButton: {
+    position: "absolute",
+    right: 12,
+    bottom: 52,
+    maxWidth: "70%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
   },
   ripple: {
     position: "absolute",

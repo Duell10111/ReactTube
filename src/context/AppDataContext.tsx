@@ -6,6 +6,7 @@ import type {PlayerResolutionType} from "@/utils/PlayerResolution";
 import type {VideoQuality} from "@/utils/VideoQuality";
 import type {LaunchAccount} from "@/utils/accountStore";
 import type {LoudnessNormalizationMode} from "@/utils/music/LoudnessNormalization";
+import type {SponsorBlockCategoryModes} from "@/utils/sponsorBlockModel";
 
 const storage = createMMKV({id: "settings"});
 
@@ -53,6 +54,13 @@ export interface AppSettings {
    * once a video ends. Unset means on, as in the YouTube app.
    */
   autoplayEnabled?: boolean;
+  /** Whether SponsorBlock skips segments. Unset means on. */
+  sponsorBlockEnabled?: boolean;
+  /**
+   * What happens to each SponsorBlock category. Unset categories use the
+   * defaults in `src/utils/sponsorBlockModel.ts`.
+   */
+  sponsorBlockCategories?: SponsorBlockCategoryModes;
   /** Whether subtitles are shown, remembered across videos. */
   subtitlesEnabled?: boolean;
   /**
