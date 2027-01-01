@@ -40,8 +40,10 @@ export default function useSiriLibrarySync() {
 
   // The first page of account playlists is enough for voice requests.
   useEffect(() => {
+    // Also right after a switch, so Siri never offers the playlists of the
+    // previous account while the new ones load.
+    setAccountPlaylists([]);
     if (!SiriMedia || Platform.isTV || !enabled || !loggedIn || !youtubeTV) {
-      setAccountPlaylists([]);
       return;
     }
     let cancelled = false;

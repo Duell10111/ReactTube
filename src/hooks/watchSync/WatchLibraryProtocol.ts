@@ -175,6 +175,11 @@ export interface LinkedPlaylist {
   acked: WatchPlaylistState | null;
   ackedVersion: number;
   pendingWatchChange: WatchPlaylistChange | null;
+  /**
+   * Account whose YouTube playlist this is. Liked music, for example, has the
+   * same id in every account, so the link only syncs while it is active.
+   */
+  accountKey?: string;
   /** Developer diagnostic of the last failed sync step. */
   lastError?: string;
 }
@@ -415,6 +420,7 @@ function parseLinkedPlaylist(value: unknown): LinkedPlaylist | null {
           baseSyncVersion: finiteNumber(change.baseSyncVersion) ?? 0,
         }
       : null,
+    accountKey: nonEmptyString(value.accountKey),
     lastError: optionalString(value.lastError),
   };
 }
@@ -1002,6 +1008,17 @@ export function createLinkedPlaylist(
     ackedVersion: 0,
     pendingWatchChange: null,
   };
+}
+
+/**
+ * Whether a link belongs to an account other than the active one. Syncing it
+ * would copy that account's playlist, or write watch edits into it.
+ */
+export function isLinkOfOtherAccount(
+  link: LinkedPlaylist,
+  accountKey: string | undefined,
+): boolean {
+  return !!link.accountKey && link.accountKey !== accountKey;
 }
 
 export function setLinkedPlaylist(

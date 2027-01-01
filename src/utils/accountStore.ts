@@ -158,8 +158,20 @@ export function setActiveAccount(data: AccountData, id: string): AccountData {
     : data;
 }
 
-/** Keeps the entry, but signs it out if it was the active one. */
-export function markNeedsSignIn(data: AccountData, id: string): AccountData {
+/**
+ * Records that Google rejected `credentials`. Keeps the entry, but signs it
+ * out if it was the active one. Does nothing if the account was signed in
+ * again in the meantime.
+ */
+export function markNeedsSignIn(
+  data: AccountData,
+  id: string,
+  credentials: AccountCredentials,
+): AccountData {
+  const account = data.accounts.find(entry => entry.id === id);
+  if (account?.credentials.refresh_token !== credentials.refresh_token) {
+    return data;
+  }
   return {
     ...patchAccount(data, id, {needsSignIn: true}),
     activeAccountId:

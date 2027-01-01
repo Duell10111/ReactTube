@@ -99,7 +99,11 @@ test("removing the active account signs out instead of switching", () => {
 test("signing in to a stored account renews its entry", () => {
   const {data, anna} = twoAccounts();
   const channel = {pageId: "1", name: "Brand"};
-  const revoked = markNeedsSignIn(setActiveChannel(data, anna, channel), anna);
+  const revoked = markNeedsSignIn(
+    setActiveChannel(data, anna, channel),
+    anna,
+    tokens("anna"),
+  );
   const renewed = addAccount(revoked, tokens("new"), {
     name: "Anna B.",
     handle: "@Anna",
@@ -118,7 +122,7 @@ test("signing in again renews an entry whose handle is unknown", () => {
   const migrated = migrateAccountData({
     accounts: [{credentials: tokens("old")}],
   });
-  const revoked = markNeedsSignIn(migrated, FIRST_ACCOUNT_ID);
+  const revoked = markNeedsSignIn(migrated, FIRST_ACCOUNT_ID, tokens("old"));
 
   const renewed = addAccount(revoked, tokens("new"), ANNA, FIRST_ACCOUNT_ID);
   assert.equal(renewed.accounts.length, 1);
@@ -141,10 +145,15 @@ test("accounts without a handle are never merged", () => {
 test("rejected tokens keep the entry and sign out only the affected account", () => {
   const {data, anna, ben} = twoAccounts();
 
-  assert.equal(markNeedsSignIn(data, anna).activeAccountId, ben);
-  const next = markNeedsSignIn(data, ben);
+  assert.equal(
+    markNeedsSignIn(data, anna, tokens("anna")).activeAccountId,
+    ben,
+  );
+  const next = markNeedsSignIn(data, ben, tokens("ben"));
   assert.equal(next.activeAccountId, undefined);
   assert.equal(next.accounts[1].needsSignIn, true);
+  // A rejection of tokens that were replaced meanwhile is outdated.
+  assert.equal(markNeedsSignIn(data, ben, tokens("older")), data);
 });
 
 test("an account gets its id back after signing out and in", () => {
