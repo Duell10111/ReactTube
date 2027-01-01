@@ -4,11 +4,11 @@ import {StyleProp, StyleSheet, ViewStyle} from "react-native";
 
 import {isAutoplayEnabled} from "./phoneAutoplayModel";
 
+import {SleepTimerOptions} from "@/components/general/SleepTimerOptions";
 import {
   SponsorBlockCategories,
   SponsorBlockSwitch,
 } from "@/components/settings/SponsorBlockItems";
-import {SleepTimerOptions} from "@/components/general/SleepTimerOptions";
 import {useVideoPlayerSettings} from "@/components/video/videoPlayer/settings/VideoPlayerSettingsContext";
 import {PLAYBACK_SPEEDS} from "@/components/video/videoPlayer/settings/VideoPlayerSpeed";
 import {useAppData} from "@/context/AppDataContext";

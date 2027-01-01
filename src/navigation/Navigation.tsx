@@ -3,8 +3,8 @@ import React from "react";
 import {StyleSheet, View} from "react-native";
 
 import AccountSwitchHost from "./AccountSwitchHost";
-import NotificationHost from "./NotificationHost";
 import DeepLinkHost from "./DeepLinkHost";
+import NotificationHost from "./NotificationHost";
 import RootStackNavigator from "./RootStackNavigator";
 import {navigationRef} from "./navigationRef";
 

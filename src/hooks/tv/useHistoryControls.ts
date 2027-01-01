@@ -27,9 +27,8 @@ const successKeys = {
  */
 export default function useHistoryControls(onCleared: () => void) {
   const youtube = useYoutubeTVContext();
-  const {loginData} = useAccountContext();
+  const {signedIn} = useAccountContext();
   const {t} = useTranslation();
-  const signedIn = loginData.accounts.length > 0;
   const [paused, setPaused] = useState<boolean>();
   const [busy, setBusy] = useState(false);
 
