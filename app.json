@@ -89,6 +89,7 @@
       ],
       "./fmt_path.js",
       "./plugins/android/withTVDisplayScaling.js",
+      "./plugins/android/withPictureInPicture.js",
       "./plugins/ios/withStripVlcBitcode.js",
       [
         "expo-notifications",
