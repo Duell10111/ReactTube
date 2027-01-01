@@ -89,6 +89,7 @@ import {
 import {useAppTheme} from "@/ui/theme";
 import Logger from "@/utils/Logger";
 import {isNetworkError} from "@/utils/network/connectivity";
+import {shareVideo} from "@/utils/shareVideo";
 
 const LOGGER = Logger.extend("VIDEO_DETAIL");
 
@@ -420,6 +421,7 @@ export default function PhoneWatchView({
               status: videoDownload.status,
               progress: videoDownload.progress,
             },
+            canShare: true,
             canOpenComments: true,
             canOpenLiveChat: true,
           })
@@ -454,6 +456,26 @@ export default function PhoneWatchView({
     [YTVideoInfo?.channel_id, subscribe, unsubscribe],
   );
 
+  // For the remote "previous" command, which restarts a video once it has
+  // played a few seconds, and for the start time of a shared link.
+  const lastPositionSeconds = useRef(0);
+
+  // Asked at the moment of the command: progress events can lag behind,
+  // e.g. with the screen locked.
+  const getPositionSeconds = useCallback(async () => {
+    try {
+      if (playerRef.current) {
+        return await playerRef.current.getCurrentPositionSeconds();
+      }
+      if (nativePlayerRef.current) {
+        return await nativePlayerRef.current.getCurrentPosition();
+      }
+    } catch (positionError) {
+      LOGGER.debug("Could not read the playback position: ", positionError);
+    }
+    return lastPositionSeconds.current;
+  }, []);
+
   const actions = useMemo<ActionBarItem[]>(() => {
     if (!model || !YTVideoInfo) {
       return [];
@@ -471,6 +493,11 @@ export default function PhoneWatchView({
           title: YTVideoInfo.title,
           thumbnailUrl: YTVideoInfo.thumbnailImage?.url,
         }),
+      share: () => {
+        getPositionSeconds().then(position =>
+          shareVideo(YTVideoInfo, position, t),
+        );
+      },
       description: () => setPanel("description"),
       comments: () => setPanel("comments"),
       liveChat: () => setPanel("liveChat"),
@@ -486,6 +513,7 @@ export default function PhoneWatchView({
     actionData?.disliked,
     actionData?.liked,
     dislike,
+    getPositionSeconds,
     openDownload,
     like,
     model,
@@ -496,9 +524,6 @@ export default function PhoneWatchView({
 
   const durationSeconds = YTVideoInfo?.durationSeconds;
   const {reportProgress: reportAirPlayProgress} = airPlay;
-  // For the remote "previous" command, which restarts a video once it has
-  // played a few seconds.
-  const lastPositionSeconds = useRef(0);
   const onPlayerProgress = useCallback(
     (data: OnProgressData) => {
       lastPositionSeconds.current = data.currentTime;
@@ -582,22 +607,6 @@ export default function PhoneWatchView({
       loadedInfo.current = YTVideoInfo;
     }
   }, [YTVideoInfo]);
-
-  // Asked at the moment of the command: progress events can lag behind,
-  // e.g. with the screen locked.
-  const getPositionSeconds = useCallback(async () => {
-    try {
-      if (playerRef.current) {
-        return await playerRef.current.getCurrentPositionSeconds();
-      }
-      if (nativePlayerRef.current) {
-        return await nativePlayerRef.current.getCurrentPosition();
-      }
-    } catch (positionError) {
-      LOGGER.debug("Could not read the playback position: ", positionError);
-    }
-    return lastPositionSeconds.current;
-  }, []);
 
   // The native controls have no countdown screen, so autoplay moves straight
   // on, as the mini player does. It also keeps playback going with the screen
