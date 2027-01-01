@@ -1,42 +1,34 @@
-import {readSettings} from "@/utils/SettingsWrapper";
+import {readSettings, writeSettings} from "@/utils/SettingsWrapper";
 import type {Innertube} from "@/utils/Youtube";
+import {
+  getActiveAccount,
+  migrateAccountData,
+  type AccountCredentials,
+  type AccountData,
+} from "@/utils/accountStore";
 
-/** Where the signed-in account is stored, see `useAccountData`. */
-export const accountKey = "accountData";
+/** Where the signed-in accounts are stored, see `useAccountData`. */
+const accountKey = "accountData";
 
-export interface AccountCredentials {
-  access_token: string;
-  refresh_token: string;
-  expires: number;
+/** The stored accounts as they are right now. */
+export function readAccountData(): AccountData {
+  return migrateAccountData(readSettings(accountKey));
 }
 
-interface Account {
-  credentials?: AccountCredentials;
+export function writeAccountData(data: AccountData) {
+  writeSettings(accountKey, data);
 }
 
-/** The brand channel the signed-in primary account acts as. */
-interface ActiveChannel {
-  pageId: string;
-  name: string;
-}
-
-export interface AccountData {
-  accounts: Account[];
-  /**
-   * Kept beside `accounts` on purpose: token refreshes rewrite `accounts`,
-   * and the settings store merges only the top level.
-   */
-  activeChannel?: ActiveChannel;
-}
-
-/** The stored account, for code that runs without the React tree. */
+/** The active account, for code that runs without the React tree. */
 export function readStoredAccount():
   | {credentials: AccountCredentials; pageId?: string}
   | undefined {
-  const data = readSettings<AccountData>(accountKey);
-  const credentials = data?.accounts?.[0]?.credentials;
-  return credentials
-    ? {credentials, pageId: data?.activeChannel?.pageId}
+  const account = getActiveAccount(readAccountData());
+  return account
+    ? {
+        credentials: account.credentials,
+        pageId: account.activeChannel?.pageId,
+      }
     : undefined;
 }
 

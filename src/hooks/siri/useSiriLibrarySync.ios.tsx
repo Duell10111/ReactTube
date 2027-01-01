@@ -26,10 +26,10 @@ const LOGGER = Logger.extend("SIRI");
 export default function useSiriLibrarySync() {
   const {appSettings} = useAppData();
   const enabled = !!appSettings.siriPlaybackEnabled;
-  const {loginData, autoLoginFinished} = useAccountContext();
-  // Stored credentials fill loginData at once, but the session only signs in
+  const {signedIn, autoLoginFinished} = useAccountContext();
+  // Stored credentials count as signed in at once, but the session only signs in
   // afterwards; asking earlier returns the signed-out (empty) library.
-  const loggedIn = loginData.accounts.length > 0 && autoLoginFinished;
+  const loggedIn = signedIn && autoLoginFinished;
   const youtubeTV = useYoutubeTVContext();
 
   const localPlaylists = usePlaylists();

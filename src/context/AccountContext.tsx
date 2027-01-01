@@ -5,7 +5,10 @@ import useAccountData from "../hooks/account/useAccountData";
 const accountContext = createContext<ReturnType<typeof useAccountData>>({
   loginSuccess: false,
   autoLoginFinished: false,
-  loginData: {accounts: []},
+  accounts: [],
+  activeAccount: undefined,
+  accountKey: undefined,
+  signedIn: false,
   clearAllData: () => {},
   login: () => {},
   logout: () => {},

@@ -15,8 +15,7 @@ export default function useLoginScreen() {
   const account = useAccountContext();
   const youtube = useYoutubeTVContext();
   const navigation = useNavigation<RootNavProp>();
-  const signedIn = account.loginData.accounts.length > 0;
-  const {login, loginStatus, qrCode, loadChannels} = account;
+  const {signedIn, login, loginStatus, qrCode, loadChannels} = account;
 
   // Request a code right away instead of asking for an extra button press.
   // Only once per visit: after a failure the user retries explicitly.
@@ -64,7 +63,6 @@ export default function useLoginScreen() {
 
   return {
     ...account,
-    signedIn,
     sessionReady: !!youtube,
     secondsLeft,
     activeChannel: account.channels?.find(channel => channel.selected),

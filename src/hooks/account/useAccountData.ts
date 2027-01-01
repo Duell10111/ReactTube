@@ -5,7 +5,6 @@ import Logger from "../../utils/Logger";
 import {useNetworkStatus, useOnReconnect} from "@/context/NetworkContext";
 import {useYoutubeTVContext} from "@/context/YoutubeContext";
 import {useTranslation} from "@/localization";
-import {useSettings} from "@/utils/SettingsWrapper";
 import {showMessage} from "@/utils/ShowFlashMessageHelper";
 import {
   parseAccountChannels,
@@ -19,12 +18,22 @@ import {
   type PendingLogin,
 } from "@/utils/accountLogin";
 import {
-  accountKey,
   applyChannel,
+  readAccountData,
   toSessionCredentials,
+  writeAccountData,
+} from "@/utils/accountSession";
+import {
+  addAccount,
+  emptyAccountData,
+  getActiveAccount,
+  getActiveAccountKey,
+  removeAccount,
+  setActiveChannel,
+  updateCredentials,
   type AccountCredentials,
   type AccountData,
-} from "@/utils/accountSession";
+} from "@/utils/accountStore";
 import {isNetworkError, retryDelayMs} from "@/utils/network/connectivity";
 
 /**
@@ -62,11 +71,16 @@ export default function useAccountData() {
   const {t} = useTranslation();
   const translationRef = useRef(t);
   translationRef.current = t;
-  const {settings, updateSettings, clearAll} = useSettings<AccountData>(
-    accountKey,
-    {
-      accounts: [],
+  const [accountData, setAccountData] = useState(readAccountData);
+  const activeAccount = getActiveAccount(accountData);
+  /** Every write starts from what is stored now, not from rendered state. */
+  const updateAccounts = useCallback(
+    (update: (data: AccountData) => AccountData) => {
+      const next = update(readAccountData());
+      writeAccountData(next);
+      setAccountData(next);
     },
+    [],
   );
   const [qrCode, setQRCodeData] = useState<PendingLogin>();
   const [loginStatus, setLoginStatus] = useState<LoginStatus>("idle");
@@ -112,18 +126,23 @@ export default function useAccountData() {
       if (!interactive) {
         // The stored tokens were applied (or refreshed) at launch: same
         // account, so the chosen channel stays and no toast is shown.
-        updateSettings({
-          accounts: [{credentials: toStoredCredentials(credentials)}],
-        });
+        updateAccounts(data =>
+          data.activeAccountId
+            ? updateCredentials(
+                data,
+                data.activeAccountId,
+                toStoredCredentials(credentials),
+              )
+            : data,
+        );
         return;
       }
       // A new sign-in may be a different account; its channels differ too.
       applyChannel(youtube, undefined);
       setChannels(undefined);
-      updateSettings({
-        accounts: [{credentials: toStoredCredentials(credentials)}],
-        activeChannel: undefined,
-      });
+      updateAccounts(data =>
+        addAccount(data, toStoredCredentials(credentials)),
+      );
       setQRCodeData(undefined);
       setLoginStatus("idle");
       setLoginFailure(undefined);
@@ -142,9 +161,15 @@ export default function useAccountData() {
       credentials: SessionCredentials;
     }) => {
       LOGGER.debug("Credentials updated");
-      updateSettings({
-        accounts: [{credentials: toStoredCredentials(credentials)}],
-      });
+      updateAccounts(data =>
+        data.activeAccountId
+          ? updateCredentials(
+              data,
+              data.activeAccountId,
+              toStoredCredentials(credentials),
+            )
+          : data,
+      );
     };
 
     youtube.session.on("auth-pending", onAuthPending);
@@ -158,7 +183,7 @@ export default function useAccountData() {
       youtube.session.off("auth", onAuth);
       youtube.session.off("update-credentials", onUpdateCredentials);
     };
-  }, [updateSettings, youtube]);
+  }, [updateAccounts, youtube]);
 
   // Check for existing login
   useEffect(() => {
@@ -166,10 +191,11 @@ export default function useAccountData() {
       LOGGER.debug("Skipping Auto Login! No Youtube Context available.");
       return;
     }
-    const credentials = settings.accounts?.[0]?.credentials;
+    const account = getActiveAccount(readAccountData());
+    const credentials = account?.credentials;
     // Before the sign-in, so not a single request goes out as the wrong
     // identity.
-    applyChannel(youtube, settings.activeChannel?.pageId);
+    applyChannel(youtube, account?.activeChannel?.pageId);
     if (youtube.session.logged_in || !credentials) {
       setAutoLoginFinished(true);
       return;
@@ -211,9 +237,8 @@ export default function useAccountData() {
     return () => {
       active = false;
     };
-    // Settings are read at the time of the attempt; a change to them must not
+    // The account is read at the time of the attempt; a change to it must not
     // trigger another sign-in.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [youtube, autoLoginAttempt]);
 
   const retryAutoLogin = useCallback(() => {
@@ -277,26 +302,26 @@ export default function useAccountData() {
       LOGGER.warn("No Youtube Context available!");
       return;
     }
+    const id = activeAccount?.id;
+    const forgetAccount = () => {
+      if (id) {
+        updateAccounts(data => removeAccount(data, id));
+      }
+    };
     applyChannel(youtube, undefined);
     setChannels(undefined);
     setLoginSuccess(false);
     youtube.session
       .signOut()
       .then(() => {
-        updateSettings({
-          accounts: [], // Adapt when using multiple accounts
-          activeChannel: undefined,
-        });
+        forgetAccount();
         LOGGER.debug("Logout succeeded");
       })
       .catch(error => {
         LOGGER.warn(error);
         // TODO: Show error prompt?
         // Delete to allow new login
-        updateSettings({
-          accounts: [], // Adapt when using multiple accounts
-          activeChannel: undefined,
-        });
+        forgetAccount();
       });
     LOGGER.debug("Logout triggered");
   };
@@ -334,11 +359,17 @@ export default function useAccountData() {
       }
 
       applyChannel(youtube, channel.pageId);
-      updateSettings({
-        activeChannel: channel.pageId
-          ? {pageId: channel.pageId, name: channel.name}
-          : undefined,
-      });
+      updateAccounts(data =>
+        data.activeAccountId
+          ? setActiveChannel(
+              data,
+              data.activeAccountId,
+              channel.pageId
+                ? {pageId: channel.pageId, name: channel.name}
+                : undefined,
+            )
+          : data,
+      );
       setChannels(current =>
         current?.map(entry => ({
           ...entry,
@@ -349,7 +380,7 @@ export default function useAccountData() {
         `Acting as ${channel.pageId ? "brand channel" : "primary account"}`,
       );
     },
-    [updateSettings, youtube],
+    [updateAccounts, youtube],
   );
 
   return {
@@ -360,12 +391,16 @@ export default function useAccountData() {
     channelsError,
     loadChannels,
     selectChannel,
-    activeChannelName: settings.activeChannel?.name,
+    activeChannelName: activeAccount?.activeChannel?.name,
+    accounts: accountData.accounts,
+    activeAccount,
+    /** Whose playlists the app works with, see `getActiveAccountKey`. */
+    accountKey: getActiveAccountKey(accountData),
+    signedIn: !!activeAccount,
     qrCode,
     loginStatus,
     loginFailure,
-    loginData: settings,
-    clearAllData: clearAll,
+    clearAllData: () => updateAccounts(() => emptyAccountData),
     loginSuccess,
     autoLoginFinished,
   };

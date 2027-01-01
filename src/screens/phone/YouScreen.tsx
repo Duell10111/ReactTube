@@ -80,9 +80,8 @@ function YouSection({title, children}: YouSectionProps) {
 export default function YouScreen() {
   const {t} = useTranslation();
   const {theme} = useAppTheme();
-  const {loginData} = useAccountContext();
+  const {signedIn} = useAccountContext();
   const navigation = useNavigation<RootNavProp>();
-  const signedIn = loginData.accounts.length > 0;
   const watchLibrary = useWatchLibrary();
 
   return (

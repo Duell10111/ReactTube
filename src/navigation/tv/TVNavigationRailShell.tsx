@@ -65,8 +65,7 @@ export function TVNavigationRailShell({children}: TVNavigationRailShellProps) {
   const {width, height} = useWindowDimensions();
   const {theme, reduceMotion} = useAppTheme();
   const navigation = useNavigation<NativeStackProp>();
-  const {loginData} = useAccountContext();
-  const signedIn = loginData?.accounts?.length > 0;
+  const {signedIn} = useAccountContext();
 
   const [expanded, setExpanded] = useState(false);
   const [hidden, setHidden] = useState(false);
