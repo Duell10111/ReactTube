@@ -1,17 +1,19 @@
 import {
   logger,
   consoleTransport,
-  configLoggerType,
+  ConsoleTransportOptions,
   transportFunctionType,
 } from "react-native-logs";
 
-const consoleWarnTransport: transportFunctionType = props => {
+const consoleWarnTransport: transportFunctionType<
+  ConsoleTransportOptions
+> = props => {
   if (props.level.severity === 2) {
     console.warn(props.msg);
   }
 };
 
-const config: configLoggerType = {
+const LOGGER = logger.createLogger({
   levels: {
     debug: 0,
     info: 1,
@@ -34,8 +36,6 @@ const config: configLoggerType = {
     },
   },
   // enabledExtensions: nonDebug,
-};
-
-const LOGGER = logger.createLogger(config);
+});
 
 export default LOGGER;
