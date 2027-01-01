@@ -159,6 +159,41 @@ export function setActiveAccount(data: AccountData, id: string): AccountData {
 }
 
 /**
+ * What a TV does at launch: "ask" who is watching, continue with the account
+ * used "last", or always start with the account of this id.
+ */
+export type LaunchAccount = string;
+
+/** The setting in effect; a chosen account that was removed means asking. */
+export function parseLaunchAccount(
+  data: AccountData,
+  setting: LaunchAccount | undefined,
+): LaunchAccount {
+  const known =
+    setting === "last" || data.accounts.some(account => account.id === setting);
+  return setting && known ? setting : "ask";
+}
+
+/**
+ * Applies the launch setting before the first sign-in, so a fixed account is
+ * not preceded by a request of another one.
+ */
+export function resolveLaunchAccount(
+  data: AccountData,
+  setting: LaunchAccount | undefined,
+): {data: AccountData; ask: boolean} {
+  const launch = parseLaunchAccount(data, setting);
+  // With a single account there is nothing to choose.
+  if (launch === "last" || data.accounts.length < 2) {
+    return {data, ask: false};
+  }
+  const fixed = data.accounts.find(account => account.id === launch);
+  return fixed && !fixed.needsSignIn
+    ? {data: setActiveAccount(data, fixed.id), ask: false}
+    : {data, ask: true};
+}
+
+/**
  * Records that Google rejected `credentials`. Keeps the entry, but signs it
  * out if it was the active one. Does nothing if the account was signed in
  * again in the meantime.

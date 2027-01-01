@@ -9,7 +9,9 @@ import {
   getActiveAccountKey,
   markNeedsSignIn,
   migrateAccountData,
+  parseLaunchAccount,
   removeAccount,
+  resolveLaunchAccount,
   setActiveAccount,
   setActiveChannel,
   updateCredentials,
@@ -174,4 +176,33 @@ test("the account key follows the brand channel", () => {
   const asBrand = setActiveChannel(data, ben, {pageId: "42", name: "Brand"});
   assert.equal(getActiveAccountKey(asBrand), "42");
   assert.equal(getActiveAccountKey(emptyAccountData), undefined);
+});
+
+test("the launch asks only when there is a choice", () => {
+  const {data, ben} = twoAccounts();
+  const single = addAccount(emptyAccountData, tokens("anna"), ANNA);
+
+  assert.deepEqual(resolveLaunchAccount(data, undefined), {data, ask: true});
+  assert.deepEqual(resolveLaunchAccount(data, "last"), {data, ask: false});
+  assert.equal(data.activeAccountId, ben);
+  for (const few of [single, emptyAccountData]) {
+    assert.deepEqual(resolveLaunchAccount(few, "ask"), {data: few, ask: false});
+  }
+});
+
+test("a fixed launch account replaces the one used last", () => {
+  const {data, anna} = twoAccounts();
+
+  const launch = resolveLaunchAccount(data, anna);
+  assert.equal(launch.ask, false);
+  assert.equal(launch.data.activeAccountId, anna);
+
+  // It cannot start without a new sign-in, or after it was removed.
+  const expired = markNeedsSignIn(data, anna, tokens("anna"));
+  assert.equal(resolveLaunchAccount(expired, anna).ask, true);
+  const three = addAccount(data, tokens("clara"), {handle: "@clara"});
+  const removed = removeAccount(three, anna);
+  assert.equal(resolveLaunchAccount(removed, anna).ask, true);
+  assert.equal(parseLaunchAccount(removed, anna), "ask");
+  assert.equal(parseLaunchAccount(data, anna), anna);
 });

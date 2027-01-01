@@ -4,6 +4,7 @@ import {createMMKV} from "react-native-mmkv";
 import type {UILanguage} from "@/localization/types";
 import type {PlayerResolutionType} from "@/utils/PlayerResolution";
 import type {VideoQuality} from "@/utils/VideoQuality";
+import type {LaunchAccount} from "@/utils/accountStore";
 import type {LoudnessNormalizationMode} from "@/utils/music/LoudnessNormalization";
 
 const storage = createMMKV({id: "settings"});
@@ -76,6 +77,11 @@ export interface AppSettings {
    * Opt-in, because it needs a permission and checks in the background.
    */
   newVideoNotificationsEnabled?: boolean;
+  /**
+   * Which account a TV starts with when several are stored. Unset means
+   * asking; otherwise "last" or an account id, see `LaunchAccount`.
+   */
+  launchAccount?: LaunchAccount;
   /** Sort order of the download list in the Apple Watch screen. */
   watchLibraryDownloadSort?: "added" | "name" | "size";
 }

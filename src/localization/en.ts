@@ -144,6 +144,14 @@ export const en = {
   "subscriptions.channels.empty.title": "No subscriptions yet",
   "subscriptions.channels.empty.message":
     "Channels you subscribe to appear here.",
+  "accounts.launch.title": "Who's watching?",
+  "accounts.launch.manage": "Manage accounts",
+  "settings.launchAccount": "Account at launch",
+  "settings.launchAccount.ask": "Ask who's watching",
+  "settings.launchAccount.last": "Last used account",
+  "settings.launchAccount.always": "Always {name}",
+  "settings.launchAccount.hint":
+    "Applies the next time the app starts. You can switch accounts at any time.",
   "accounts.title": "Accounts",
   "accounts.add": "Add account",
   "accounts.unnamed": "YouTube account",

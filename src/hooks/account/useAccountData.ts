@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
+import {Platform} from "react-native";
 
 import {notifyAccountSwitch} from "./accountSwitchEvents";
 
@@ -43,6 +44,7 @@ import {
   getActiveAccountKey,
   markNeedsSignIn,
   removeAccount,
+  resolveLaunchAccount,
   setActiveAccount,
   setActiveChannel,
   updateCredentials,
@@ -70,6 +72,19 @@ function currentLanguage() {
   return parseLanguage(getSettings() ?? {}).key;
 }
 
+/** Phones are personal and always continue with the account used last. */
+function prepareLaunch() {
+  const stored = readAccountData();
+  const launch = resolveLaunchAccount(
+    stored,
+    Platform.isTV ? getSettings()?.launchAccount : "last",
+  );
+  if (launch.data !== stored) {
+    writeAccountData(launch.data);
+  }
+  return launch;
+}
+
 /**
  * The stored accounts and the session of the active one.
  *
@@ -81,7 +96,10 @@ export default function useAccountData() {
   const {t} = useTranslation();
   const translationRef = useRef(t);
   translationRef.current = t;
-  const [accountData, setAccountData] = useState(readAccountData);
+  const [launch] = useState(prepareLaunch);
+  const [accountData, setAccountData] = useState(launch.data);
+  // Only the start of the app asks; the answer holds until the next one.
+  const [launchChoicePending, setLaunchChoicePending] = useState(launch.ask);
   const activeAccount = getActiveAccount(accountData);
   const [qrCode, setQRCodeData] = useState<PendingLogin>();
   const [loginStatus, setLoginStatus] = useState<LoginStatus>("idle");
@@ -290,6 +308,7 @@ export default function useAccountData() {
       // Signed out, the open screens hold nobody's data and just reload.
       notifyAccountSwitch({resetScreens: wasSignedIn});
       replaceSession?.(session);
+      setLaunchChoicePending(false);
       setLoginSuccess(true);
       setAutoLoginFinished(true);
     },
@@ -521,6 +540,12 @@ export default function useAccountData() {
     leaveSession(updateAccounts(() => emptyAccountData));
   }, [cancelLogin, leaveSession, updateAccounts]);
 
+  /** Leaves the launch question without switching. */
+  const finishLaunchChoice = useCallback(
+    () => setLaunchChoicePending(false),
+    [],
+  );
+
   const activeId = activeAccount?.id;
 
   const loadChannels = useCallback(async () => {
@@ -600,6 +625,8 @@ export default function useAccountData() {
     /** Account a switch is in progress to. */
     switchingId,
     forgetAccount,
+    launchChoicePending,
+    finishLaunchChoice,
     channels,
     channelsLoading,
     channelsError,

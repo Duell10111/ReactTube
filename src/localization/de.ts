@@ -148,6 +148,14 @@ export const de = {
   "subscriptions.channels.empty.title": "Noch keine Abos",
   "subscriptions.channels.empty.message":
     "Kanäle, die du abonnierst, erscheinen hier.",
+  "accounts.launch.title": "Wer schaut?",
+  "accounts.launch.manage": "Konten verwalten",
+  "settings.launchAccount": "Konto beim Start",
+  "settings.launchAccount.ask": "Fragen, wer schaut",
+  "settings.launchAccount.last": "Zuletzt verwendetes Konto",
+  "settings.launchAccount.always": "Immer {name}",
+  "settings.launchAccount.hint":
+    "Gilt ab dem nächsten Start der App. Das Konto kannst du jederzeit wechseln.",
   "accounts.title": "Konten",
   "accounts.add": "Konto hinzufügen",
   "accounts.unnamed": "YouTube-Konto",

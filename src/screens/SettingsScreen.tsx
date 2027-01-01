@@ -8,6 +8,7 @@ import SettingsItem, {
   SettingsButton,
 } from "../components/settings/SettingsItem";
 import SettingsSection from "../components/settings/SettingsSection";
+import {useLaunchAccountLabel} from "../components/settings/screens/LaunchAccountSelector";
 import {getLoudnessNormalizationLabel} from "../components/settings/screens/LoudnessNormalizationSelector";
 import {getPlayerResolutionLabel} from "../components/settings/screens/PlayerResolutionSelector";
 import {getPlayerTypeLabel} from "../components/settings/screens/PlayerSelector";
@@ -30,8 +31,9 @@ type Props = CompositeScreenProps<
 
 export default function SettingsScreen({navigation}: Props) {
   const {appSettings} = useAppData();
-  const {activeAccount, activeChannelName, clearAllData, signedIn} =
+  const {accounts, activeAccount, activeChannelName, clearAllData, signedIn} =
     useAccountContext();
+  const launchAccountLabel = useLaunchAccountLabel();
   const {language, t} = useTranslation();
   const {theme} = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -174,6 +176,15 @@ export default function SettingsScreen({navigation}: Props) {
           }
           onPress={() => navigation.getParent()?.navigate("LoginScreen")}
         />
+        {Platform.isTV && accounts.length > 1 ? (
+          <SettingsItem
+            icon={"log-in"}
+            iconBackground={theme.colors.warning}
+            label={t("settings.launchAccount")}
+            value={launchAccountLabel}
+            onPress={() => navigate("LaunchAccountSelector")}
+          />
+        ) : null}
         {signedIn ? (
           <SettingsItem
             icon={"user"}

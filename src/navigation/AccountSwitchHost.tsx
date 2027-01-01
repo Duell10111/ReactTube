@@ -18,7 +18,12 @@ export default function AccountSwitchHost() {
         // The rest of a running video would end up in the history of the new
         // account. Music plays through the signed-out session and continues.
         close();
-        if (resetScreens && navigationRef.isReady()) {
+        // While the app asks who is watching, no other screen exists yet.
+        if (
+          resetScreens &&
+          navigationRef.isReady() &&
+          navigationRef.getRootState()?.routeNames.includes("Home")
+        ) {
           // New routes, so every screen mounts again; on TV this also ends the
           // video, which is a screen there.
           navigationRef.resetRoot(

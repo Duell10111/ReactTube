@@ -16,6 +16,8 @@ const accountContext = createContext<ReturnType<typeof useAccountData>>({
   switchAccount: async () => {},
   switchingId: undefined,
   forgetAccount: () => {},
+  launchChoicePending: false,
+  finishLaunchChoice: () => {},
   logout: () => {},
   qrCode: undefined,
   loginStatus: "idle",
